@@ -63,6 +63,12 @@ export const parseDeepLinkUrl = (url) => {
     if (turfM && turfM[1]) {
       return { type: 'turf', id: turfM[1] };
     }
+
+    // 6. Auction: auction/:id or auctions/:id
+    const auctionM = cleanUrl.match(/(?:auction|auctions)\/([a-zA-Z0-9_-]+)/i);
+    if (auctionM && auctionM[1]) {
+      return { type: 'auction', id: auctionM[1] };
+    }
   } catch (err) {
     console.error('Error parsing deep link url:', err);
   }
@@ -162,6 +168,22 @@ export const navigateToDeepLink = (url) => {
         });
       } catch {
         navigationRef.navigate('TurfDetail', { id, turfId: id });
+      }
+      clearPendingDeepLink();
+      return true;
+    }
+
+    if (type === 'auction') {
+      try {
+        navigationRef.navigate('Customer', {
+          screen: 'Home',
+          params: {
+            screen: 'AuctionLivePublic',
+            params: { id, auctionId: id },
+          },
+        });
+      } catch {
+        navigationRef.navigate('AuctionLivePublic', { id, auctionId: id });
       }
       clearPendingDeepLink();
       return true;

@@ -314,7 +314,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
   const viewedPlayerUserId = viewedPlayer.userId?._id || viewedPlayer.userId;
   const isOwnProfile = (myProfile && myProfile._id === viewedPlayer._id) || (viewedPlayerUserId && user && viewedPlayerUserId === user._id);
   const isFollowing = myProfile?.following?.includes(viewedPlayer._id);
-  const photoUrl = viewedPlayer.photo || viewedPlayer.userId?.photo || null;
+  const photoUrl = (isOwnProfile && user?.photo) ? user.photo : (viewedPlayer.userId?.photo || viewedPlayer.photo || null);
 
   const handleSharePress = () => {
     setShareModalVisible(true);
@@ -346,12 +346,15 @@ const PlayerDetailScreen = ({ navigation, route }) => {
     displayEconomy = overs === 0 ? 0 : ((bowling.runs || 0) / overs).toFixed(2);
   }
 
+  const totalBalls = ((bowling.overs || 0) * 6) + (bowling.balls || 0);
+  const displayBowlingSR = !bowling?.wickets ? '—' : (totalBalls / bowling.wickets).toFixed(1);
+
   const winPct = career.matches ? `${Math.round((career.wins / career.matches) * 100)}%` : '0%';
 
   const StatPill = ({ value, label, highlight }) => (
     <View style={styles.statPill}>
-      <Text style={[styles.statPillVal, highlight && styles.statPillValHL]}>{value}</Text>
-      <Text style={styles.statPillLbl}>{label}</Text>
+      <Text style={[styles.statPillVal, highlight && styles.statPillValHL]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={styles.statPillLbl} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
     </View>
   );
 
@@ -413,10 +416,16 @@ const PlayerDetailScreen = ({ navigation, route }) => {
           <StatPill value={displayStrikeRate} label="S/R" />
         </View>
         <View style={[styles.statsGrid, { marginTop: 10 }]}>
+          <StatPill value={batting.highestScore || 0} label="Highest" />
+          <StatPill value={batting.thirties || 0} label="30s" />
+          <StatPill value={batting.fifties || 0} label="50s" highlight />
+          <StatPill value={batting.hundreds || 0} label="100s" highlight />
+        </View>
+        <View style={[styles.statsGrid, { marginTop: 10 }]}>
           <StatPill value={batting.fours || 0} label="4s" />
           <StatPill value={batting.sixes || 0} label="6s" highlight />
-          <StatPill value={batting.highestScore || 0} label="Highest" />
           <StatPill value={batting.notOuts || 0} label="N.O." />
+          <StatPill value={batting.ducks || 0} label="Ducks" />
         </View>
       </View>
       <SectionHeader icon="podium-outline" label="Bowling" />
@@ -431,11 +440,15 @@ const PlayerDetailScreen = ({ navigation, route }) => {
         </View>
         <View style={[styles.statsGrid, { marginTop: 10 }]}>
           <StatPill value={bowling.overs || 0} label="Overs" />
-          {/* <StatPill value={bowling.runs || 0} label="Runs" /> */}
+          <StatPill value={bowling.runs || 0} label="Runs" />
           <StatPill value={bowling.bestWickets ? `${bowling.bestWickets}/${bowling.bestRuns === 999 ? 0 : (bowling.bestRuns || 0)}` : '0/0'} label="Best" highlight />
+          <StatPill value={bowling.maidens || 0} label="Maidens" />
+        </View>
+        <View style={[styles.statsGrid, { marginTop: 10 }]}>
+          <StatPill value={displayBowlingSR} label="S/R" />
           <StatPill value={bowling.threeWicketHauls || 0} label="3W" />
           <StatPill value={bowling.fiveWicketHauls || 0} label="5W" />
-          <StatPill value={bowling.maidens || 0} label="Maidens" />
+          <StatPill value={bowling.dots || 0} label="Dots" />
         </View>
       </View>
       <SectionHeader icon="shield-checkmark-outline" label="Fielding" />
@@ -521,7 +534,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
                         <Text style={styles.liveText}>LIVE</Text>
                       </View>
                     ) : (
-                      <Text style={styles.matchDate}>{match.date ? new Date(match.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : ''}</Text>
+                      <Text style={styles.matchDate}>{(match.startedAt || match.date || match.createdAt) ? new Date(match.startedAt || match.date || match.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : ''}</Text>
                     )}
                   </View>
                 </View>
@@ -1319,8 +1332,8 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: BorderRadius.xl, padding: 16, marginHorizontal: 16, marginBottom: 16, borderWidth: 1, borderColor: colors.border, ...shadows.sm },
   cardDivider: { height: 1, backgroundColor: colors.border, marginVertical: 14 },
   statsGrid: { flexDirection: 'row', justifyContent: 'space-between' },
-  statPill: { flex: 1, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 10, paddingVertical: 10, marginHorizontal: 3, borderWidth: 1, borderColor: colors.border },
-  statPillVal: { fontSize: 16, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
+  statPill: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 2, marginHorizontal: 3, borderWidth: 1, borderColor: colors.border },
+  statPillVal: { fontSize: 15, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
   statPillValHL: { color: colors.primary },
   statPillLbl: { fontSize: 10, fontFamily: Typography.fontFamily.medium, color: colors.textTertiary, marginTop: 3, textAlign: 'center' },
   infoGrid: { gap: 8 },

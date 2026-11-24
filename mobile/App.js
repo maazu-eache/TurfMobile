@@ -17,6 +17,8 @@ import {
 } from './src/navigation/navigationRef';
 import NotificationService from './src/services/NotificationService';
 import CustomAlert, { customAlertRef } from './src/components/CustomAlert';
+import UpdateModal, { updateModalRef } from './src/components/UpdateModal';
+import UpdateService from './src/services/UpdateService';
 
 const linking = {
   prefixes: [
@@ -210,6 +212,7 @@ const ThemedAppContent = () => {
         />
         <RootNavigator />
         <CustomAlert ref={customAlertRef} />
+        <UpdateModal ref={updateModalRef} />
       </NavigationContainer>
     </PaperProvider>
   );
@@ -241,16 +244,20 @@ const App = () => {
     try {
       NotificationService.requestUserPermission();
       const unsubNotify = NotificationService.listenToForegroundMessages();
+      UpdateService.init();
+
       return () => {
         unsubscribe?.();
         clearTimeout(safetyTimer);
         unsubNotify?.();
+        UpdateService.destroy();
       };
     } catch (err) {
       console.log('App initialization error:', err.message);
       return () => {
         unsubscribe?.();
         clearTimeout(safetyTimer);
+        UpdateService.destroy();
       };
     }
   }, []);

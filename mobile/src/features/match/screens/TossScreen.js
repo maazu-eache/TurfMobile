@@ -91,7 +91,16 @@ const TossScreen = ({ route, navigation }) => {
       // Start the first innings immediately so live scoring can begin
       await api.post(`/matches/${matchId}/start-innings`, { inningsNumber: 1 });
       
-      navigation.replace('MatchPlayerSelection', { matchId });
+      const updatedToss = {
+        winner: typeof tossWinnerId === 'string' 
+          ? (tossWinnerId === String(match.teamA?._id || match.teamA) ? match.teamA : match.teamB)
+          : tossWinnerId,
+        choice: tossDecision
+      };
+      navigation.replace('MatchPlayerSelection', { 
+        matchId, 
+        initialMatch: { ...match, toss: updatedToss, status: 'in_progress', currentInnings: 1 } 
+      });
     } catch (err) {
       showCustomAlert('Error', err.response?.data?.message || 'Failed to save toss details');
     } finally {

@@ -1,6 +1,6 @@
 {
   "name": "scoreverse",
-  "version": "1.33",
+  "version": "1.36",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -8,17 +8,19 @@
     "start": "react-native start",
     "test": "jest",
     "lint": "eslint .",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "update:prod": "npx eas-cli update --branch production --environment production",
+    "update:preview": "npx eas-cli update --branch preview --environment preview"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
+    "@invertase/react-native-apple-authentication": "^2.4.1",
     "@mgcrea/vision-camera-barcode-scanner": "^0.12.3",
     "@notifee/react-native": "^9.1.8",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "@react-native-community/datetimepicker": "^9.1.0",
     "@react-native-community/netinfo": "^12.0.1",
     "@react-native-documents/picker": "^12.0.1",
-    "@invertase/react-native-apple-authentication": "^2.4.1",
     "@react-native-firebase/app": "^25.1.0",
     "@react-native-firebase/messaging": "^25.1.0",
     "@react-native-google-signin/google-signin": "^16.1.4",
@@ -71,9 +73,9 @@
     "yup": "^1.7.1"
   },
   "devDependencies": {
-    "@babel/core": "^8.0.1",
-    "@babel/preset-env": "^8.0.2",
-    "@babel/runtime": "^8.0.0",
+    "@babel/core": "^7.29.7",
+    "@babel/preset-env": "^7.29.7",
+    "@babel/runtime": "^7.29.10",
     "@react-native-community/cli": "^20.2.0",
     "@react-native/babel-preset": "0.86.0",
     "@react-native/eslint-config": "0.86.0",

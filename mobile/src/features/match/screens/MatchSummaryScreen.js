@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, ActivityIndicator, Modal, FlatList, Dimensions, Image, ImageBackground, StatusBar, Animated as RNAnimated, Easing, Alert, RefreshControl, Share, TextInput, BackHandler, Pressable, Linking, Platform } from 'react-native';
 import LinearGradient from '../../../components/SolidGradient';
@@ -19,7 +20,6 @@ import SharePreviewModal from '../../tournament/components/SharePreviewModal';
 import { MatchSummaryPoster, MotmPoster, AiReportPoster } from '../../tournament/components/PosterTemplates';
 import PartnershipsView from '../components/PartnershipsView';
 import EditMatchModal from '../components/EditMatchModal';
-import EditTossModal from '../components/EditTossModal';
 import Tts from 'react-native-tts';
 import Video from 'react-native-video';
 
@@ -28,6 +28,8 @@ const FALLBACK_BATTER = require('../../../../Batter.png');
 const FALLBACK_BOWLER = require('../../../../Bowl.png');
 const FALLBACK_FOTM = require('../../../../FOTM.png');
 const FALLBACK_POTM = require('../../../../POTM.png');
+const BOUNDARY_SOUND = require('../../../../Boundry.mp3');
+const WICKET_SOUND = require('../../../../Notifications.mp3');
 
 const AutoScrollingText = ({ text, style }) => {
   const scrollRef = useRef(null);
@@ -985,7 +987,6 @@ const MatchSummaryScreen = ({ navigation, route }) => {
   const [activePosterType, setActivePosterType] = useState(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showEditMatchModal, setShowEditMatchModal] = useState(false);
-  const [showEditTossModal, setShowEditTossModal] = useState(false);
   const [showAddScorerModal, setShowAddScorerModal] = useState(false);
   const [showDeclareResultModal, setShowDeclareResultModal] = useState(false);
   const [showAbandonModal, setShowAbandonModal] = useState(false);
@@ -1142,12 +1143,39 @@ const MatchSummaryScreen = ({ navigation, route }) => {
     return 'TEAM';
   };
 
+  const isFocused = useIsFocused();
+  const isFocusedRef = useRef(isFocused);
   const [celebration, setCelebration] = useState(null);
   const celebrationAnim = React.useRef(new RNAnimated.Value(0)).current;
   const lastBallRef = React.useRef(null);
+  const [celebrationAudioSource, setCelebrationAudioSource] = useState(null);
+
+  useEffect(() => {
+    isFocusedRef.current = isFocused;
+    if (!isFocused) {
+      setCelebration(null);
+      setCelebrationAudioSource(null);
+    }
+  }, [isFocused]);
 
   const triggerCelebration = (type, text, color) => {
+    if (!isFocusedRef.current) return;
     setCelebration({ type, text, color });
+    if (type === 'six' || type === 'four') {
+      setCelebrationAudioSource(null);
+      setTimeout(() => {
+        if (isFocusedRef.current) {
+          setCelebrationAudioSource(BOUNDARY_SOUND);
+        }
+      }, 30);
+    } else if (type === 'wicket') {
+      setCelebrationAudioSource(null);
+      setTimeout(() => {
+        if (isFocusedRef.current) {
+          setCelebrationAudioSource(WICKET_SOUND);
+        }
+      }, 30);
+    }
     celebrationAnim.setValue(0);
     RNAnimated.spring(celebrationAnim, {
       toValue: 1,
@@ -1162,7 +1190,10 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         duration: 300,
         easing: Easing.out(Easing.ease),
         useNativeDriver: true,
-      }).start(() => setCelebration(null));
+      }).start(() => {
+        setCelebration(null);
+        setCelebrationAudioSource(null);
+      });
     }, 2800);
   };
 
@@ -1314,32 +1345,34 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         fetchScorecards(true);
       }
 
-      // Trigger Celebration Logic (Instantly using ballEvent)
-      if (data?.ballEvent) {
-        const latestBall = data.ballEvent;
-        const ballId = latestBall._id || latestBall.timestamp || JSON.stringify(latestBall);
-        if (ballId !== lastBallRef.current) {
-          lastBallRef.current = ballId;
+      // Trigger Celebration Logic (Instantly using ballEvent) - only when screen is active!
+      if (isFocusedRef.current) {
+        if (data?.ballEvent) {
+          const latestBall = data.ballEvent;
+          const ballId = latestBall._id || latestBall.timestamp || JSON.stringify(latestBall);
+          if (ballId !== lastBallRef.current) {
+            lastBallRef.current = ballId;
 
-          if (latestBall.isWicket || latestBall.wicketType) {
-            triggerCelebration('wicket', 'W', colors.error);
-          } else if (latestBall.batsmanRuns === 6) {
-            triggerCelebration('six', '6', colors.primary);
-          } else if (latestBall.batsmanRuns === 4) {
-            triggerCelebration('four', '4', colors.primary);
+            if (latestBall.isWicket || latestBall.wicketType) {
+              triggerCelebration('wicket', 'W', colors.error);
+            } else if (latestBall.batsmanRuns === 6 || latestBall.isSix) {
+              triggerCelebration('six', '6', colors.primary);
+            } else if (latestBall.batsmanRuns === 4 || latestBall.isBoundary || latestBall.isFour) {
+              triggerCelebration('four', '4', colors.primary);
+            }
           }
-        }
-      } else if (data?.recentCommentary?.length > 0) {
-        const latestBall = data.recentCommentary[0];
-        if (latestBall._id && latestBall._id !== lastBallRef.current) {
-          lastBallRef.current = latestBall._id;
+        } else if (data?.recentCommentary?.length > 0) {
+          const latestBall = data.recentCommentary[0];
+          if (latestBall._id && latestBall._id !== lastBallRef.current) {
+            lastBallRef.current = latestBall._id;
 
-          if (latestBall.isWicket) {
-            triggerCelebration('wicket', 'W', colors.error);
-          } else if (latestBall.batsmanRuns === 6) {
-            triggerCelebration('six', '6', colors.primary);
-          } else if (latestBall.batsmanRuns === 4) {
-            triggerCelebration('four', '4', colors.primary);
+            if (latestBall.isWicket) {
+              triggerCelebration('wicket', 'W', colors.error);
+            } else if (latestBall.batsmanRuns === 6 || latestBall.isSix) {
+              triggerCelebration('six', '6', colors.primary);
+            } else if (latestBall.batsmanRuns === 4 || latestBall.isBoundary || latestBall.isFour) {
+              triggerCelebration('four', '4', colors.primary);
+            }
           }
         }
       }
@@ -2687,19 +2720,29 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                 </View>
 
                 <View style={{ alignItems: 'flex-end', marginLeft: 16 }}>
-                  <View style={{ backgroundColor: colors.surfaceDark, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : colors.surfaceVariant,
+                    paddingHorizontal: 12,
+                    paddingVertical: 5,
+                    borderRadius: 16,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(255,255,255,0.15)' : colors.border
+                  }}>
                     {(match?.isSuperOver || match?.status === 'super_over' || liveState?.isSuperOver) && (
-                      <View style={{ backgroundColor: '#7B1FA2', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 3 }}>
-                        <Text style={{ color: '#FFD54F', fontSize: 8, fontWeight: 'bold' }}>SUPER OVER</Text>
+                      <View style={{ backgroundColor: '#7B1FA2', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4 }}>
+                        <Text style={{ color: '#FFD54F', fontSize: 9, fontWeight: 'bold' }}>SUPER OVER</Text>
                       </View>
                     )}
-                    <Text style={{ color: '#FFF', fontSize: 12, fontWeight: 'bold' }}>Result</Text>
+                    <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: 'bold' }}>Result</Text>
                   </View>
                 </View>
               </View>
 
               {match.result?.summary && (
-                <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 14, marginTop: 8 }}>
+                <Text style={{ color: isDark ? colors.primary : '#A16207', fontFamily: Typography.fontFamily.bold, fontSize: 14, marginTop: 8 }}>
                   {match.result.summary}
                 </Text>
               )}
@@ -3626,7 +3669,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
       }
 
       return (
-        <View style={{ backgroundColor: isDark ? colors.surfaceDark : colors.surfaceVariant, padding: 12, borderBottomWidth: 1, borderBottomColor: colors.borderLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ backgroundColor: colors.surfaceVariant, padding: 12, borderBottomWidth: 1, borderBottomColor: colors.borderLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.error, elevation: 4, shadowColor: colors.error, shadowOpacity: 0.8, shadowRadius: 6 }} />
@@ -3858,7 +3901,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                 </View>
 
                 {ball.score && (
-                  <View style={{ flexDirection: 'row', marginTop: 12, backgroundColor: isDark ? colors.surfaceDark : colors.surfaceVariant, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.border }}>
+                  <View style={{ flexDirection: 'row', marginTop: 12, backgroundColor: colors.surfaceVariant, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.border }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colors.textSecondary, fontSize: 10 }}>Batter</Text>
                       <Text style={{ color: colors.textPrimary, fontSize: 12, fontFamily: Typography.fontFamily.bold }}>
@@ -6217,29 +6260,6 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     </TouchableOpacity>
                   )}
 
-                  {(isActiveScorer || isCreator || isMatchOrganizer) && isBeforeFirstBall && (
-                    <TouchableOpacity
-                      style={{
-                        flexDirection: 'row', alignItems: 'center',
-                        backgroundColor: colors.surface, borderRadius: 14,
-                        padding: 16, borderWidth: 1, borderColor: colors.border,
-                      }}
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        setShowSettingsModal(false);
-                        setShowEditTossModal(true);
-                      }}
-                    >
-                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: `${colors.primary}18`, alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
-                        <Icon name="hand-coin" size={20} color={colors.primary} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: colors.textPrimary, fontSize: 16, fontFamily: Typography.fontFamily.semiBold }}>Edit Toss Details</Text>
-                        <Text style={{ color: colors.textTertiary, fontSize: 12, fontFamily: Typography.fontFamily.regular, marginTop: 2 }}>Change toss winner & decision (before 1st ball)</Text>
-                      </View>
-                      <Icon name="chevron-right" size={18} color={colors.textTertiary} />
-                    </TouchableOpacity>
-                  )}
 
                   <TouchableOpacity
                     style={{
@@ -6340,16 +6360,6 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         }}
       />
 
-      {/* Edit Toss Details Modal */}
-      <EditTossModal
-        visible={showEditTossModal}
-        onClose={() => setShowEditTossModal(false)}
-        match={match}
-        onTossChanged={() => {
-          dispatch(fetchLiveState(cleanMatchId));
-          onRefresh();
-        }}
-      />
 
       {/* ── Add Scorer Modal ── */}
       <Modal visible={showAddScorerModal} animationType="fade" transparent>
@@ -7077,7 +7087,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
       </Modal>
 
       {/* Celebration Overlay */}
-      {celebration && (
+      {isFocused && celebration && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 999 }]} pointerEvents="none">
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
             <RNAnimated.Text style={{
@@ -7102,6 +7112,21 @@ const MatchSummaryScreen = ({ navigation, route }) => {
             )}
           </View>
         </View>
+      )}
+      {isFocused && celebrationAudioSource && (
+        <Video
+          source={celebrationAudioSource}
+          paused={!isFocused}
+          playInBackground={false}
+          ignoreSilentSwitch="ignore"
+          audioOnly={true}
+          style={{ width: 0, height: 0, position: 'absolute' }}
+          onEnd={() => setCelebrationAudioSource(null)}
+          onError={(e) => {
+            console.log("Celebration sound playback error:", e);
+            setCelebrationAudioSource(null);
+          }}
+        />
       )}
       {activeAudioUrl && (
         <Video

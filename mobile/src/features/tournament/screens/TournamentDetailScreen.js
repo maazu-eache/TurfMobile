@@ -41,11 +41,38 @@ const TournamentDetailScreen = ({ route, navigation }) => {
   const auctionStyles = useMemo(() => createAuctionStyles(colors, shadows, isDark), [colors, shadows, isDark]);
   const { tournamentId, initialTab, openRegisterModal } = route.params || {};
   const [tournament, setTournament] = useState(null);
+
+  const effectiveRunnerUp = useMemo(() => {
+    const winnerId = String(tournament?.winner?._id || tournament?.winner || '').trim();
+    const runnerUpId = String(tournament?.runnerUp?._id || tournament?.runnerUp || '').trim();
+
+    if (tournament?.runnerUp && runnerUpId && runnerUpId !== winnerId) {
+      return tournament.runnerUp;
+    }
+
+    // Try finding the completed Final match from tournament.matches
+    if (tournament?.matches && winnerId) {
+      const finalMatch = tournament.matches.find(
+        (m) =>
+          ((m.stage && String(m.stage).trim().toLowerCase() === 'final') || m.stageNumber === 10) &&
+          m.status === 'completed'
+      );
+      if (finalMatch) {
+        const teamA = finalMatch.teamA;
+        const teamB = finalMatch.teamB;
+        const teamAId = String(teamA?._id || teamA || '').trim();
+        const teamBId = String(teamB?._id || teamB || '').trim();
+        if (winnerId === teamAId && teamB) return typeof teamB === 'object' ? teamB : { _id: teamB, name: 'Runner-up' };
+        if (winnerId === teamBId && teamA) return typeof teamA === 'object' ? teamA : { _id: teamA, name: 'Runner-up' };
+      }
+    }
+
+    return null;
+  }, [tournament?.winner, tournament?.runnerUp, tournament?.matches]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab || 'Overview');
   const [matchSubTab, setMatchSubTab] = useState('Live'); // Live, Upcoming, Past
-  const [selectedTeamFilter, setSelectedTeamFilter] = useState('');
   const { user } = useSelector(state => state.auth);
 
   useEffect(() => {
@@ -93,6 +120,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
   const [knockoutPreviewTeams, setKnockoutPreviewTeams] = useState([]);
   const [shareData, setShareData] = useState(null);
   const [showTeamShareModal, setShowTeamShareModal] = useState(false);
+  const [showPointsTableShareModal, setShowPointsTableShareModal] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(Boolean(openRegisterModal || route.params?.action === 'join-team'));
   const [auctionDetails, setAuctionDetails] = useState(null);
 
@@ -229,6 +257,82 @@ const TournamentDetailScreen = ({ route, navigation }) => {
     }
     return 'League Match';
   }, [tournament?.groups, tournament?.registeredTeams]);
+
+  // All tournament teams with resolved group names across registeredTeams, groups, and matches
+  const allTournamentTeams = useMemo(() => {
+    const teamMap = new Map();
+
+    // 1. From registeredTeams
+    (tournament?.registeredTeams || []).forEach((rt) => {
+      const t = rt.team;
+      if (t) {
+        const id = String(t._id || t.id || t);
+        const name = t.name || 'Team';
+        const logo = t.logo || null;
+        const shortName = t.shortName || '';
+        let groupName = rt.groupName || null;
+        if (!groupName && tournament?.groups) {
+          const g = tournament.groups.find((grp) =>
+            grp.teams?.some((teamId) => String(teamId._id || teamId).trim() === id)
+          );
+          if (g) groupName = g.name;
+        }
+        teamMap.set(id, { _id: id, name, logo, shortName, groupName });
+      }
+    });
+
+    // 2. From groups
+    (tournament?.groups || []).forEach((grp) => {
+      (grp.teams || []).forEach((teamItem) => {
+        const id = String(teamItem._id || teamItem.id || teamItem);
+        const existing = teamMap.get(id);
+        if (existing) {
+          if (!existing.groupName) existing.groupName = grp.name;
+        } else {
+          const name = typeof teamItem === 'object' && teamItem.name ? teamItem.name : 'Team';
+          const logo = typeof teamItem === 'object' ? teamItem.logo : null;
+          teamMap.set(id, { _id: id, name, logo, shortName: '', groupName: grp.name });
+        }
+      });
+    });
+
+    // 3. From matches (ensure any team in a match is also included)
+    (tournament?.matches || []).forEach((m) => {
+      [m.teamA, m.teamB].forEach((teamItem) => {
+        if (!teamItem) return;
+        const id = String(teamItem._id || teamItem.id || teamItem);
+        if (!id) return;
+        const existing = teamMap.get(id);
+        if (!existing && typeof teamItem === 'object' && teamItem.name) {
+          let groupName = m.groupName || null;
+          if (!groupName && tournament?.groups) {
+            const g = tournament.groups.find((grp) =>
+              grp.teams?.some((teamId) => String(teamId._id || teamId).trim() === id)
+            );
+            if (g) groupName = g.name;
+          }
+          teamMap.set(id, { _id: id, name: teamItem.name, logo: teamItem.logo, shortName: teamItem.shortName || '', groupName });
+        }
+      });
+    });
+
+    return Array.from(teamMap.values());
+  }, [tournament?.registeredTeams, tournament?.groups, tournament?.matches]);
+
+  // All unique group names across tournament groups and matches
+  const allGroupNames = useMemo(() => {
+    const set = new Set();
+    if (tournament?.groups && tournament.groups.length > 0) {
+      tournament.groups.forEach((g) => {
+        if (g.name) set.add(g.name);
+      });
+    }
+    (tournament?.matches || []).forEach((m) => {
+      const g = getMatchGroupName(m);
+      if (g) set.add(g);
+    });
+    return Array.from(set).filter(Boolean);
+  }, [tournament?.groups, tournament?.matches, getMatchGroupName]);
 
   const handleSaveReschedule = async () => {
     if (!rescheduleMatch || !rescheduleDateText) return;
@@ -609,6 +713,32 @@ const TournamentDetailScreen = ({ route, navigation }) => {
     }
   };
 
+  const handleReopenTournament = () => {
+    if (!isOrganizer) return;
+    showCustomAlert(
+      'Reopen Tournament',
+      'Are you sure you want to reopen this tournament? Status will return to Ongoing and winner/runner-up selections will be reset so you can schedule and play matches again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reopen',
+          onPress: async () => {
+            try {
+              setActionLoading(true);
+              await api.put(`/tournaments/${tournamentId}/reopen`);
+              await fetchDashboard();
+              showCustomAlert('Success', 'Tournament reopened to Ongoing! You can now schedule and play matches.');
+            } catch (err) {
+              showCustomAlert('Error', err.response?.data?.message || 'Failed to reopen tournament');
+            } finally {
+              setActionLoading(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const handleDeleteTournament = () => {
     if (!isMainOrganizer) return;
     showCustomAlert(
@@ -936,13 +1066,13 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               </View>
             )}
-            {tournament.runnerUp?.name && (
+            {effectiveRunnerUp?.name && (
               <TouchableOpacity
-                onPress={() => navigation.navigate('TeamDetail', { id: tournament.runnerUp._id || tournament.runnerUp, team: tournament.runnerUp })}
+                onPress={() => navigation.navigate('TeamDetail', { id: effectiveRunnerUp._id || effectiveRunnerUp, team: effectiveRunnerUp })}
                 style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', marginTop: 12 }}
                 activeOpacity={0.8}
               >
-                <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.semiBold, fontSize: 13 }}>🥈 Runner-up: {tournament.runnerUp.name}</Text>
+                <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.semiBold, fontSize: 13 }}>🥈 Runner-up: {effectiveRunnerUp.name}</Text>
                 <Icon name="chevron-right" size={14} color={colors.textSecondary} style={{ marginLeft: 6 }} />
               </TouchableOpacity>
             )}
@@ -1184,12 +1314,8 @@ const TournamentDetailScreen = ({ route, navigation }) => {
         .sort((a, b) => new Date(b.completedAt || b.scheduledAt || b.createdAt || 0) - new Date(a.completedAt || a.scheduledAt || a.createdAt || 0));
     }
 
-    if (selectedTeamFilter) {
-      filteredMatches = filteredMatches.filter(m => m.teamA?._id === selectedTeamFilter || m.teamB?._id === selectedTeamFilter || m.teamA === selectedTeamFilter || m.teamB === selectedTeamFilter);
-    }
-
-    // Determine unique group names for group-wise filtering
-    const availableGroupNames = Array.from(new Set(filteredMatches.map(m => getMatchGroupName(m)))).filter(Boolean);
+    // Determine unique group names across all tournament groups and matches
+    const availableGroupNames = allGroupNames.length > 0 ? allGroupNames : Array.from(new Set(tournament.matches?.map(m => getMatchGroupName(m)) || [])).filter(Boolean);
     const hasMultipleGroups = availableGroupNames.length > 1;
 
     let listData = [];
@@ -1218,7 +1344,6 @@ const TournamentDetailScreen = ({ route, navigation }) => {
           const isCompleted = tournament.status === 'completed';
           const isMatchStarted = hasMatches && tournament.matches.some(m => m.status !== 'scheduled');
 
-          if (isCompleted) return null;
 
           return (
             <View style={{ paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: 0, flexDirection: 'row', gap: 10 }}>
@@ -1258,7 +1383,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
         })()}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: Spacing.md, marginTop: 12, marginBottom: 8 }}>
           <Text style={{ fontSize: 15, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary }}>Fixtures & Schedule</Text>
-          {tournament.matches && tournament.matches.some(m => m.status === 'scheduled') ? (
+          {tournament.matches && tournament.matches.length > 0 ? (
             <TouchableOpacity
               style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, paddingHorizontal: 12, borderRadius: 14, backgroundColor: isDark ? 'rgba(154,188,47,0.15)' : 'rgba(230,184,0,0.15)' }}
               onPress={() => setShowTeamShareModal(true)}
@@ -1345,13 +1470,13 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                   </TouchableOpacity>
                 </View>
               )}
-              {tournament.runnerUp?.name && (
+              {effectiveRunnerUp?.name && (
                 <TouchableOpacity
-                  onPress={() => navigation.navigate('TeamDetail', { id: tournament.runnerUp._id || tournament.runnerUp, team: tournament.runnerUp })}
+                  onPress={() => navigation.navigate('TeamDetail', { id: effectiveRunnerUp._id || effectiveRunnerUp, team: effectiveRunnerUp })}
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: colors.border, marginTop: 10 }}
                   activeOpacity={0.8}
                 >
-                  <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.semiBold, fontSize: 12 }}>🥈 Runner-up: {tournament.runnerUp.name}</Text>
+                  <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.semiBold, fontSize: 12 }}>🥈 Runner-up: {effectiveRunnerUp.name}</Text>
                   <Icon name="chevron-right" size={14} color={colors.textSecondary} style={{ marginLeft: 6 }} />
                 </TouchableOpacity>
               )}
@@ -1603,7 +1728,13 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             </TouchableOpacity>
             <TouchableOpacity
               style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: isDark ? colors.primaryAlpha10 : colors.surfaceVariant, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.border }}
-              onPress={() => setShareData({ type: "pointsTable", data: { table: tournament.pointsTable } })}
+              onPress={() => {
+                if (hasGroups) {
+                  setShowPointsTableShareModal(true);
+                } else {
+                  setShareData({ type: "pointsTable", data: { table: tournament.pointsTable } });
+                }
+              }}
             >
               <Icon name="share-2" size={14} color={isDark ? colors.primary : colors.primaryDark} style={{ marginRight: 6 }} />
               <Text style={{ color: isDark ? colors.primary : colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }}>Share Standings</Text>
@@ -1624,18 +1755,44 @@ const TournamentDetailScreen = ({ route, navigation }) => {
               const isCollapsed = !!collapsedGroups[groupName];
               return (
                 <View key={gIdx} style={styles.cleanTableContainer}>
-                  <TouchableOpacity
-                    style={styles.groupHeaderRow}
-                    activeOpacity={0.8}
-                    onPress={() => toggleGroupCollapse(groupName)}
-                  >
-                    <Text style={styles.groupHeaderTitle}>{groupName}</Text>
-                    <Icon
-                      name={isCollapsed ? 'chevron-down' : 'chevron-up'}
-                      size={18}
-                      color={colors.textSecondary}
-                    />
-                  </TouchableOpacity>
+                  <View style={styles.groupHeaderRow}>
+                    <TouchableOpacity
+                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+                      activeOpacity={0.8}
+                      onPress={() => toggleGroupCollapse(groupName)}
+                    >
+                      <Text style={styles.groupHeaderTitle}>{groupName}</Text>
+                      <Icon
+                        name={isCollapsed ? 'chevron-down' : 'chevron-up'}
+                        size={18}
+                        color={colors.textSecondary}
+                        style={{ marginLeft: 6 }}
+                      />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        backgroundColor: isDark ? 'rgba(255, 204, 0, 0.15)' : 'rgba(230, 184, 0, 0.15)',
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 14,
+                        borderWidth: 1,
+                        borderColor: isDark ? 'rgba(255, 204, 0, 0.3)' : 'rgba(230, 184, 0, 0.3)',
+                      }}
+                      activeOpacity={0.7}
+                      onPress={() => setShareData({
+                        type: 'pointsTable',
+                        data: { table: rows, groupName }
+                      })}
+                    >
+                      <Icon name="share-2" size={13} color={isDark ? colors.primary : '#8B6E00'} style={{ marginRight: 4 }} />
+                      <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: isDark ? colors.primary : '#8B6E00' }}>
+                        Share {groupName}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
 
                   {!isCollapsed && (
                     <View style={styles.cleanTable}>
@@ -2244,7 +2401,9 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                     {tournament.status === 'ongoing' ? 'Live'
                       : (tournament.status === 'upcoming' || tournament.status === 'draft') ? 'Upcoming'
                         : tournament.status === 'completed' ? 'Completed'
-                          : tournament.status}
+                          : tournament.status === 'registration_open' ? 'Reg Open'
+                            : tournament.status === 'registration_closed' ? 'Reg Closed'
+                              : tournament.status}
                   </Text>
                 </View>
                 {isOrganizer ? (
@@ -2641,6 +2800,19 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               )}
 
+              {isOrganizer && tournament?.status === "completed" && (
+                <TouchableOpacity style={styles.sidebarCard} onPress={() => { setShowSettingsSidebar(false); handleReopenTournament(); }}>
+                  <View style={[styles.sidebarIconBox, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.15)" : "rgba(16, 185, 129, 0.1)" }]}>
+                    <MCIcon name="lock-open-outline" size={18} color="#10B981" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.sidebarCardTitle, { color: "#10B981" }]}>Reopen Tournament</Text>
+                    <Text style={styles.sidebarCardDesc}>Change status to Ongoing & resume matches</Text>
+                  </View>
+                  <Icon name="chevron-right" size={16} color={colors.textTertiary} />
+                </TouchableOpacity>
+              )}
+
               {isMainOrganizer && (
                 <TouchableOpacity
                   style={[styles.sidebarCard, { borderColor: 'rgba(239, 68, 68, 0.3)' }]}
@@ -2814,96 +2986,260 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 <Icon name="x" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <Text style={[styles.bodyText, { marginBottom: Spacing.md, paddingHorizontal: Spacing.lg, marginTop: Spacing.md }]}>Select fixtures to share:</Text>
+            <Text style={[styles.bodyText, { marginBottom: Spacing.sm, paddingHorizontal: Spacing.lg, marginTop: Spacing.sm }]}>
+              Select fixtures to share:
+            </Text>
 
             <FlatList
               data={[
-                { _id: 'overall', name: 'Overall Schedule' },
-                ...Array.from(new Map(
-                  (tournament?.matches || [])
-                    .filter(m => m.status === 'scheduled')
-                    .flatMap(m => [m.teamA, m.teamB])
-                    .filter(t => t && t._id)
-                    .map(t => [t._id, t])
-                ).values())
+                { _id: 'overall', name: 'Overall Schedule', isOverall: true },
+                ...allTournamentTeams
               ]}
               keyExtractor={item => item._id}
-              style={{ maxHeight: 400 }}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    padding: 14,
-                    marginHorizontal: Spacing.lg,
-                    marginBottom: 10,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : colors.border
-                  }}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    setShowTeamShareModal(false);
-                    if (item._id === 'overall') {
-                      const upcomingMatches = (tournament?.matches || []).filter(m => m.status === 'scheduled');
-                      setShareData({ type: 'fullSchedule', data: { matches: upcomingMatches } });
-                    } else {
-                      const tmMatches = (tournament?.matches || []).filter(m => m.status === 'scheduled' && (m.teamA?._id === item._id || m.teamB?._id === item._id));
-                      setShareData({ type: 'fullSchedule', data: { matches: tmMatches } });
-                    }
-                  }}
-                >
-                  {item._id === 'overall' ? (
-                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(154,188,47,0.15)', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
-                      <Icon name="calendar" size={18} color={colors.primary} />
-                    </View>
-                  ) : item.logo ? (
-                    <Image
-                      source={{ uri: getImageUrl(item.logo) }}
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 20,
-                        marginRight: 12,
-                        borderWidth: 1,
-                        borderColor: isDark ? 'rgba(255,255,255,0.2)' : colors.border
-                      }}
-                    />
-                  ) : (
-                    <View
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 20,
-                        marginRight: 12,
-                        backgroundColor: isDark ? 'rgba(255,204,0,0.15)' : 'rgba(230,184,0,0.12)',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        borderWidth: 1,
-                        borderColor: isDark ? 'rgba(255,204,0,0.3)' : 'rgba(230,184,0,0.4)',
-                      }}
-                    >
-                      <Text
+              style={{ maxHeight: 420 }}
+              renderItem={({ item }) => {
+                const isOverall = item.isOverall;
+                const teamMatchesCount = isOverall
+                  ? (tournament?.matches || []).filter(m => m.status === 'scheduled').length
+                  : (tournament?.matches || []).filter(m => {
+                      const tAId = String(m.teamA?._id || m.teamA || '').trim();
+                      const tBId = String(m.teamB?._id || m.teamB || '').trim();
+                      return (tAId === item._id || tBId === item._id) && m.status === 'scheduled';
+                    }).length;
+
+                return (
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      padding: 12,
+                      marginHorizontal: Spacing.lg,
+                      marginBottom: 8,
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(255,255,255,0.1)' : colors.border
+                    }}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      setShowTeamShareModal(false);
+                      if (isOverall) {
+                        const upcomingMatches = (tournament?.matches || []).filter(m => m.status === 'scheduled');
+                        const finalMatches = upcomingMatches.length > 0 ? upcomingMatches : (tournament?.matches || []);
+                        setShareData({ type: 'fullSchedule', data: { matches: finalMatches } });
+                      } else {
+                        const targetId = String(item._id);
+                        const tmMatches = (tournament?.matches || []).filter(m => {
+                          const tAId = String(m.teamA?._id || m.teamA || '').trim();
+                          const tBId = String(m.teamB?._id || m.teamB || '').trim();
+                          return tAId === targetId || tBId === targetId;
+                        });
+                        const scheduledMatches = tmMatches.filter(m => m.status === 'scheduled');
+                        const finalMatches = scheduledMatches.length > 0 ? scheduledMatches : tmMatches;
+                        if (finalMatches.length === 0) {
+                          showCustomAlert('No Fixtures', `No fixtures found for ${item.name}.`);
+                          return;
+                        }
+                        setShareData({
+                          type: 'fullSchedule',
+                          data: {
+                            matches: finalMatches,
+                            teamName: item.name
+                          }
+                        });
+                      }
+                    }}
+                  >
+                    {isOverall ? (
+                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(154,188,47,0.15)', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
+                        <Icon name="calendar" size={18} color={colors.primary} />
+                      </View>
+                    ) : item.logo ? (
+                      <Image
+                        source={{ uri: getImageUrl(item.logo) }}
                         style={{
-                          color: isDark ? colors.primary : '#8B6E00',
-                          fontFamily: Typography.fontFamily.bold,
-                          fontSize: 15,
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          marginRight: 12,
+                          borderWidth: 1,
+                          borderColor: isDark ? 'rgba(255,255,255,0.2)' : colors.border
+                        }}
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          marginRight: 12,
+                          backgroundColor: isDark ? 'rgba(255,204,0,0.15)' : 'rgba(230,184,0,0.12)',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          borderWidth: 1,
+                          borderColor: isDark ? 'rgba(255,204,0,0.3)' : 'rgba(230,184,0,0.4)',
                         }}
                       >
-                        {(item.shortName || (item.name || 'T').split(/\s+/).map(w => w[0]).slice(0, 2).join('') || 'T').toUpperCase()}
+                        <Text
+                          style={{
+                            color: isDark ? colors.primary : '#8B6E00',
+                            fontFamily: Typography.fontFamily.bold,
+                            fontSize: 15,
+                          }}
+                        >
+                          {(item.shortName || (item.name || 'T').split(/\s+/).map(w => w[0]).slice(0, 2).join('') || 'T').toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={[styles.bodyText, { color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }]}>
+                          {item.name}
+                        </Text>
+                        {item.groupName && (
+                          <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, backgroundColor: isDark ? 'rgba(255,212,0,0.15)' : 'rgba(230,184,0,0.15)' }}>
+                            <Text style={{ fontSize: 10, fontFamily: Typography.fontFamily.bold, color: isDark ? colors.primary : '#8B6E00' }}>
+                              {item.groupName}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={{ color: colors.textTertiary, fontSize: 12, fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
+                        {isOverall ? 'All tournament fixtures' : `${teamMatchesCount} scheduled match${teamMatchesCount === 1 ? '' : 'es'}`}
                       </Text>
                     </View>
-                  )}
-                  <Text style={[styles.bodyText, { color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }]}>
-                    {item.name}
-                  </Text>
-                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
+
                     <Icon name="chevron-right" size={20} color={colors.textSecondary} />
-                  </View>
-                </TouchableOpacity>
-              )}
+                  </TouchableOpacity>
+                );
+              }}
             />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Points Table Share Modal */}
+      <Modal visible={showPointsTableShareModal} animationType="fade" transparent>
+        <View style={styles.modalBg}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Share Points Table</Text>
+              <TouchableOpacity onPress={() => setShowPointsTableShareModal(false)}>
+                <Icon name="x" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.bodyText, { marginBottom: Spacing.md, paddingHorizontal: Spacing.lg, marginTop: Spacing.sm }]}>
+              Select group standings to share:
+            </Text>
+
+            <View style={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md }}>
+              {(() => {
+                const grouped = (tournament?.pointsTable || []).reduce((acc, row) => {
+                  const g = row.groupName || 'Other';
+                  if (!acc[g]) acc[g] = [];
+                  acc[g].push(row);
+                  return acc;
+                }, {});
+
+                return (
+                  <>
+                    {Object.entries(grouped).map(([gName, rows]) => (
+                      <TouchableOpacity
+                        key={gName}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          padding: 14,
+                          marginBottom: 10,
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: isDark ? 'rgba(255,255,255,0.1)' : colors.border,
+                        }}
+                        activeOpacity={0.7}
+                        onPress={() => {
+                          setShowPointsTableShareModal(false);
+                          setShareData({
+                            type: 'pointsTable',
+                            data: { table: rows, groupName: gName },
+                          });
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: 20,
+                            backgroundColor: isDark ? 'rgba(255,204,0,0.15)' : 'rgba(230,184,0,0.12)',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            marginRight: 12,
+                            borderWidth: 1,
+                            borderColor: isDark ? 'rgba(255,204,0,0.3)' : 'rgba(230,184,0,0.4)',
+                          }}
+                        >
+                          <Icon name="award" size={18} color={isDark ? colors.primary : '#8B6E00'} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.bodyText, { color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }]}>
+                            {gName} Standings
+                          </Text>
+                          <Text style={{ color: colors.textTertiary, fontSize: 12, fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
+                            {rows.length} teams in {gName}
+                          </Text>
+                        </View>
+                        <Icon name="chevron-right" size={20} color={colors.textSecondary} />
+                      </TouchableOpacity>
+                    ))}
+
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        padding: 14,
+                        marginBottom: 10,
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: isDark ? 'rgba(255,255,255,0.1)' : colors.border,
+                      }}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        setShowPointsTableShareModal(false);
+                        setShareData({
+                          type: 'pointsTable',
+                          data: { table: tournament?.pointsTable || [], groupName: 'Overall Standings' },
+                        });
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          backgroundColor: 'rgba(154,188,47,0.15)',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          marginRight: 12,
+                        }}
+                      >
+                        <Icon name="grid" size={18} color={colors.primary} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.bodyText, { color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }]}>
+                          Overall Standings
+                        </Text>
+                        <Text style={{ color: colors.textTertiary, fontSize: 12, fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
+                          All group standings
+                        </Text>
+                      </View>
+                      <Icon name="chevron-right" size={20} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  </>
+                );
+              })()}
+            </View>
           </View>
         </View>
       </Modal>
@@ -2912,7 +3248,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
       <SharePreviewModal
         visible={!!shareData}
         onClose={() => setShareData(null)}
-        title={shareData?.type === 'tournament' ? tournament?.name : shareData?.type === 'fixture' ? 'Match Fixture' : shareData?.type === 'fullSchedule' ? 'Match Schedule' : shareData?.type === 'pointsTable' ? 'Points Table' : shareData?.type === 'registration' ? 'Register for Auction' : shareData?.type === 'teamInvite' ? 'Invite Teams' : 'Leaderboard'}
+        title={shareData?.type === 'tournament' ? tournament?.name : shareData?.type === 'fixture' ? 'Match Fixture' : shareData?.type === 'fullSchedule' ? (shareData.data?.teamName ? `${shareData.data.teamName} Schedule` : 'Match Schedule') : shareData?.type === 'pointsTable' ? (shareData.data?.groupName ? `${shareData.data.groupName} Points Table` : 'Points Table') : shareData?.type === 'registration' ? 'Register for Auction' : shareData?.type === 'teamInvite' ? 'Invite Teams' : 'Leaderboard'}
         shareUrl={
           shareData?.type === 'fixture'
             ? `https://www.scoreverse.in/match/${shareData.data._id}`
@@ -2930,18 +3266,62 @@ const TournamentDetailScreen = ({ route, navigation }) => {
           for (let i = 0; i < matches.length; i += chunkSize) {
             chunks.push(matches.slice(i, i + chunkSize));
           }
+          const posterTournamentName = shareData.data?.teamName
+            ? `${tournament?.name || 'Tournament'} • ${shareData.data.teamName}`
+            : (tournament?.name || 'Tournament');
           return chunks.map((chunk, index) => (
             <FullSchedulePoster
               key={index}
               matches={chunk}
               startIndex={index * chunkSize}
-              tournamentName={tournament?.name}
+              tournamentName={posterTournamentName}
               tournamentBanner={tournament?.banner}
               pageInfo={chunks.length > 1 ? { current: index + 1, total: chunks.length, totalMatches: matches.length, pageSize: chunkSize } : null}
             />
           ));
         })()}
-        {shareData?.type === 'pointsTable' && <PointsTablePoster pointsTable={shareData.data.table} groupName={shareData.data.groupName} tournamentName={tournament?.name} tournamentBanner={tournament?.banner} />}
+        {shareData?.type === 'pointsTable' && (() => {
+          const table = shareData.data.table || [];
+          const gName = shareData.data.groupName;
+
+          const groupMap = new Map();
+          table.forEach((row) => {
+            const g = (row.groupName || row.group || (row.team && row.team.group) || '').trim();
+            const key = g || 'General';
+            if (!groupMap.has(key)) groupMap.set(key, []);
+            groupMap.get(key).push(row);
+          });
+
+          const groupKeys = Array.from(groupMap.keys());
+          if (groupKeys.length > 2) {
+            const chunks = [];
+            for (let i = 0; i < groupKeys.length; i += 2) {
+              chunks.push(groupKeys.slice(i, i + 2));
+            }
+            return chunks.map((chunk, index) => {
+              const chunkTable = chunk.flatMap((g) => groupMap.get(g) || []);
+              return (
+                <PointsTablePoster
+                  key={index}
+                  pointsTable={chunkTable}
+                  groupName={gName}
+                  tournamentName={tournament?.name}
+                  tournamentBanner={tournament?.banner}
+                  pageInfo={chunks.length > 1 ? { current: index + 1, total: chunks.length } : null}
+                />
+              );
+            });
+          }
+
+          return (
+            <PointsTablePoster
+              pointsTable={table}
+              groupName={gName}
+              tournamentName={tournament?.name}
+              tournamentBanner={tournament?.banner}
+            />
+          );
+        })()}
         {shareData?.type === 'leaderboard' && (() => {
           const chunkSize = 10;
           const chunks = [];

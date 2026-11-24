@@ -1,5 +1,5 @@
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -24,7 +24,6 @@ import socketService from '../../../services/socketService';
 import api, { getImageUrl } from '../../../api/axios';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import { showCustomAlert } from '../../../components/CustomAlert';
-import EditTossModal from '../components/EditTossModal';
 
 const MatchPlayerSelectionScreen = () => {
   const { colors, shadows, isDark } = useTheme();
@@ -35,11 +34,16 @@ const MatchPlayerSelectionScreen = () => {
   const route = useRoute();
   const navigation = useNavigation();
   const dispatch = useDispatch();
-  const { matchId, isAmbiguousStrike } = route.params;
+  const { matchId, isAmbiguousStrike, initialMatch } = route.params;
+  const cleanMatchId = socketService.cleanId(matchId);
 
   const { liveState, isLoading } = useSelector(state => state.match);
   const { user } = useSelector(state => state.auth);
   const isNavigatingRef = useRef(false);
+  const lastMatchIdRef = useRef(cleanMatchId);
+  const isFetchingRef = useRef(false);
+  const [fetchError, setFetchError] = useState(null);
+  const [isFetchingLocal, setIsFetchingLocal] = useState(false);
 
   const [selectedStriker, setSelectedStriker] = useState(null);
   const [selectedNonStriker, setSelectedNonStriker] = useState(null);
@@ -53,7 +57,6 @@ const MatchPlayerSelectionScreen = () => {
 
   // Settings & Scorer states
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showEditTossModal, setShowEditTossModal] = useState(false);
   const [showAddScorerModal, setShowAddScorerModal] = useState(false);
   const [newScorerMobile, setNewScorerMobile] = useState('');
   const [scorerSearchResult, setScorerSearchResult] = useState(null);
@@ -104,6 +107,28 @@ const MatchPlayerSelectionScreen = () => {
   const [battingSquad, setBattingSquad] = useState([]);
   const [bowlingSquad, setBowlingSquad] = useState([]);
 
+  const isBeforeFirstBall = useMemo(() => {
+    const status = liveState?.match?.status;
+    if (['scheduled', 'toss_done'].includes(status)) return true;
+    const inn = liveState?.inningsNumber || liveState?.match?.currentInnings || 1;
+    if (inn > 1) return false;
+    const totalBalls = liveState?.score?.totalBalls !== undefined ? liveState.score.totalBalls : 0;
+    const oversStr = String(liveState?.score?.overs || '0.0');
+    return totalBalls === 0 && (oversStr === '0.0' || oversStr === '0');
+  }, [liveState?.match?.status, liveState?.inningsNumber, liveState?.match?.currentInnings, liveState?.score?.totalBalls, liveState?.score?.overs]);
+
+  const tossSummaryText = useMemo(() => {
+    const m = liveState?.match;
+    if (!m?.toss?.winner) return null;
+    const winnerId = String(typeof m.toss.winner === 'object' ? (m.toss.winner._id || m.toss.winner.id) : m.toss.winner);
+    const teamAId = String(m.teamA?._id || m.teamA?.id || m.teamA || '');
+    const winnerName = typeof m.toss.winner === 'object' && m.toss.winner.name
+      ? m.toss.winner.name
+      : (winnerId === teamAId ? m.teamA?.name : m.teamB?.name);
+    if (!winnerName) return null;
+    return `${winnerName} won toss & elected to ${m.toss.choice || 'bat'}`;
+  }, [liveState?.match]);
+
   useEffect(() => {
     if (liveState?.match && !showEditSquadModal) {
       const XI_A = isTeamABatting ? liveState.match.playingXI?.teamA : liveState.match.playingXI?.teamB;
@@ -114,17 +139,108 @@ const MatchPlayerSelectionScreen = () => {
   }, [liveState?.match?.playingXI, isTeamABatting, showEditSquadModal]);
 
   useEffect(() => {
-    // Fetch live state if missing or for a different match (e.g. after clearing old state)
-    if (!liveState || !liveState.match || String(liveState.match._id) !== String(matchId)) {
-      dispatch(fetchLiveState(matchId));
+    if (lastMatchIdRef.current !== cleanMatchId) {
+      lastMatchIdRef.current = cleanMatchId;
+      initializedRef.current = false;
+      isNavigatingRef.current = false;
+      setFetchError(null);
+      setSelectedStriker(null);
+      setSelectedNonStriker(null);
+      setSelectedBowler(null);
+      setBattingSquad([]);
+      setBowlingSquad([]);
+      setBattingTeamRoster([]);
+      setBowlingTeamRoster([]);
+      setScorecards([]);
     }
-  }, [matchId, dispatch, liveState]);
+  }, [cleanMatchId]);
+
+  // Seed liveState immediately from initialMatch if passed (instant render)
+  useEffect(() => {
+    if (initialMatch) {
+      const currentId = socketService.cleanId(liveState?.match?._id || liveState?.matchId || liveState?.match);
+      if (!liveState || !liveState.match || currentId !== cleanMatchId) {
+        const m = initialMatch;
+        const isTeamABat = m.toss?.choice === 'bat' 
+          ? String(m.toss?.winner?._id || m.toss?.winner) === String(m.teamA?._id || m.teamA)
+          : String(m.toss?.winner?._id || m.toss?.winner) !== String(m.teamA?._id || m.teamA);
+        const battingTeam = isTeamABat ? (m.teamA?._id || m.teamA) : (m.teamB?._id || m.teamB);
+        dispatch(setLiveState({
+          match: m,
+          matchId: cleanMatchId,
+          battingTeam,
+          inningsNumber: m.currentInnings || 1,
+          score: { runs: 0, wickets: 0, overs: '0.0' }
+        }));
+      }
+    }
+  }, [cleanMatchId, initialMatch]);
+
+  const loadMatchState = useCallback(async () => {
+    if (!cleanMatchId || isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    setIsFetchingLocal(true);
+    setFetchError(null);
+    try {
+      // 1. Try to fetch live state directly via REST
+      let stateData = null;
+      try {
+        const liveRes = await api.get(`/matches/${cleanMatchId}/live`);
+        if (liveRes.data?.data && (liveRes.data.data.match || liveRes.data.data.matchId)) {
+          stateData = liveRes.data.data;
+        }
+      } catch (liveErr) {
+        console.log('GET /matches/:id/live failed, will fallback to /matches/:id:', liveErr.message);
+      }
+
+      // If valid live state was returned, set it
+      if (stateData && (stateData.match || stateData.matchId)) {
+        dispatch(setLiveState(stateData));
+        return;
+      }
+
+      // 2. Fallback: fetch match details directly from /matches/:id
+      const matchRes = await api.get(`/matches/${cleanMatchId}`);
+      if (matchRes.data?.data) {
+        const m = matchRes.data.data;
+        const isTeamABat = m.toss?.choice === 'bat' 
+          ? String(m.toss?.winner?._id || m.toss?.winner) === String(m.teamA?._id || m.teamA)
+          : String(m.toss?.winner?._id || m.toss?.winner) !== String(m.teamA?._id || m.teamA);
+        const battingTeam = isTeamABat ? (m.teamA?._id || m.teamA) : (m.teamB?._id || m.teamB);
+        dispatch(setLiveState({
+          match: m,
+          matchId: cleanMatchId,
+          battingTeam,
+          inningsNumber: m.currentInnings || 1,
+          score: { runs: 0, wickets: 0, overs: '0.0' }
+        }));
+        return;
+      }
+
+      throw new Error('Failed to load match details');
+    } catch (err) {
+      console.log('Error in loadMatchState:', err.message);
+      setFetchError(err.response?.data?.message || err?.message || 'Failed to load match details');
+    } finally {
+      isFetchingRef.current = false;
+      setIsFetchingLocal(false);
+    }
+  }, [cleanMatchId, dispatch]);
+
+  useEffect(() => {
+    if (isFetchingRef.current) return;
+    const liveMatchId = socketService.cleanId(liveState?.match?._id || liveState?.matchId || liveState?.match);
+    if (!liveState || !liveState.match || liveMatchId !== cleanMatchId) {
+      loadMatchState();
+    }
+  }, [cleanMatchId, loadMatchState]);
 
   // Load team rosters and sync squads when liveState is ready
   useEffect(() => {
     if (isNavigatingRef.current) return;
     if (!liveState || !liveState.match) return;
-    if (String(liveState.match._id) !== String(matchId)) return;
+    const liveMatchId = socketService.cleanId(liveState.match._id || liveState.matchId || liveState.match);
+    if (liveMatchId !== cleanMatchId) return;
 
     const match = liveState.match;
     const batTeam = isTeamABatting ? match.teamA : match.teamB;
@@ -198,17 +314,16 @@ const MatchPlayerSelectionScreen = () => {
   };
 
   const handleStartScoring = async () => {
-    const isSingleWicket = liveState?.match?.isSingleWicketBatting;
     const isMidInnings = liveState?.match?.status === 'in_progress';
 
     // If mid-innings, we only pick batters. If new innings, we need all three.
-    if (!selectedStriker || (!selectedNonStriker && !isSingleWicket)) {
+    if (!selectedStriker || !selectedNonStriker) {
       return showCustomAlert('Error', 'Please select Striker and Non-Striker');
     }
     if (!isMidInnings && !selectedBowler) {
       return showCustomAlert('Error', 'Please select a Bowler');
     }
-    if (!isSingleWicket && selectedStriker._id === selectedNonStriker?._id) {
+    if (selectedStriker._id === selectedNonStriker?._id) {
       return showCustomAlert('Error', 'Striker and Non-Striker cannot be the same');
     }
 
@@ -419,9 +534,7 @@ const MatchPlayerSelectionScreen = () => {
   const handleSettingsAction = async (action) => {
     setShowSettingsModal(false);
 
-    if (action === 'edit_toss') {
-      setShowEditTossModal(true);
-    } else if (action === 'add_scorer') {
+    if (action === 'add_scorer') {
       setShowAddScorerModal(true);
     } else if (action === 'revise_overs') {
       setRevisedOvers(String(match?.overs || ''));
@@ -464,7 +577,24 @@ const MatchPlayerSelectionScreen = () => {
 
 
 
-  if (!liveState || !liveState.match) {
+  const currentLiveMatchId = socketService.cleanId(liveState?.match?._id || liveState?.matchId || liveState?.match);
+  if (!liveState || !liveState.match || currentLiveMatchId !== cleanMatchId) {
+    if (fetchError) {
+      return (
+        <View style={[styles.centerContainer, { paddingTop: safeTop, paddingHorizontal: 24 }]}>
+          <Icon name="alert-circle-outline" size={48} color="#EF4444" style={{ marginBottom: 12 }} />
+          <Text style={{ color: colors.textPrimary, fontSize: 16, textAlign: 'center', marginBottom: 16, fontFamily: Typography.fontFamily.medium }}>
+            {fetchError}
+          </Text>
+          <TouchableOpacity
+            style={{ backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
+            onPress={loadMatchState}
+          >
+            <Text style={{ color: '#000', fontFamily: Typography.fontFamily.bold, fontSize: 15 }}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
     return (
       <View style={[styles.centerContainer, { paddingTop: safeTop }]}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -535,28 +665,6 @@ const MatchPlayerSelectionScreen = () => {
   const creatorId = typeof liveState?.match?.creator === 'object' ? liveState?.match?.creator?._id : liveState?.match?.creator;
   const isCreator = String(creatorId) === String(user?._id);
   const isMatchActive = !['completed', 'abandoned'].includes(liveState?.match?.status);
-
-  const isBeforeFirstBall = useMemo(() => {
-    const status = liveState?.match?.status;
-    if (['scheduled', 'toss_done'].includes(status)) return true;
-    const inn = liveState?.inningsNumber || liveState?.match?.currentInnings || 1;
-    if (inn > 1) return false;
-    const totalBalls = liveState?.score?.totalBalls !== undefined ? liveState.score.totalBalls : 0;
-    const oversStr = String(liveState?.score?.overs || '0.0');
-    return totalBalls === 0 && (oversStr === '0.0' || oversStr === '0');
-  }, [liveState?.match?.status, liveState?.inningsNumber, liveState?.match?.currentInnings, liveState?.score?.totalBalls, liveState?.score?.overs]);
-
-  const tossSummaryText = useMemo(() => {
-    const m = liveState?.match;
-    if (!m?.toss?.winner) return null;
-    const winnerId = String(typeof m.toss.winner === 'object' ? (m.toss.winner._id || m.toss.winner.id) : m.toss.winner);
-    const teamAId = String(m.teamA?._id || m.teamA?.id || m.teamA || '');
-    const winnerName = typeof m.toss.winner === 'object' && m.toss.winner.name
-      ? m.toss.winner.name
-      : (winnerId === teamAId ? m.teamA?.name : m.teamB?.name);
-    if (!winnerName) return null;
-    return `${winnerName} won toss & elected to ${m.toss.choice || 'bat'}`;
-  }, [liveState?.match]);
 
   return (
     <View style={[styles.safe, { paddingTop: safeTop }]}>
@@ -657,7 +765,7 @@ const MatchPlayerSelectionScreen = () => {
           </View>
         )}
 
-        {/* Toss info & Edit button before first ball */}
+        {/* Toss info before first ball */}
         {isBeforeFirstBall && (
           <View style={styles.tossBanner}>
             <View style={styles.tossBannerLeft}>
@@ -666,14 +774,6 @@ const MatchPlayerSelectionScreen = () => {
                 {tossSummaryText || 'Toss completed'}
               </Text>
             </View>
-            <TouchableOpacity
-              style={styles.tossBannerEditBtn}
-              onPress={() => setShowEditTossModal(true)}
-              activeOpacity={0.8}
-            >
-              <Icon name="pencil" size={12} color="#000" />
-              <Text style={styles.tossBannerEditBtnText}>Edit Toss</Text>
-            </TouchableOpacity>
           </View>
         )}
 
@@ -1068,22 +1168,6 @@ const MatchPlayerSelectionScreen = () => {
                 {/* MATCH MANAGEMENT SECTION */}
                 <Text style={styles.sidebarSectionTitle}>Match Management</Text>
 
-                {isBeforeFirstBall && (
-                  <TouchableOpacity
-                    style={styles.sidebarCard}
-                    activeOpacity={0.7}
-                    onPress={() => handleSettingsAction('edit_toss')}
-                  >
-                    <View style={[styles.sidebarCardIconBox, { backgroundColor: `${colors.primary}20` }]}>
-                      <Icon name="hand-coin" size={20} color={colors.primary} />
-                    </View>
-                    <View style={styles.sidebarCardBody}>
-                      <Text style={styles.sidebarCardTitle}>Edit Toss Details</Text>
-                      <Text style={styles.sidebarCardDesc}>Change toss winner & decision (before 1st ball)</Text>
-                    </View>
-                    <Icon name="chevron-right" size={18} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                )}
 
                 {isCreator && isMatchActive ? (
                   <TouchableOpacity
@@ -1420,30 +1504,6 @@ const MatchPlayerSelectionScreen = () => {
         </Modal>
       ) : null}
 
-      {/* Edit Toss Modal */}
-      <EditTossModal
-        visible={showEditTossModal}
-        onClose={() => setShowEditTossModal(false)}
-        match={liveState?.match || match}
-        onTossChanged={async () => {
-          setSelectedStriker(null);
-          setSelectedNonStriker(null);
-          setSelectedBowler(null);
-          setBattingTeamRoster([]);
-          setBowlingTeamRoster([]);
-          initializedRef.current = false;
-          try {
-            const res = await dispatch(fetchLiveState(matchId)).unwrap();
-            if (res?.match) {
-              const isTeamABat = res.battingTeam === res.match?.teamA?._id;
-              const bTeam = isTeamABat ? res.match.teamA : res.match.teamB;
-              const fTeam = isTeamABat ? res.match.teamB : res.match.teamA;
-              if (bTeam?._id) fetchTeam(bTeam._id, setBattingTeamRoster);
-              if (fTeam?._id) fetchTeam(fTeam._id, setBowlingTeamRoster);
-            }
-          } catch (_) {}
-        }}
-      />
     </View>
   );
 };

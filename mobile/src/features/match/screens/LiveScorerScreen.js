@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Image, ImageBackground, FlatList, BackHandler, Share, ActivityIndicator, Platform } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useDispatch, useSelector } from 'react-redux';
@@ -14,7 +15,6 @@ import GoldenSpinner from '../../../components/GoldenSpinner';
 import SharePreviewModal from '../../tournament/components/SharePreviewModal';
 import { MatchSummaryPoster } from '../../tournament/components/PosterTemplates';
 import EditMatchModal from '../components/EditMatchModal';
-import EditTossModal from '../components/EditTossModal';
 
 
 
@@ -83,6 +83,7 @@ const globalAlwaysSkipWagonWheel = {};
 const LiveScorerScreen = ({ navigation, route }) => {
   const { colors, shadows, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
   const safeTop = Math.max(insets?.top || 0, Platform.OS === 'ios' ? 44 : 0);
   const safeBottom = Math.max(insets?.bottom || 0, Platform.OS === 'ios' ? 24 : 0);
   const styles = useMemo(() => createStyles(colors, shadows, isDark, safeTop, safeBottom), [colors, shadows, isDark, safeTop, safeBottom]);
@@ -148,8 +149,17 @@ const LiveScorerScreen = ({ navigation, route }) => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showOverCompletedModal, setShowOverCompletedModal] = useState(false);
   const lastOverModalShownRef = useRef('');
+  const dismissedOversRef = useRef(new Set());
+  const overModalTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (overModalTimeoutRef.current) {
+        clearTimeout(overModalTimeoutRef.current);
+      }
+    };
+  }, []);
   const [showEditMatchModal, setShowEditMatchModal] = useState(false);
-  const [showEditTossModal, setShowEditTossModal] = useState(false);
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [penaltyRuns, setPenaltyRuns] = useState('5');
   const [penaltyTeam, setPenaltyTeam] = useState('batting');
@@ -158,6 +168,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
   const [revisedTarget, setRevisedTarget] = useState('');
   const [showAbandonModal, setShowAbandonModal] = useState(false);
   const [abandonReason, setAbandonReason] = useState('');
+  const [showDeclareWinnerModal, setShowDeclareWinnerModal] = useState(false);
   const [showStrikeModal, setShowStrikeModal] = useState(false);
 
   // Current User
@@ -331,8 +342,14 @@ const LiveScorerScreen = ({ navigation, route }) => {
       }
     });
 
+    const unsubscribeBlur = navigation.addListener('blur', () => {
+      console.log(`⚡ [Frontend Scorer] Leaving Match Room on blur: match_${cleanMatchId}`);
+      socketService.leaveMatch(cleanMatchId);
+    });
+
     return () => {
       unsubscribeFocus();
+      unsubscribeBlur();
       unsubscribeScore();
       unsubscribeScorer();
       socketService.leaveMatch(cleanMatchId);
@@ -361,7 +378,11 @@ const LiveScorerScreen = ({ navigation, route }) => {
 
   // Enforce Active Scorer Exclusivity
   useEffect(() => {
+    if (!isFocused) return;
     if (liveState?.match && currentUser?._id) {
+      const liveMatchId = socketService.cleanId(liveState?.match?._id || liveState?.matchId || liveState?.match);
+      if (cleanMatchId && liveMatchId && cleanMatchId !== liveMatchId) return;
+
       const match = liveState.match;
       const activeScorerId =
         (typeof match.activeScorerId === 'object' ? match.activeScorerId?._id : match.activeScorerId) ||
@@ -373,20 +394,18 @@ const LiveScorerScreen = ({ navigation, route }) => {
         navigation.reset({ index: 0, routes: [{ name: 'MatchSummary', params: { matchId: cleanMatchId } }] });
       }
     }
-  }, [liveState?.match?.activeScorerId, liveState?.match?.organizerId, liveState?.match?.creator, currentUser?._id, navigation, cleanMatchId]);
+  }, [liveState?.match?.activeScorerId, liveState?.match?.organizerId, liveState?.match?.creator, currentUser?._id, navigation, cleanMatchId, isFocused]);
 
   // Self-correcting reset: release nav lock when active bowler/batters are successfully set
   useEffect(() => {
     if (!liveState) return;
     const needsBatter = (!liveState.striker || !liveState.nonStriker);
-    const hasOneBatter = liveState.striker || liveState.nonStriker;
-    const isSingleWicketValid = liveState.match?.isSingleWicketBatting && hasOneBatter;
-    const batterOk = !needsBatter || isSingleWicketValid;
+    const batterOk = !needsBatter;
     const bowlerOk = !liveState.needsBowler || liveState.bowler;
     if (batterOk && bowlerOk) {
       navLockRef.current = false;
     }
-  }, [liveState?.needsBowler, liveState?.bowler, liveState?.striker, liveState?.nonStriker, liveState?.match?.isSingleWicketBatting]);
+  }, [liveState?.needsBowler, liveState?.bowler, liveState?.striker, liveState?.nonStriker]);
 
   useEffect(() => {
     if (route.params?.isAmbiguousStrike) {
@@ -420,7 +439,11 @@ const LiveScorerScreen = ({ navigation, route }) => {
   }, [navigation]);
 
   useEffect(() => {
+    if (!isFocused) return;
     if (liveState?.match && currentUser) {
+      const liveMatchId = socketService.cleanId(liveState?.match?._id || liveState?.matchId || liveState?.match);
+      if (cleanMatchId && liveMatchId && cleanMatchId !== liveMatchId) return;
+
       const rawActiveScorerId = liveState.match.activeScorerId;
       // activeScorerId may be a populated object {_id, name} or a raw ID string
       const activeScorerId =
@@ -435,7 +458,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
         );
       }
     }
-  }, [liveState?.match?.activeScorerId, liveState?.match?.organizerId, liveState?.match?.creator, currentUser?._id]);
+  }, [liveState?.match?.activeScorerId, liveState?.match?.organizerId, liveState?.match?.creator, currentUser?._id, isFocused, cleanMatchId, matchId]);
 
   const creatorId = typeof liveState?.match?.creator === 'object' ? liveState?.match?.creator?._id : liveState?.match?.creator;
   const isCreator = String(creatorId) === String(currentUser?._id);
@@ -457,6 +480,11 @@ const LiveScorerScreen = ({ navigation, route }) => {
       : liveState?.match?.organizerId;
     const isMatchOrganizer = String(organizerId) === String(currentUser?._id);
 
+    const activeScorer = typeof liveState?.match?.activeScorerId === 'object'
+      ? liveState?.match?.activeScorerId?._id
+      : liveState?.match?.activeScorerId;
+    const activeScorerMatch = Boolean(activeScorer && String(activeScorer) === String(currentUser?._id));
+
     const scorerMatch = liveState?.match?.scorers?.some(s => {
       // scorers array items are { userId: ObjectId|PopulatedUser, addedBy, addedAt }
       const sId = s?.userId
@@ -475,8 +503,8 @@ const LiveScorerScreen = ({ navigation, route }) => {
       tournamentScorer = isOrganizer || isCoOrganizer || isTScorer;
     }
 
-    return (creatorMatch || isMatchOrganizer || scorerMatch || tournamentScorer);
-  }, [liveState?.match?.creator, liveState?.match?.organizerId, liveState?.match?.scorers, liveState?.match?.tournament, currentUser?._id]);
+    return (creatorMatch || isMatchOrganizer || activeScorerMatch || scorerMatch || tournamentScorer);
+  }, [liveState?.match?.creator, liveState?.match?.organizerId, liveState?.match?.activeScorerId, liveState?.match?.scorers, liveState?.match?.tournament, currentUser?._id]);
 
   const isBeforeFirstBall = useMemo(() => {
     const status = liveState?.match?.status || match?.status;
@@ -519,14 +547,31 @@ const LiveScorerScreen = ({ navigation, route }) => {
     const dlsSuffix = liveState.isDlsTarget ? ' (DLS Method)' : '';
     const fallbackStr = `Reason: ${completedReason === 'all_out' ? 'All Out' : completedReason === 'overs_completed' ? 'Overs Completed' : completedReason === 'target_achieved' ? 'Target Achieved' : 'Completed'}`;
 
-    const inningsList = liveState.innings || [];
+    const inningsList = liveState.innings || liveState.match?.innings || match?.innings || [];
     const isSuperOver = liveState.inningsNumber >= 3;
 
-    // For Super Over: use innings 3 & 4 batting order and their actual scores
+    // For Super Over: use current super over innings pair and their actual scores
     if (isSuperOver) {
-      const soInn1 = inningsList.find(i => i.inningsNumber === 3);
-      const soInn2 = inningsList.find(i => i.inningsNumber === 4);
-      if (!soInn1) return fallbackStr;
+      const currInn = liveState.inningsNumber || 3;
+      const soInn1Num = currInn % 2 === 0 ? currInn - 1 : currInn;
+      const soInn2Num = currInn % 2 === 0 ? currInn : currInn + 1;
+      const soInn1 = inningsList.find(i => i.inningsNumber === soInn1Num);
+      const soInn2 = inningsList.find(i => i.inningsNumber === soInn2Num);
+
+      const soTarget = liveState.target || (soInn1 ? (soInn1.totalRuns || 0) + 1 : null);
+      const currentRuns = liveState.score?.runs ?? 0;
+
+      // If chase innings and runs match target - 1, it's definitely tied
+      if (currInn % 2 === 0 && soTarget && currentRuns === soTarget - 1) {
+        return 'Match Tied (Super Over)';
+      }
+
+      if (!soInn1) {
+        if (currInn % 2 === 0 && soTarget && currentRuns === soTarget - 1) {
+          return 'Match Tied (Super Over)';
+        }
+        return fallbackStr;
+      }
 
       const soFirstTeamId = normalizeId(soInn1.battingTeam);
       const soFirstTeamName = soFirstTeamId === teamAId ? match.teamA.name : match.teamB.name;
@@ -540,14 +585,14 @@ const LiveScorerScreen = ({ navigation, route }) => {
         soFirstTeamId === teamAId ? teamBScore.wickets : teamAScore.wickets
       );
 
-      const soTarget = liveState.target || (soFirstScore + 1);
-      if (soSecondScore >= soTarget) {
+      const resolvedTarget = soTarget || (soFirstScore + 1);
+      if (soSecondScore >= resolvedTarget) {
         const margin = maxWickets - soSecondWickets;
         return `${soSecondTeamName} won by ${margin} wicket${margin !== 1 ? 's' : ''} (Super Over)`;
-      } else if (soSecondScore === soTarget - 1) {
+      } else if (soSecondScore === resolvedTarget - 1) {
         return 'Match Tied (Super Over)';
       } else {
-        const margin = soTarget - 1 - soSecondScore;
+        const margin = resolvedTarget - 1 - soSecondScore;
         return `${soFirstTeamName} won by ${margin} run${margin !== 1 ? 's' : ''} (Super Over)`;
       }
     }
@@ -593,8 +638,48 @@ const LiveScorerScreen = ({ navigation, route }) => {
   const isTargetAchieved = liveState?.inningsNumber % 2 === 0 && liveState?.toWin !== null && liveState?.toWin <= 0;
   const showInningsComplete = isInningsComplete || isMatchComplete || isTargetAchieved;
 
+  const isMatchTied = useMemo(() => {
+    if (!liveState) return false;
+    const innNum = liveState.inningsNumber || 1;
+    // Only even innings (chase innings: 2, 4, 6, etc.) can result in a tie
+    if (innNum % 2 !== 0) return false;
+
+    // Must be innings complete, match complete, or target/overs reached
+    if (!showInningsComplete) return false;
+
+    // If target achieved (runs >= target), it's a win, not a tie
+    if (isTargetAchieved) return false;
+
+    const currentRuns = liveState.score?.runs ?? 0;
+    const target = liveState.target;
+
+    // 1. Target check: if current runs is target - 1
+    if (target !== null && target !== undefined) {
+      if (currentRuns === target - 1) {
+        return true;
+      }
+    }
+
+    // 2. toWin check: if toWin is exactly 1 when innings complete
+    if (liveState.toWin === 1) {
+      return true;
+    }
+
+    // 3. Match summary string check
+    const summary = getLocalMatchSummary(completedReason);
+    if (summary && summary.toLowerCase().includes('match tied')) {
+      return true;
+    }
+
+    return false;
+  }, [liveState, showInningsComplete, isTargetAchieved, completedReason, getLocalMatchSummary]);
+
   useEffect(() => {
+    if (!isFocused) return;
     if (!liveState) return;
+    const liveMatchId = socketService.cleanId(liveState?.match?._id || liveState?.matchId || liveState?.match);
+    if (cleanMatchId && liveMatchId && cleanMatchId !== liveMatchId) return;
+
     // Prevent rapid repeated navigations
     if (navLockRef.current) return;
 
@@ -616,10 +701,8 @@ const LiveScorerScreen = ({ navigation, route }) => {
       }
 
       const needsBatter = (!liveState.striker || !liveState.nonStriker);
-      const hasOneBatter = liveState.striker || liveState.nonStriker;
-      const isSingleWicketValid = liveState.match?.isSingleWicketBatting && hasOneBatter;
 
-      if (needsBatter && !isSingleWicketValid) {
+      if (needsBatter) {
         if (isScorer) {
           navLockRef.current = true;
           const lastBall = liveState.ballEvent;
@@ -643,19 +726,20 @@ const LiveScorerScreen = ({ navigation, route }) => {
         }
       }
     }
-  }, [liveState?.match?.status, liveState?.striker, liveState?.nonStriker, liveState?.needsBowler, liveState?.bowler, liveState?.isInningsComplete, liveState?.isMatchComplete, isScorer, matchId, navigation]);
+  }, [liveState?.match?.status, liveState?.striker, liveState?.nonStriker, liveState?.needsBowler, liveState?.bowler, liveState?.isInningsComplete, liveState?.isMatchComplete, isScorer, matchId, cleanMatchId, navigation, isFocused]);
 
   const submitPenaltyRuns = async () => {
     try {
-      await api.post(`/matches/${matchId}/penalty`, {
+      const activeId = cleanMatchId || matchId;
+      await api.post(`/matches/${activeId}/penalty`, {
         runs: Number(penaltyRuns),
         team: penaltyTeam // 'batting' or 'fielding'
       });
       setShowPenaltyModal(false);
-      dispatch(fetchLiveState(matchId));
+      dispatch(fetchLiveState(activeId));
       showCustomAlert('Success', `${penaltyRuns} penalty runs added`);
     } catch (e) {
-      showCustomAlert('Error', 'Failed to add penalty runs');
+      showCustomAlert('Error', e.response?.data?.message || `Failed to add penalty runs: ${e.message || e}`);
     }
   };
 
@@ -743,19 +827,6 @@ const LiveScorerScreen = ({ navigation, route }) => {
                 {tossSummaryText || 'Toss completed'}
               </Text>
             </View>
-            {(isCreator || isScorer) && (
-              <TouchableOpacity
-                style={styles.tossBannerEditBtn}
-                onPress={(e) => {
-                  e?.stopPropagation?.();
-                  setShowEditTossModal(true);
-                }}
-                activeOpacity={0.7}
-              >
-                <Icon name="pencil" size={12} color="#000" />
-                <Text style={styles.tossBannerEditBtnText}>Edit Toss</Text>
-              </TouchableOpacity>
-            )}
           </View>
         ) : null}
         {inningsNum % 2 !== 0 ? (
@@ -878,7 +949,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
   }, [liveState?.score?.overs, liveState?.score?.runs, liveState?.score?.wickets, liveState?.currentOverBalls, liveState?.bowler, liveState?.previousBowler]);
 
   useEffect(() => {
-    if (!isScorer) return;
+    if (!isScorer || !isFocused) return;
     const oversStr = String(liveState?.score?.overs || '0.0');
     const isOverComplete = (liveState?.needsBowler || !liveState?.bowler) &&
       !liveState?.isInningsComplete &&
@@ -888,14 +959,14 @@ const LiveScorerScreen = ({ navigation, route }) => {
 
     if (isOverComplete) {
       const overKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
-      if (lastOverModalShownRef.current !== overKey) {
+      if (!dismissedOversRef.current.has(overKey) && lastOverModalShownRef.current !== overKey) {
         lastOverModalShownRef.current = overKey;
         setShowOverCompletedModal(true);
       }
     } else if (oversStr && !oversStr.endsWith('.0')) {
       setShowOverCompletedModal(false);
     }
-  }, [liveState?.needsBowler, liveState?.bowler, liveState?.score?.overs, liveState?.isInningsComplete, liveState?.isMatchComplete, liveState?.inningsNumber, isScorer]);
+  }, [liveState?.needsBowler, liveState?.bowler, liveState?.score?.overs, liveState?.isInningsComplete, liveState?.isMatchComplete, liveState?.inningsNumber, isScorer, isFocused]);
 
   if (!liveState) {
     return <View style={styles.container}><Text style={styles.loading}>Loading match...</Text></View>;
@@ -930,9 +1001,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
     dlsParScore,
     isDlsTarget
   } = liveState;
-  const needsBatter = !striker || !nonStriker;
-  const isSingleWicketValid = match?.isSingleWicketBatting && (striker || nonStriker);
-  const batterNeeded = needsBatter && !isSingleWicketValid;
+  const batterNeeded = !striker || !nonStriker;
 
   // (useEffect for batter-side tracking moved above early returns)
 
@@ -1086,19 +1155,22 @@ const LiveScorerScreen = ({ navigation, route }) => {
             { name: 'MatchSummary', params: { matchId } }
           ]
         });
-      } else if (action === 'toggle_single_wicket') {
-        const newValue = !match?.isSingleWicketBatting;
-        await api.put(`/matches/${matchId}/settings`, { isSingleWicketBatting: newValue });
-        dispatch(fetchLiveState(matchId));
-        showCustomAlert('Success', `Single Wicket Batting ${newValue ? 'Enabled' : 'Disabled'}`);
       } else if (action === 'view_scoreboard') {
         navigation.navigate('MatchSummary', { matchId: match._id, initialTab: 'Scorecard' });
       } else if (action === 'add_scorer') {
         setShowAddScorerModal(true);
       } else if (action === 'super_over') {
-        await api.post(`/matches/${matchId}/super-over`);
-        dispatch(fetchLiveState(matchId));
-        showCustomAlert('Success', 'Super Over started!');
+        dismissedOversRef.current.clear();
+        lastOverModalShownRef.current = '';
+        const res = await api.post(`/matches/${matchId}/super-over`);
+        if (res.data?.data) {
+          dispatch(setLiveState(res.data.data));
+        } else {
+          dispatch(fetchLiveState(matchId));
+        }
+        showCustomAlert('Success', 'Super Over started! Select batters and bowler.');
+      } else if (action === 'declare_winner') {
+        setShowDeclareWinnerModal(true);
       }
     } catch (e) {
       setIsFinishing(false);
@@ -1273,8 +1345,6 @@ const LiveScorerScreen = ({ navigation, route }) => {
       setShowEditMatchModal(true);
     } else if (action === 'change_bowler') {
       handleBowlerPress();
-    } else if (action === 'edit_toss') {
-      setShowEditTossModal(true);
     } else if (action === 'delete_match') {
       showCustomAlert(
         'Delete Match',
@@ -1318,15 +1388,6 @@ const LiveScorerScreen = ({ navigation, route }) => {
       navigation.navigate('MatchSummary', { matchId, initialTab: 'Scorecard' });
     } else if (action === 'add_scorer') {
       setShowAddScorerModal(true);
-    } else if (action === 'toggle_single_wicket') {
-      try {
-        await api.put(`/matches/${matchId}/settings`, {
-          isSingleWicketBatting: !match.isSingleWicketBatting
-        });
-        dispatch(fetchLiveState(matchId));
-      } catch (err) {
-        showCustomAlert('Error', 'Failed to toggle single wicket batting');
-      }
     } else if (action === 'add_penalty_runs') {
       setShowPenaltyModal(true);
     } else if (action === 'revise_overs') {
@@ -1393,16 +1454,6 @@ const LiveScorerScreen = ({ navigation, route }) => {
     } else if (action === 'abandon') {
       setAbandonReason('');
       setShowAbandonModal(true);
-    } else if (action === 'toggle_single_wicket') {
-      const isEnabled = liveState?.match?.isSingleWicketBatting;
-      showCustomAlert(
-        'Toggle Single Wicket',
-        `Are you sure you want to ${isEnabled ? 'disable' : 'enable'} single wicket batting?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: isEnabled ? 'Disable' : 'Enable', onPress: () => executeSettingsAction('toggle_single_wicket') }
-        ]
-      );
     } else if (action === 'retired_hurt') {
       const sName = liveState?.striker?.name || 'Striker';
       const nsName = liveState?.nonStriker?.name || 'Non-Striker';
@@ -1415,9 +1466,50 @@ const LiveScorerScreen = ({ navigation, route }) => {
           { text: 'Cancel', style: 'cancel' }
         ]
       );
+    } else if (action === 'declare_winner') {
+      setShowDeclareWinnerModal(true);
     } else {
       executeSettingsAction(action);
     }
+  };
+
+  const handleDeclareManualWinner = (teamId, teamName) => {
+    setShowDeclareWinnerModal(false);
+    showCustomAlert(
+      'Declare Winner',
+      `Are you sure you want to declare ${teamName} as the winner of this match?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Declare Winner',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setIsFinishing(true);
+              const mId = cleanMatchId || matchId;
+              await api.put(`/matches/${mId}/declare-result`, {
+                resultType: 'manual',
+                winnerTeamId: teamId,
+                summary: `${teamName} won (Declared Winner)`
+              });
+              await dispatch(fetchLiveState(mId)).unwrap();
+              showCustomAlert('Success', `${teamName} declared as winner`);
+              navigation.reset({
+                index: 1,
+                routes: [
+                  { name: 'MyCricketMain' },
+                  { name: 'MatchSummary', params: { matchId: mId } }
+                ]
+              });
+            } catch (err) {
+              setIsFinishing(false);
+              console.error('Error declaring manual winner:', err);
+              showCustomAlert('Error', err.response?.data?.message || err.message || 'Failed to declare winner');
+            }
+          }
+        }
+      ]
+    );
   };
 
   const submitAbandon = async () => {
@@ -1436,6 +1528,12 @@ const LiveScorerScreen = ({ navigation, route }) => {
   };
 
   const handleUndoBall = () => {
+    if (overModalTimeoutRef.current) {
+      clearTimeout(overModalTimeoutRef.current);
+    }
+    const oversStr = String(liveState?.score?.overs || '0.0');
+    const currentOverKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
+    dismissedOversRef.current.delete(currentOverKey);
     setShowOverCompletedModal(false);
     lastOverModalShownRef.current = '';
     if (scoringLockRef.current) return;
@@ -1563,59 +1661,6 @@ const LiveScorerScreen = ({ navigation, route }) => {
       return;
     }
 
-    if (options.isWicket && !options.singleWicketResolved) {
-      const currentWickets = liveState.score?.wickets || 0;
-      const matchWickets = (liveState?.inningsNumber >= 3) ? 2 : (match.wickets || 10);
-
-      if (liveState?.inningsNumber < 3 && currentWickets + 1 === matchWickets - 1 && !match.isSingleWicketBatting) {
-        showCustomAlert(
-          'Last Wicket Alert',
-          'This is the second-to-last wicket. Do you want to enable Single Wicket Batting for the remaining batsman, or declare All Out?',
-          [
-            { text: 'Bring New Batsman', style: 'cancel', onPress: () => handleScore(runs, { ...options, singleWicketResolved: true }) },
-            {
-              text: 'All Out', style: 'destructive', onPress: async () => {
-                try {
-                  const payload = {
-                    batsmanRuns: runs,
-                    batsmanId: liveState.striker?._id || liveState.striker,
-                    nonStrikerId: liveState.nonStriker?._id || liveState.nonStriker,
-                    bowlerId: liveState.bowler?._id || liveState.bowler,
-                    isWide: options.isWide || false,
-                    isNoBall: options.isNoBall || false,
-                    isBye: options.isBye || false,
-                    isLegBye: options.isLegBye || false,
-                    isWicket: options.isWicket || false,
-                    wicketType: options.wicketType || null,
-                    dismissedBatsmanId: options.dismissedBatsmanId || null,
-                    fielderId: options.fielderId || null,
-                    fielder2Id: options.fielder2Id || null,
-                    extraRuns: options.extraRuns || 0,
-                    runReason: options.runReason || null,
-                    wagonWheel: options.wagonWheel || null,
-                  };
-                  await dispatch(scoreBall({ matchId, ballData: payload })).unwrap();
-                  await api.put(`/matches/${matchId}/end-innings`, { reason: 'declared' });
-                  dispatch(fetchLiveState(matchId));
-                } catch (e) {
-                  showCustomAlert('Error', 'Could not record all out');
-                } finally {
-                  scoringLockRef.current = false;
-                }
-              }
-            },
-            {
-              text: 'Single Wicket Batting', onPress: async () => {
-                await api.put(`/matches/${matchId}/settings`, { isSingleWicketBatting: true });
-                handleScore(runs, { ...options, singleWicketResolved: true });
-              }
-            }
-          ]
-        );
-        scoringLockRef.current = false; // release — alert dialog takes over
-        return;
-      }
-    }
 
     try {
       const payload = {
@@ -1841,8 +1886,13 @@ const LiveScorerScreen = ({ navigation, route }) => {
         if (isOptimisticOverComplete && !isOptimisticInningsComplete) {
           const overKey = `${liveState?.inningsNumber || 1}_${updatedOvers}`;
           lastOverModalShownRef.current = overKey;
-          setTimeout(() => {
-            setShowOverCompletedModal(true);
+          if (overModalTimeoutRef.current) {
+            clearTimeout(overModalTimeoutRef.current);
+          }
+          overModalTimeoutRef.current = setTimeout(() => {
+            if (isFocused && !dismissedOversRef.current.has(overKey)) {
+              setShowOverCompletedModal(true);
+            }
           }, 350);
         }
       }
@@ -2214,12 +2264,13 @@ const LiveScorerScreen = ({ navigation, route }) => {
             <TouchableOpacity style={styles.actionBtnPrimary} onPress={() => navigation.navigate('MatchSummary', { matchId: match._id, initialTab: 'Scorecard' })}>
               <Text style={[styles.actionBtnText, styles.textDark]}>Full Scorecard</Text>
             </TouchableOpacity>
+            <SafeAreaView edges={['bottom']} />
           </View>
         ) : null}
       </KeyboardAwareScrollView>
 
       {isScorer ? (
-        <View style={styles.scorerBottomContainer}>
+        <SafeAreaView edges={['bottom']} style={[styles.scorerBottomContainer, { backgroundColor: colors.surface }]}>
           {scoringToast ? (
             <Animated.View
               style={[
@@ -2247,9 +2298,11 @@ const LiveScorerScreen = ({ navigation, route }) => {
                 {isMatchComplete || isTargetAchieved ? getLocalMatchSummary(completedReason || 'target_achieved') : `Reason: ${completedReason === 'all_out' ? 'All Out' : completedReason === 'overs_completed' ? 'Overs Completed' : completedReason === 'target_achieved' || isTargetAchieved ? 'Target Achieved' : 'Completed'}`}
               </Text>
 
-              {(isMatchComplete || isTargetAchieved) && getLocalMatchSummary(completedReason || 'target_achieved').startsWith('Match Tied') ? (
+              {isMatchTied ? (
                 <View style={{ gap: Spacing.sm }}>
-                  <Text style={styles.tiedText}>Scores are Tied!</Text>
+                  <Text style={styles.tiedText}>
+                    {liveState?.inningsNumber >= 4 ? 'Super Over Tied!' : 'Scores are Tied!'}
+                  </Text>
                   <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
                     <TouchableOpacity
                       style={[styles.keypadActionBtn, styles.keypadActionBtnSecondary, { flex: 1, height: 44 }]}
@@ -2268,16 +2321,55 @@ const LiveScorerScreen = ({ navigation, route }) => {
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.keypadActionBtn, { flex: 1, height: 44, backgroundColor: colors.error }]}
-                      onPress={() => executeSettingsAction('end_innings')}
+                      onPress={() => {
+                        showCustomAlert(
+                          "End Match as Draw?",
+                          "Are you sure you want to end this match as a draw/tie?",
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "End Match",
+                              style: "destructive",
+                              onPress: () => executeSettingsAction('end_innings')
+                            }
+                          ]
+                        );
+                      }}
                     >
                       <Text style={styles.keypadActionBtnText}>END (DRAW)</Text>
                     </TouchableOpacity>
                   </View>
                   <TouchableOpacity
                     style={[styles.keypadActionBtn, { backgroundColor: colors.accent, height: 50 }]}
-                    onPress={() => executeSettingsAction('super_over')}
+                    onPress={() => {
+                      showCustomAlert(
+                        liveState?.inningsNumber >= 4 ? "Start Another Super Over?" : "Start Super Over?",
+                        liveState?.inningsNumber >= 4
+                          ? "The Super Over ended in a tie. Do you want to start another Super Over to determine the winner?"
+                          : "Are you sure you want to start a Super Over to break the tie?",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Start Super Over",
+                            onPress: () => executeSettingsAction('super_over')
+                          }
+                        ]
+                      );
+                    }}
                   >
-                    <Text style={[styles.keypadActionBtnText, { fontSize: 16 }]}>⚡ SUPER OVER</Text>
+                    <Text style={[styles.keypadActionBtnText, { fontSize: 16 }]}>
+                      {liveState?.inningsNumber >= 4 ? '⚡ ANOTHER SUPER OVER' : '⚡ SUPER OVER'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.keypadActionBtn, { backgroundColor: '#D97706', height: 44 }]}
+                    onPress={() => setShowDeclareWinnerModal(true)}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="trophy" size={16} color="#FFF" style={{ marginRight: 6 }} />
+                      <Text style={[styles.keypadActionBtnText, { fontSize: 14 }]}>DECLARE WINNER MANUALLY</Text>
+                    </View>
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -2345,6 +2437,12 @@ const LiveScorerScreen = ({ navigation, route }) => {
                 <TouchableOpacity
                   style={[styles.selectBowlerBtnAction, { flex: 2, height: 48 }]}
                   onPress={() => {
+                    if (overModalTimeoutRef.current) {
+                      clearTimeout(overModalTimeoutRef.current);
+                    }
+                    const oversStr = String(liveState?.score?.overs || '0.0');
+                    const currentOverKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
+                    dismissedOversRef.current.add(currentOverKey);
                     setShowOverCompletedModal(false);
                     navigation.navigate('SelectBowler', { matchId });
                   }}
@@ -2400,7 +2498,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
               </View>
             </View>
           )}
-        </View>
+        </SafeAreaView>
       ) : null}
 
 
@@ -3109,39 +3207,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                   </TouchableOpacity>
                 )}
 
-                {(isCreator || isScorer) && isBeforeFirstBall && (
-                  <TouchableOpacity
-                    style={styles.sidebarCard}
-                    activeOpacity={0.7}
-                    onPress={() => handleSettingsAction('edit_toss')}
-                  >
-                    <View style={[styles.sidebarCardIconBox, { backgroundColor: `${colors.primary}20` }]}>
-                      <Icon name="hand-coin" size={20} color={colors.primary} />
-                    </View>
-                    <View style={styles.sidebarCardBody}>
-                      <Text style={styles.sidebarCardTitle}>Edit Toss Details</Text>
-                      <Text style={styles.sidebarCardDesc}>Change toss winner & decision (before 1st ball)</Text>
-                    </View>
-                    <Icon name="chevron-right" size={18} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                )}
 
-                {isCreator && isMatchActive ? (
-                  <TouchableOpacity
-                    style={styles.sidebarCard}
-                    activeOpacity={0.7}
-                    onPress={() => handleSettingsAction('toggle_single_wicket')}
-                  >
-                    <View style={[styles.sidebarCardIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.12)' }]}>
-                      <Icon name="account-outline" size={20} color="#3B82F6" />
-                    </View>
-                    <View style={styles.sidebarCardBody}>
-                      <Text style={styles.sidebarCardTitle}>Single Wicket Batting</Text>
-                      <Text style={styles.sidebarCardDesc}>{match?.isSingleWicketBatting ? 'Enabled (Tap to disable)' : 'Disabled (Tap to enable)'}</Text>
-                    </View>
-                    <Icon name="chevron-right" size={18} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                ) : null}
 
                 {(isCreator || isScorer) && isMatchActive ? (
                   <>
@@ -3226,6 +3292,21 @@ const LiveScorerScreen = ({ navigation, route }) => {
                       <Icon name="chevron-right" size={18} color={colors.textTertiary} />
                     </TouchableOpacity>
 
+                    <TouchableOpacity
+                      style={styles.sidebarCard}
+                      activeOpacity={0.7}
+                      onPress={() => handleSettingsAction('declare_winner')}
+                    >
+                      <View style={[styles.sidebarCardIconBox, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
+                        <Icon name="trophy" size={20} color="#D97706" />
+                      </View>
+                      <View style={styles.sidebarCardBody}>
+                        <Text style={styles.sidebarCardTitle}>Declare Winner Manually</Text>
+                        <Text style={styles.sidebarCardDesc}>Select winning team and award match</Text>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.textTertiary} />
+                    </TouchableOpacity>
+
                     {/* 2nd Innings Settings */}
                     {liveState?.inningsNumber >= 2 && (
                       <>
@@ -3297,6 +3378,26 @@ const LiveScorerScreen = ({ navigation, route }) => {
                     </TouchableOpacity>
                   </>
                 ) : null}
+
+                {(isCreator || isScorer) && !isMatchActive && liveState?.match?.status === 'completed' ? (
+                  <>
+                    <Text style={[styles.sidebarSectionTitle, { marginTop: 16 }]}>Match Outcome</Text>
+                    <TouchableOpacity
+                      style={styles.sidebarCard}
+                      activeOpacity={0.7}
+                      onPress={() => handleSettingsAction('declare_winner')}
+                    >
+                      <View style={[styles.sidebarCardIconBox, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
+                        <Icon name="trophy" size={20} color="#D97706" />
+                      </View>
+                      <View style={styles.sidebarCardBody}>
+                        <Text style={styles.sidebarCardTitle}>Declare Winner Manually</Text>
+                        <Text style={styles.sidebarCardDesc}>Select winning team to award or set result</Text>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.textTertiary} />
+                    </TouchableOpacity>
+                  </>
+                ) : null}
               </KeyboardAwareScrollView>
             </TouchableOpacity>
           </TouchableOpacity>
@@ -3305,16 +3406,32 @@ const LiveScorerScreen = ({ navigation, route }) => {
 
       {/* ── Over Completed Summary Modal (Bootstrap Dialog Style) ── */}
       <Modal
-        visible={showOverCompletedModal}
+        visible={showOverCompletedModal && isFocused}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => setShowOverCompletedModal(false)}
+        onRequestClose={() => {
+          if (overModalTimeoutRef.current) {
+            clearTimeout(overModalTimeoutRef.current);
+          }
+          const oversStr = String(liveState?.score?.overs || '0.0');
+          const currentOverKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
+          dismissedOversRef.current.add(currentOverKey);
+          setShowOverCompletedModal(false);
+        }}
       >
         <View style={styles.overModalOverlay}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
-            onPress={() => setShowOverCompletedModal(false)}
+            onPress={() => {
+              if (overModalTimeoutRef.current) {
+                clearTimeout(overModalTimeoutRef.current);
+              }
+              const oversStr = String(liveState?.score?.overs || '0.0');
+              const currentOverKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
+              dismissedOversRef.current.add(currentOverKey);
+              setShowOverCompletedModal(false);
+            }}
           />
           <View style={[styles.overModalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {/* Header */}
@@ -3333,7 +3450,15 @@ const LiveScorerScreen = ({ navigation, route }) => {
                 </View>
               </View>
               <TouchableOpacity
-                onPress={() => setShowOverCompletedModal(false)}
+                onPress={() => {
+                  if (overModalTimeoutRef.current) {
+                    clearTimeout(overModalTimeoutRef.current);
+                  }
+                  const oversStr = String(liveState?.score?.overs || '0.0');
+                  const currentOverKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
+                  dismissedOversRef.current.add(currentOverKey);
+                  setShowOverCompletedModal(false);
+                }}
                 style={[styles.overModalCloseBtn, { backgroundColor: colors.surfaceVariant }]}
                 activeOpacity={0.7}
               >
@@ -3458,6 +3583,12 @@ const LiveScorerScreen = ({ navigation, route }) => {
               <TouchableOpacity
                 style={[styles.overModalUndoBtn, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}
                 onPress={() => {
+                  if (overModalTimeoutRef.current) {
+                    clearTimeout(overModalTimeoutRef.current);
+                  }
+                  const oversStr = String(liveState?.score?.overs || '0.0');
+                  const currentOverKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
+                  dismissedOversRef.current.delete(currentOverKey);
                   setShowOverCompletedModal(false);
                   handleUndoBall();
                 }}
@@ -3469,6 +3600,12 @@ const LiveScorerScreen = ({ navigation, route }) => {
               <TouchableOpacity
                 style={[styles.overModalSelectBtn, { backgroundColor: colors.primary }]}
                 onPress={() => {
+                  if (overModalTimeoutRef.current) {
+                    clearTimeout(overModalTimeoutRef.current);
+                  }
+                  const oversStr = String(liveState?.score?.overs || '0.0');
+                  const currentOverKey = `${liveState?.inningsNumber || 1}_${oversStr}`;
+                  dismissedOversRef.current.add(currentOverKey);
                   setShowOverCompletedModal(false);
                   navigation.navigate('SelectBowler', { matchId });
                 }}
@@ -3492,21 +3629,6 @@ const LiveScorerScreen = ({ navigation, route }) => {
         }}
       />
 
-      {/* Edit Toss Modal */}
-      <EditTossModal
-        visible={showEditTossModal}
-        onClose={() => setShowEditTossModal(false)}
-        match={liveState?.match || match}
-        onTossChanged={async () => {
-          setLeftBatterId(null);
-          setRightBatterId(null);
-          navLockRef.current = false;
-          try {
-            await dispatch(fetchLiveState(cleanMatchId)).unwrap();
-          } catch (_) {}
-          navigation.navigate('MatchPlayerSelection', { matchId: cleanMatchId });
-        }}
-      />
 
       {/* Penalty Modal */}
       {showPenaltyModal ? (
@@ -3634,6 +3756,128 @@ const LiveScorerScreen = ({ navigation, route }) => {
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.modalBtnAdd, { backgroundColor: colors.error }]} onPress={submitAbandon}>
                   <Text style={[styles.modalBtnTextAdd, { color: '#FFF' }]}>Abandon Match</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
+
+      {/* Declare Winner Manually Modal */}
+      {showDeclareWinnerModal ? (
+        <Modal visible={true} transparent animationType="fade" onRequestClose={() => setShowDeclareWinnerModal(false)}>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { maxWidth: 400 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+                <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(245, 158, 11, 0.15)', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
+                  <Icon name="trophy" size={22} color="#D97706" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalTitle, { marginBottom: 2, fontSize: 18 }]}>Declare Match Winner</Text>
+                  <Text style={[styles.modalSub, { marginBottom: 0, fontSize: 13 }]}>Select the team to award this match to</Text>
+                </View>
+                <TouchableOpacity onPress={() => setShowDeclareWinnerModal(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Icon name="close" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 16 }}>
+                Choosing a team will immediately conclude the match and record them as the official winner.
+              </Text>
+
+              {(() => {
+                const matchObj = liveState?.match || match;
+                const teamAObj = matchObj?.teamA;
+                const teamBObj = matchObj?.teamB;
+                const teamAId = String(teamAObj?._id || teamAObj || '');
+                const teamBId = String(teamBObj?._id || teamBObj || '');
+                const teamAName = teamAObj?.name || 'Team A';
+                const teamBName = teamBObj?.name || 'Team B';
+
+                return (
+                  <View style={{ gap: 12, marginBottom: 20 }}>
+                    {/* Team A Card */}
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        padding: 16,
+                        backgroundColor: colors.surfaceVariant,
+                        borderRadius: BorderRadius.md,
+                        borderWidth: 1.5,
+                        borderColor: colors.border,
+                      }}
+                      onPress={() => handleDeclareManualWinner(teamAId, teamAName)}
+                    >
+                      <View style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 20,
+                        backgroundColor: colors.primary,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        marginRight: 12,
+                      }}>
+                        <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 16 }}>
+                          {teamAName.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 16, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary }} numberOfLines={1}>
+                          {teamAName}
+                        </Text>
+                        <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
+                          Declare {teamAName} as Winner
+                        </Text>
+                      </View>
+                      <Icon name="trophy-outline" size={20} color="#D97706" />
+                    </TouchableOpacity>
+
+                    {/* Team B Card */}
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        padding: 16,
+                        backgroundColor: colors.surfaceVariant,
+                        borderRadius: BorderRadius.md,
+                        borderWidth: 1.5,
+                        borderColor: colors.border,
+                      }}
+                      onPress={() => handleDeclareManualWinner(teamBId, teamBName)}
+                    >
+                      <View style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 20,
+                        backgroundColor: colors.accent || '#3B82F6',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        marginRight: 12,
+                      }}>
+                        <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 16 }}>
+                          {teamBName.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 16, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary }} numberOfLines={1}>
+                          {teamBName}
+                        </Text>
+                        <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
+                          Declare {teamBName} as Winner
+                        </Text>
+                      </View>
+                      <Icon name="trophy-outline" size={20} color="#D97706" />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.modalBtnCancel} onPress={() => setShowDeclareWinnerModal(false)}>
+                  <Text style={styles.modalBtnTextCancel}>Cancel</Text>
                 </TouchableOpacity>
               </View>
             </View>

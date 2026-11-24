@@ -209,9 +209,7 @@ const ScenarioCard = ({ scenario, index, battingFirst, styles, colors }) => {
     <GlassCard style={styles.scenarioCardWrap} styles={styles}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <Text style={[styles.scenarioCardLabel, { color: colors.textPrimary }]}>{scenario.label}</Text>
-        <View style={styles.difficultyBadge}>
-          <Text style={styles.difficultyText}>{difficultyLabel.toUpperCase()}</Text>
-        </View>
+       
       </View>
       {battingFirst ? (
         <>

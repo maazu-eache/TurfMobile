@@ -12,6 +12,7 @@ import {
   Platform,
   TextInput,
   RefreshControl,
+  Share,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -233,6 +234,19 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
     return String(price);
   };
 
+  const handleShareAuction = async () => {
+    try {
+      const shareUrl = `https://www.scoreverse.in/auction/${auctionId}`;
+      await Share.share({
+        message: `Watch the Live Auction Bidding for ${auctionName} on ScoreVerse!\n${shareUrl}`,
+        url: shareUrl,
+        title: `${auctionName} Live Auction`,
+      });
+    } catch (err) {
+      console.log('Error sharing auction:', err);
+    }
+  };
+
   if (loading) {
     return (
       <View style={[styles.container, { paddingTop: safeTop, paddingBottom: Math.max(safeBottom, 8) }]}>
@@ -268,6 +282,13 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
             <Text style={styles.livePillText}>LIVE</Text>
           </Animated.View>
         )}
+        <TouchableOpacity
+          onPress={handleShareAuction}
+          style={{ padding: 6, marginLeft: 8 }}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Icon name="share-variant-outline" size={20} color={colors.primary} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView

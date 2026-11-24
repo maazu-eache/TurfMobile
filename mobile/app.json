@@ -1,4 +1,19 @@
 {
   "name": "ScoreVerse",
-  "displayName": "ScoreVerse"
+  "displayName": "ScoreVerse",
+  "expo": {
+    "name": "ScoreVerse",
+    "slug": "scoreverse",
+    "version": "1.35",
+    "orientation": "portrait",
+    "runtimeVersion": "1.35",
+    "updates": {
+      "url": "https://u.expo.dev/db6df063-0683-4039-a2b6-81dc1c54278e"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "db6df063-0683-4039-a2b6-81dc1c54278e"
+      }
+    }
+  }
 }

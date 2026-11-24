@@ -12,6 +12,7 @@ import {
   Animated,
   Modal,
   Platform,
+  Share,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -47,6 +48,8 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
   const [liveState, setLiveState] = useState(null);
   const [loading, setLoading] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState(null);
+  const [isBidding, setIsBidding] = useState(false);
+  const isBiddingRef = useRef(false);
   const [soldPopup, setSoldPopup] = useState(false);
   const [soldData, setSoldData] = useState(null);
   const [manualBid, setManualBid] = useState('');
@@ -523,11 +526,15 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
   useEffect(() => {
     if (liveState?.auction?.bidIncrements && liveState.auction.bidIncrements.length > 0) {
       if (!route.params?.initialIncrements) {
-        setBidPoints(liveState.auction.bidIncrements);
-        if (!activePoint) setActivePoint(liveState.auction.bidIncrements[0]);
+        const incs = liveState.auction.bidIncrements;
+        setBidPoints(prev => {
+          if (JSON.stringify(prev) === JSON.stringify(incs)) return prev;
+          return incs;
+        });
+        if (!activePoint) setActivePoint(incs[0]);
       }
     }
-  }, [liveState?.auction?.bidIncrements]);
+  }, [JSON.stringify(liveState?.auction?.bidIncrements)]);
 
   const handleApplyQuickCustom = () => {
     const val = Number(quickCustomPoint.trim());
@@ -603,6 +610,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
   };
 
   const handleTeamBid = async (team, targetBidAmount, isBasePrice = false) => {
+    if (isBiddingRef.current) return;
     if (!currentPlayer) {
       showCustomAlert('No Player', 'No player is currently on the auction block.');
       return;
@@ -620,6 +628,9 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
       );
       return;
     }
+
+    isBiddingRef.current = true;
+    setIsBidding(true);
 
     // Optimistic Update
     const prevLiveState = liveState;
@@ -639,10 +650,14 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
     } catch (err) {
       setLiveState(prevLiveState);
       showCustomAlert('Bid Error', err.response?.data?.message || 'Failed to update bid');
+    } finally {
+      isBiddingRef.current = false;
+      setIsBidding(false);
     }
   };
 
   const handleQuickBidIncrement = async (incrementAmount, isBasePrice = false) => {
+    if (isBiddingRef.current) return;
     if (!selectedTeamId) {
       showCustomAlert('Select Team', 'Please select a team first to place bid!');
       return;
@@ -654,6 +669,9 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
     const currentBid = liveState?.auction?.currentHighestBid || 0;
     const newBid = isBasePrice ? incrementAmount : currentBid + incrementAmount;
     
+    isBiddingRef.current = true;
+    setIsBidding(true);
+
     // Optimistic Update
     const prevLiveState = liveState;
     setLiveState({
@@ -671,10 +689,14 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
     } catch (err) {
       setLiveState(prevLiveState);
       showCustomAlert('Bid Error', err.response?.data?.message || 'Failed to update bid');
+    } finally {
+      isBiddingRef.current = false;
+      setIsBidding(false);
     }
   };
 
   const handleManualBid = async () => {
+    if (isBiddingRef.current) return;
     if (!selectedTeamId) {
       showCustomAlert('Select Team', 'Please select a team first to place bid!');
       return;
@@ -690,6 +712,9 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
     }
     const currentBid = liveState?.auction?.currentHighestBid || 0;
     const newBid = currentBid + bidVal;
+
+    isBiddingRef.current = true;
+    setIsBidding(true);
 
     // Optimistic Update
     const prevLiveState = liveState;
@@ -709,6 +734,9 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
     } catch (err) {
       setLiveState(prevLiveState);
       showCustomAlert('Bid Error', err.response?.data?.message || 'Failed to update bid');
+    } finally {
+      isBiddingRef.current = false;
+      setIsBidding(false);
     }
   };
 
@@ -1296,6 +1324,24 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
             <Text style={styles.liveBadgeText}>LIVE</Text>
           </Animated.View>
         )}
+        <TouchableOpacity
+          onPress={async () => {
+            try {
+              const shareUrl = `https://www.scoreverse.in/auction/${auctionId}`;
+              await Share.share({
+                message: `Watch the Live Auction Bidding for ${tournamentName} on ScoreVerse!\n${shareUrl}`,
+                url: shareUrl,
+                title: `${tournamentName} Live Auction`,
+              });
+            } catch (err) {
+              console.log('Error sharing auction link:', err);
+            }
+          }}
+          style={{ padding: 6, marginLeft: 8 }}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Icon name="share-variant-outline" size={20} color={colors.primary} />
+        </TouchableOpacity>
       </View>
 
       {/* ── Tabs ── */}
@@ -1860,9 +1906,11 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                         style={[
                           styles.teamCard,
                           isHighest && styles.teamCardHighest,
-                          !isHighest && !canAfford && { opacity: 0.45 },
+                          (!isHighest && !canAfford) && { opacity: 0.45 },
+                          isBidding && { opacity: 0.6 },
                         ]}
                         onPress={() => {
+                          if (isBidding) return;
                           if (isHighest) {
                             showCustomAlert('Already Leading', `${t.name} holds the current highest bid.`);
                             return;
@@ -1873,7 +1921,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                           }
                           handleTeamBid(t, nextBidAmount, !hasBid);
                         }}
-                        disabled={isHighest}
+                        disabled={isHighest || isBidding}
                         activeOpacity={0.7}
                       >
                         {/* Header: Logo, Name, Purse (Centered for 4-in-a-row) */}
@@ -1952,7 +2000,11 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                       returnKeyType="done"
                       onSubmitEditing={handleManualBid}
                     />
-                    <TouchableOpacity style={[styles.bidBtn, { paddingHorizontal: 16 }]} onPress={handleManualBid}>
+                    <TouchableOpacity
+                      style={[styles.bidBtn, { paddingHorizontal: 16 }, isBidding && { opacity: 0.6 }]}
+                      onPress={handleManualBid}
+                      disabled={isBidding}
+                    >
                       <Text style={styles.bidBtnText}>PLACE JUMP BID</Text>
                     </TouchableOpacity>
                   </View>

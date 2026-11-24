@@ -9,3 +9,8 @@ mobile/ios/Pods/
 mobile/ios/build/
 logs/
 *.log
+
+# Expo
+.expo
+dist/
+web-build/

@@ -1,5 +1,6 @@
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import LocationAutocomplete from '../../../components/LocationAutocomplete';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
@@ -405,13 +406,14 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
 
   // Stat grid
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  statRow: { flexDirection: 'row', gap: 6 },
   statTile: {
-    width: (SCREEN_WIDTH - 32 - 28 - 42) / 5,
-    minWidth: 52,
+    flex: 1,
     paddingVertical: 9,
     paddingHorizontal: 2,
     borderRadius: 10,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
   },
   statTileValue: { fontSize: 14, fontFamily: Typography.fontFamily.bold },
@@ -708,13 +710,13 @@ const StatTile = ({ value, label, accent, flex }) => {
     <View style={[
       styles.statTile, 
       { 
+        flex: flex ?? 1,
         backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : colors.surfaceVariant,
         borderColor: colors.border,
       },
-      flex ? { flex, width: 'auto' } : {}
     ]}>
-      <Text style={[styles.statTileValue, { color: accent || colors.textPrimary }]}>{value ?? '-'}</Text>
-      <Text style={[styles.statTileLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.statTileValue, { color: accent || colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>{value ?? '-'}</Text>
+      <Text style={[styles.statTileLabel, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
     </View>
   );
 };
@@ -988,7 +990,11 @@ const PlayerProfileScreen = ({ navigation }) => {
     );
   };
 
-  useEffect(() => { dispatch(fetchMyPlayer()); }, [dispatch]);
+  useFocusEffect(
+    useCallback(() => {
+      dispatch(fetchMyPlayer());
+    }, [dispatch])
+  );
   useEffect(() => {
     if (myProfile?._id) {
       dispatch(fetchMatchHistory({ playerId: myProfile._id, ballType: activeBallType }));
@@ -1156,29 +1162,37 @@ const PlayerProfileScreen = ({ navigation }) => {
           {/* Batting */}
           <View style={styles.statsCard}>
             <SectionHeading icon="cricket" title="Batting" color={colors.primary} />
-            <View style={styles.statGrid}>
+            <View style={styles.statRow}>
               <StatTile value={bat.innings ?? 0} label="Innings" />
               <StatTile value={bat.runs ?? 0} label="Runs" />
               <StatTile value={batAvg} label="Average" />
               <StatTile value={batSR} label="S/R" />
+            </View>
+            <View style={[styles.statRow, { marginTop: 7 }]}>
               <StatTile value={bat.highestScore ?? '—'} label="H/S" />
+              <StatTile value={bat.thirties ?? 0} label="30s" />
               <StatTile value={bat.fifties ?? 0} label="50s" />
               <StatTile value={bat.hundreds ?? 0} label="100s" />
+            </View>
+            <View style={[styles.statRow, { marginTop: 7 }]}>
               <StatTile value={bat.fours ?? 0} label="4s" />
               <StatTile value={bat.sixes ?? 0} label="6s" />
               <StatTile value={bat.notOuts ?? 0} label="Not Outs" />
+              <StatTile value={bat.ducks ?? 0} label="Ducks" />
             </View>
           </View>
 
           {/* Bowling */}
           <View style={styles.statsCard}>
             <SectionHeading icon="bowling" title="Bowling" color={colors.primary} />
-            <View style={styles.statGrid}>
+            <View style={styles.statRow}>
               <StatTile value={bowl.innings ?? 0} label="Innings" />
               <StatTile value={bowl.wickets ?? 0} label="Wickets" />
               <StatTile value={bowl.runs ?? 0} label="Runs" />
               <StatTile value={bowlAvg} label="Average" />
               <StatTile value={bowlEcon} label="Economy" />
+            </View>
+            <View style={[styles.statRow, { marginTop: 7 }]}>
               <StatTile value={bowlSR} label="S/R" />
               <StatTile value={bestFig} label="Best" />
               <StatTile value={bowl.threeWicketHauls ?? 0} label="3W" />
@@ -1281,7 +1295,7 @@ const PlayerProfileScreen = ({ navigation }) => {
                           <Text style={styles.liveText}>LIVE</Text>
                         </View>
                       ) : (
-                        <Text style={styles.matchDate}>{match.date ? new Date(match.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : ''}</Text>
+                        <Text style={styles.matchDate}>{(match.startedAt || match.date || match.createdAt) ? new Date(match.startedAt || match.date || match.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : ''}</Text>
                       )}
                     </View>
                   </View>
@@ -1583,7 +1597,7 @@ const PlayerProfileScreen = ({ navigation }) => {
   };
 
   // ─── RENDER ───────────────────────────────────────────────────────────────
-  const avatarPhoto = myProfile?.photo || myProfile?.userId?.photo || myProfile?.userId?.profilePicture || user?.photo || user?.profilePicture;
+  const avatarPhoto = user?.photo || myProfile?.photo || myProfile?.userId?.photo || myProfile?.userId?.profilePicture || user?.profilePicture;
   const avatarUrl = getImageUrl(avatarPhoto);
 
   return (
@@ -1596,9 +1610,19 @@ const PlayerProfileScreen = ({ navigation }) => {
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.navBackBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} activeOpacity={0.8}>
             <Icon name="arrow-back" size={22} color="#FFFFFF" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.navShareBtn} onPress={() => setShareModalVisible(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} activeOpacity={0.8}>
-            <Icon name="share-social-outline" size={20} color={colors.primary} />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableOpacity
+              style={[styles.navShareBtn, { marginRight: 8 }]}
+              onPress={() => navigation.navigate('EditProfile')}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              activeOpacity={0.8}
+            >
+              <Icon name="camera-outline" size={20} color={colors.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.navShareBtn} onPress={() => setShareModalVisible(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} activeOpacity={0.8}>
+              <Icon name="share-social-outline" size={20} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 

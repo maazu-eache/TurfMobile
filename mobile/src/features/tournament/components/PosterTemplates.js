@@ -608,8 +608,113 @@ export const FixturePoster = ({ match, tournamentName, theme }) => {
   );
 };
 
-export const PointsTablePoster = ({ pointsTable, tournamentName, groupName, theme }) => {
+export const PointsTablePoster = ({ pointsTable, tournamentName, groupName, theme, pageInfo }) => {
   const t = getThemeStyles(theme);
+
+  // Group rows if they have group information
+  const groupMap = new Map();
+  (pointsTable || []).forEach((row) => {
+    const g = (row.groupName || row.group || (row.team && row.team.group) || "").trim();
+    const key = g || "General";
+    if (!groupMap.has(key)) groupMap.set(key, []);
+    groupMap.get(key).push(row);
+  });
+
+  // Sort each group's rows by: points desc, NRR desc, won desc, played asc
+  groupMap.forEach((rows) => {
+    rows.sort((a, b) => {
+      const ptsA = Number(a.points ?? 0);
+      const ptsB = Number(b.points ?? 0);
+      if (ptsB !== ptsA) return ptsB - ptsA;
+      const nrrA = parseFloat(a.netRunRate || 0);
+      const nrrB = parseFloat(b.netRunRate || 0);
+      if (nrrB !== nrrA) return nrrB - nrrA;
+      const wonA = Number(a.won ?? 0);
+      const wonB = Number(b.won ?? 0);
+      if (wonB !== wonA) return wonB - wonA;
+      return Number(a.played ?? 0) - Number(b.played ?? 0);
+    });
+  });
+
+  const isMultiGroup = groupMap.size > 1;
+
+  const renderTableHead = (keyPrefix = "") => (
+    <LinearGradient
+      key={`head_${keyPrefix}`}
+      colors={[t.accentColor + "20", "transparent"]}
+      style={{
+        flexDirection: "row",
+        borderBottomWidth: 1.5,
+        borderBottomColor: t.accentColor,
+        paddingVertical: 7,
+        paddingHorizontal: 6,
+        borderRadius: 6,
+        marginBottom: 2,
+      }}
+    >
+      <Text style={[styles.tableHeadCell, { flex: 3, color: t.secTextColor, textAlign: "left" }]}>TEAM</Text>
+      <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>M</Text>
+      <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>W</Text>
+      <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>L</Text>
+      <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>T</Text>
+      <Text style={[styles.tableHeadCell, { flex: 1, color: t.accentColor, fontFamily: Typography.fontFamily.bold }]}>PTS</Text>
+      <Text style={[styles.tableHeadCell, { flex: 1.5, color: t.secTextColor }]}>NRR</Text>
+    </LinearGradient>
+  );
+
+  const renderTableRow = (row, index, keyPrefix = "") => (
+    <View
+      key={row.team?._id || `${keyPrefix}_${index}`}
+      style={{
+        flexDirection: "row",
+        backgroundColor: index === 0 ? t.badgeBg : index % 2 === 0 ? "rgba(255,255,255,0.02)" : "transparent",
+        borderBottomWidth: 1,
+        borderBottomColor: t.borderColor,
+        borderRadius: index === 0 ? 8 : 0,
+        paddingVertical: isMultiGroup ? 8 : 10,
+        paddingHorizontal: 6,
+        alignItems: "center",
+      }}
+    >
+      <View style={{ flex: 3, flexDirection: "row", alignItems: "center" }}>
+        <Text
+          style={{
+            color: index === 0 ? t.accentColor : t.secTextColor,
+            fontSize: 11,
+            width: 16,
+            marginRight: 4,
+            fontFamily: index === 0 ? Typography.fontFamily.bold : Typography.fontFamily.regular,
+          }}
+        >
+          {index + 1}
+        </Text>
+        <Image source={getSource(row.team?.logo)} style={{ width: 20, height: 20, borderRadius: 10, marginRight: 6 }} />
+        <Text
+          style={{
+            flex: 1,
+            color: index === 0 ? t.textColor : t.secTextColor,
+            fontFamily: index === 0 ? Typography.fontFamily.bold : Typography.fontFamily.semiBold,
+            fontSize: 12,
+          }}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
+          {row.team?.name || "Unknown"}
+        </Text>
+      </View>
+      <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.played}</Text>
+      <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.won}</Text>
+      <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.lost}</Text>
+      <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.tie || 0}</Text>
+      <Text style={[styles.tableCell, { flex: 1, color: t.textColor, fontFamily: Typography.fontFamily.bold, fontSize: 13 }]}>
+        {row.points}
+      </Text>
+      <Text style={[styles.tableCell, { flex: 1.5, color: t.secTextColor, fontSize: 11 }]}>
+        {row.netRunRate ? parseFloat(row.netRunRate).toFixed(3) : "0.000"}
+      </Text>
+    </View>
+  );
+
   return (
     <ImageBackground source={STADIUM_BG} style={getContainerStyle(t, 378)}>
       <View style={{ width: "100%", backgroundColor: t.overlayBg }}>
@@ -620,60 +725,64 @@ export const PointsTablePoster = ({ pointsTable, tournamentName, groupName, them
             Points Table
           </Text>
           {groupName ? (
-            <Text style={{ color: t.secTextColor, fontSize: 13, fontFamily: Typography.fontFamily.medium, marginBottom: Spacing.sm }}>
+            <Text style={{ color: t.secTextColor, fontSize: 13, fontFamily: Typography.fontFamily.medium, marginBottom: Spacing.xs }}>
               {groupName}
             </Text>
           ) : null}
-        </View>
-        <View style={{ paddingHorizontal: Spacing.md, paddingBottom: Spacing.lg }}>
-          <LinearGradient
-            colors={[t.accentColor + "20", "transparent"]}
-            style={{ flexDirection: "row", borderBottomWidth: 1.5, borderBottomColor: t.accentColor, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 6 }}
-          >
-            <Text style={[styles.tableHeadCell, { flex: 3, color: t.secTextColor, textAlign: "left" }]}>TEAM</Text>
-            <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>M</Text>
-            <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>W</Text>
-            <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>L</Text>
-            <Text style={[styles.tableHeadCell, { flex: 1, color: t.secTextColor }]}>T</Text>
-            <Text style={[styles.tableHeadCell, { flex: 1, color: t.accentColor, fontFamily: Typography.fontFamily.bold }]}>PTS</Text>
-            <Text style={[styles.tableHeadCell, { flex: 1.5, color: t.secTextColor }]}>NRR</Text>
-          </LinearGradient>
-          {(pointsTable || []).slice(0, 10).map((row, index) => (
-            <View
-              key={row.team?._id || index}
-              style={{
-                flexDirection: "row",
-                backgroundColor: index === 0 ? t.badgeBg : index % 2 === 0 ? "rgba(255,255,255,0.02)" : "transparent",
-                borderBottomWidth: 1,
-                borderBottomColor: t.borderColor,
-                borderRadius: index === 0 ? 8 : 0,
-                paddingVertical: 10,
-                paddingHorizontal: 6,
-                alignItems: "center",
-              }}
-            >
-              <View style={{ flex: 3, flexDirection: "row", alignItems: "center" }}>
-                <Text style={{ color: index === 0 ? t.accentColor : t.secTextColor, fontSize: 11, width: 16, marginRight: 4, fontFamily: index === 0 ? Typography.fontFamily.bold : Typography.fontFamily.regular }}>
-                  {index + 1}
-                </Text>
-                <Image source={getSource(row.team?.logo)} style={{ width: 20, height: 20, borderRadius: 10, marginRight: 6 }} />
-                <Text
-                  style={{ flex: 1, color: index === 0 ? t.textColor : t.secTextColor, fontFamily: index === 0 ? Typography.fontFamily.bold : Typography.fontFamily.semiBold, fontSize: 12 }}
-                  numberOfLines={1} ellipsizeMode="tail"
-                >
-                  {row.team?.name || "Unknown"}
-                </Text>
-              </View>
-              <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.played}</Text>
-              <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.won}</Text>
-              <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.lost}</Text>
-              <Text style={[styles.tableCell, { flex: 1, color: t.secTextColor }]}>{row.tie || 0}</Text>
-              <Text style={[styles.tableCell, { flex: 1, color: t.textColor, fontFamily: Typography.fontFamily.bold, fontSize: 13 }]}>{row.points}</Text>
-              <Text style={[styles.tableCell, { flex: 1.5, color: t.secTextColor, fontSize: 11 }]}>
-                {row.netRunRate ? parseFloat(row.netRunRate).toFixed(3) : "0.000"}
-              </Text>
+          {pageInfo ? (
+            <View style={{ backgroundColor: t.badgeBg, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, marginTop: 4, borderWidth: 1, borderColor: t.borderColor }}>
+              <Text style={{ color: t.textColor, fontSize: 10, fontFamily: Typography.fontFamily.bold }}>PAGE {pageInfo.current} OF {pageInfo.total}</Text>
             </View>
-          ))}
+          ) : null}
+        </View>
+
+        <View style={{ paddingHorizontal: Spacing.md, paddingBottom: Spacing.lg }}>
+          {isMultiGroup ? (
+            Array.from(groupMap.entries()).map(([grpKey, rows], gIdx) => (
+              <View key={`group_sec_${grpKey}`} style={{ marginBottom: gIdx < groupMap.size - 1 ? Spacing.sm : 0 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    marginTop: gIdx > 0 ? Spacing.md : 4,
+                    marginBottom: 6,
+                    paddingHorizontal: 2,
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: t.accentColor + "20",
+                      borderWidth: 1,
+                      borderColor: t.accentColor + "55",
+                      paddingHorizontal: 10,
+                      paddingVertical: 3,
+                      borderRadius: 12,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: t.accentColor,
+                        fontFamily: Typography.fontFamily.bold,
+                        fontSize: 11,
+                        letterSpacing: 0.8,
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {grpKey}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1, height: 1, backgroundColor: t.borderColor, marginLeft: 8 }} />
+                </View>
+                {renderTableHead(grpKey)}
+                {rows.map((row, index) => renderTableRow(row, index, grpKey))}
+              </View>
+            ))
+          ) : (
+            <>
+              {renderTableHead("single")}
+              {(Array.from(groupMap.values())[0] || pointsTable || []).slice(0, 10).map((row, index) => renderTableRow(row, index, "single"))}
+            </>
+          )}
         </View>
         <PosterFooter t={t} />
       </View>

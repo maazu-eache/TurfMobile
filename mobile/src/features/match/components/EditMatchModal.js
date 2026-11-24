@@ -68,7 +68,6 @@ const EditMatchModal = ({ visible, onClose, match, onUpdate }) => {
   const [cityObj, setCityObj] = useState(null);
   const [ground, setGround] = useState('');
   const [wagonWheel, setWagonWheel] = useState(true);
-  const [isSingleWicket, setIsSingleWicket] = useState(false);
 
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -86,7 +85,6 @@ const EditMatchModal = ({ visible, onClose, match, onUpdate }) => {
       setCityObj(match.locationObj || null);
       setGround(match.ground || match.venueDetails || '');
       setWagonWheel(match.wagonWheelEnabled !== false);
-      setIsSingleWicket(!!match.isSingleWicketBatting);
     }
   }, [match, visible]);
 
@@ -130,7 +128,6 @@ const EditMatchModal = ({ visible, onClose, match, onUpdate }) => {
         city: city.trim(),
         ground: ground.trim(),
         wagonWheelEnabled: wagonWheel,
-        isSingleWicketBatting: isSingleWicket,
       };
 
       if (cityObj) {
@@ -411,18 +408,6 @@ const EditMatchModal = ({ visible, onClose, match, onUpdate }) => {
                 />
               </View>
 
-              <View style={[styles.toggleRow, { marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: colors.border }]}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.toggleTitle}>Single Wicket Batting</Text>
-                  <Text style={styles.toggleSubtitle}>Allow lone batter to continue scoring</Text>
-                </View>
-                <Switch
-                  value={isSingleWicket}
-                  onValueChange={setIsSingleWicket}
-                  trackColor={{ false: isDark ? '#333' : '#E2E8F0', true: colors.primary }}
-                  thumbColor="#FFF"
-                />
-              </View>
             </View>
           </KeyboardAwareScrollView>
 

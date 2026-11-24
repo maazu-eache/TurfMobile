@@ -31,7 +31,7 @@ const EditProfileScreen = ({ navigation }) => {
   const handlePickImage = async () => {
     const result = await launchImageLibrary({
       mediaType: 'photo',
-      quality: 0.8,
+      quality: 1.0,
     });
 
     if (result.assets && result.assets.length > 0) {
