@@ -18,6 +18,7 @@ import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 import { showCustomAlert } from '../../../components/CustomAlert';
 import SharePreviewModal from '../../tournament/components/SharePreviewModal';
 import { MatchSummaryPoster, MotmPoster, AiReportPoster } from '../../tournament/components/PosterTemplates';
+import AIMatchCentreView from '../components/AIMatchCentreView';
 import PartnershipsView from '../components/PartnershipsView';
 import EditMatchModal from '../components/EditMatchModal';
 import Tts from 'react-native-tts';
@@ -330,6 +331,23 @@ const MatchSummaryScreen = ({ navigation, route }) => {
   }, [matchData]);
 
   const [activeTab, setActiveTab] = useState('Summary');
+  const [aiSummary, setAiSummary] = useState(null);
+  const [supportCounts, setSupportCounts] = useState({});
+  const [mySupportedPlayerId, setMySupportedPlayerId] = useState(null);
+  const [supportLoading, setSupportLoading] = useState(false);
+
+  const handleSupportPlayer = async (playerId) => {
+    if (!playerId || mySupportedPlayerId || supportLoading) return;
+    setSupportLoading(true);
+    try {
+      const res = await api.post(`/matches/${cleanMatchId}/ai/support`, { playerId });
+      const data = res.data?.data || res.data;
+      if (data?.counts) setSupportCounts(data.counts);
+      setMySupportedPlayerId(String(playerId));
+    } catch {} finally {
+      setSupportLoading(false);
+    }
+  };
 
   const [selectedPlayerPreview, setSelectedPlayerPreview] = useState(null);
   const [playerPreviewStats, setPlayerPreviewStats] = useState(null);
@@ -349,7 +367,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         tabs.push('AI Report');
       }
     }
-    tabs.push('Scorecard', 'Comms', 'Squads', 'Analysis', 'Partnerships', 'Leaderboard');
+    tabs.push('Scorecard', 'AI Insights', 'Comms', 'Squads', 'Analysis', 'Partnerships', 'Leaderboard');
     return tabs;
   }, [matchData?.status, route.params?.match?.status, aiReportLoading, aiReport]);
 
@@ -1411,6 +1429,25 @@ const MatchSummaryScreen = ({ navigation, route }) => {
     const unsubscribeViewer = socketService.on('viewer_update', (data) => {
       dispatch(updateLiveViewers(data));
     });
+    const unsubscribeAi = socketService.on('ai_intelligence_update', (payload) => {
+      if (payload?.latest && (!payload.matchId || String(payload.matchId) === String(cleanMatchId))) {
+        setAiSummary(payload.latest);
+      }
+    });
+    api.get(`/matches/${cleanMatchId}/ai/intelligence`)
+      .then((res) => {
+        const latest = res.data?.data?.latest || res.data?.latest;
+    const unsubSupport = socketService.on('match_support_update', (payload) => {
+      if (payload?.matchId && String(payload.matchId) !== String(cleanMatchId)) return;
+      if (payload?.counts) setSupportCounts(payload.counts);
+    });
+    api.get(`/matches/${cleanMatchId}/ai/support`).then((res) => {
+      const sData = res.data?.data || res.data;
+      setSupportCounts(sData?.counts || {});
+      setMySupportedPlayerId(sData?.mySupportedPlayerId || null);
+    }).catch(() => {});
+      })
+      .catch(() => {});
     fetchLocalLiveState();
 
     const unsubscribeFocus = navigation.addListener('focus', () => {
@@ -1426,6 +1463,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
       unsubscribeScore();
       unsubscribeScorer();
       unsubscribeViewer();
+      unsubscribeAi();
       socketService.leaveMatch(cleanMatchId);
     };
   }, [dispatch, cleanMatchId, navigation, fetchCommentary, fetchScorecards, fetchLocalLiveState]);
@@ -2977,6 +3015,15 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     <View style={{ flex: 1 }} />
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={styles.crrText}>CRR: {score?.runRate || '0.00'}</Text>
+                      {(liveState?.inningsNumber || 1) % 2 === 1 && (() => {
+                        const projScore = aiSummary?.projectedScore ?? (score?.runRate && match?.overs ? Math.round(parseFloat(score.runRate) * match.overs) : null);
+                        if (projScore == null) return null;
+                        return (
+                          <Text style={[styles.crrText, { marginTop: 2, color: colors.primary }]}>
+                            Proj: {projScore}
+                          </Text>
+                        );
+                      })()}
                       {liveState?.inningsNumber % 2 === 0 && !!liveState?.requiredRunRate && (
                         <Text style={[styles.crrText, { marginTop: 2 }]}>RRR: {liveState.requiredRunRate}</Text>
                       )}
@@ -3081,6 +3128,202 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                 <Text style={styles.yetToStartText}>Match Yet To Start</Text>
               )}
             </View>
+
+            {/* Horizontal Support Your Fav Player Strip (Live Matches) */}
+            {(match.status === 'live' || match.status === 'in_progress') && (() => {
+              const bType = match?.ballType;
+              const getRuns = (pl) =>
+                (bType && pl?.statsByBallType?.[bType]?.batting?.runs) ??
+                pl?.batting?.runs ??
+                0;
+              const allPlayers = [...(match?.playingXI?.teamA || []), ...(match?.playingXI?.teamB || [])]
+                .sort((a, b) => {
+                  const aId = String(a?._id || a?.player?._id || a);
+                  const bId = String(b?._id || b?.player?._id || b);
+                  if (mySupportedPlayerId && aId === mySupportedPlayerId) return -1;
+                  if (mySupportedPlayerId && bId === mySupportedPlayerId) return 1;
+                  return getRuns(b) - getRuns(a);
+                });
+              if (!allPlayers.length) return null;
+              return (
+                <View style={[styles.section, { paddingVertical: 12, paddingHorizontal: 14 }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }}>
+                      Support Your Fav Player
+                    </Text>
+                    <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                      {mySupportedPlayerId ? '1/1 Picked ✓' : 'Tap photo to support'}
+                    </Text>
+                  </View>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+                    {allPlayers.map((p) => {
+                      const pid = String(p?._id || p?.player?._id || p);
+                      const pName = p?.name || p?.player?.name || 'Player';
+                      const pPhoto = p?.photo || p?.player?.photo;
+                      const count = supportCounts[pid] || 0;
+                      const isPicked = mySupportedPlayerId === pid;
+                      return (
+                        <TouchableOpacity
+                          key={pid}
+                          activeOpacity={0.75}
+                          disabled={!!mySupportedPlayerId || supportLoading}
+                          onPress={() => handleSupportPlayer(pid)}
+                          style={{ alignItems: 'center', width: 64, opacity: mySupportedPlayerId && !isPicked ? 0.5 : 1 }}
+                        >
+                          <View
+                            style={{
+                              width: 50,
+                              height: 50,
+                              borderRadius: 25,
+                              borderWidth: 2,
+                              borderColor: isPicked ? colors.primary : colors.border,
+                              overflow: 'hidden',
+                              backgroundColor: colors.primaryAlpha20,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {pPhoto ? (
+                              <Image source={{ uri: getImageUrl(pPhoto) }} style={{ width: '100%', height: '100%' }} />
+                            ) : (
+                              <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
+                                {pName.slice(0, 2).toUpperCase()}
+                              </Text>
+                            )}
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.medium, fontSize: 11, marginTop: 4 }}
+                          >
+                            {pName}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              );
+            })()}
+
+            {/* ICC-Style AI Match Projection Card (hidden; projected score moved below CRR) */}
+            {false && aiSummary && (() => {
+              const curRuns = aiSummary.score?.runs ?? liveState?.score?.runs ?? 0;
+              const curBalls = aiSummary.score?.legalBalls ?? 0;
+              const matchMaxOvers = (aiSummary.inningsNumber >= 3 ? 1 : (match?.overs || 20));
+              const remOvers = Math.max(0, (matchMaxOvers * 6 - curBalls) / 6);
+              const curRR = curBalls > 0 ? (curRuns / curBalls) * 6 : 0;
+              const baseRate = Math.max(6, Math.ceil(curRR));
+              const rate1 = baseRate;
+              const rate2 = baseRate + 2;
+              const rate3 = baseRate + 4;
+              const proj1 = Math.round(curRuns + remOvers * rate1);
+              const proj2 = Math.round(curRuns + remOvers * rate2);
+              const proj3 = Math.round(curRuns + remOvers * rate3);
+
+              return (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => handleTabPress('AI Insights')}
+                  style={[styles.section, { borderColor: 'rgba(255, 204, 0, 0.35)', borderWidth: 1, padding: 14 }]}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Icon name="chart-areaspline" size={16} color={colors.primary} />
+                      <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }}>
+                        {aiSummary.inningsNumber === 1 ? 'Match Projection' : 'Chase Tracker'}
+                      </Text>
+                    </View>
+                    <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.semiBold, fontSize: 11 }}>
+                      AI Insights →
+                    </Text>
+                  </View>
+
+                  {aiSummary.inningsNumber === 1 ? (
+                    <>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+                        <View>
+                          <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                            AI Projected Score
+                          </Text>
+                          <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 22 }}>
+                            {aiSummary.projectedScore ?? proj1}
+                            <Text style={{ color: colors.textSecondary, fontSize: 12, fontFamily: Typography.fontFamily.medium }}>
+                              {aiSummary.parScore ? `  (Par ${aiSummary.parScore})` : ''}
+                            </Text>
+                          </Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                            Overs Left
+                          </Text>
+                          <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }}>
+                            {remOvers.toFixed(1)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                        {[
+                          { label: `@ ${rate1} RPO`, val: proj1 },
+                          { label: `@ ${rate2} RPO`, val: proj2 },
+                          { label: `@ ${rate3} RPO`, val: proj3 },
+                        ].map((col) => (
+                          <View
+                            key={col.label}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 8,
+                              paddingHorizontal: 6,
+                              borderRadius: 8,
+                              backgroundColor: 'rgba(150,150,150,0.08)',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 10 }}>
+                              {col.label}
+                            </Text>
+                            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15, marginTop: 2 }}>
+                              {col.val}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </>
+                  ) : (
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <View>
+                        <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                          DLS / Resource Par
+                        </Text>
+                        <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 18 }}>
+                          {aiSummary.parScore ?? '--'} runs
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                          Par Diff
+                        </Text>
+                        <Text style={{
+                          color: (curRuns - (aiSummary.parScore ?? curRuns)) >= 0 ? '#22C55E' : '#EF4444',
+                          fontFamily: Typography.fontFamily.bold,
+                          fontSize: 15,
+                        }}>
+                          {(curRuns - (aiSummary.parScore ?? curRuns)) >= 0
+                            ? `+${curRuns - (aiSummary.parScore ?? curRuns)} Ahead`
+                            : `${curRuns - (aiSummary.parScore ?? curRuns)} Behind`}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+
+                  {aiSummary.insights?.[0]?.message && (
+                    <Text numberOfLines={2} style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.regular, fontSize: 11 }}>
+                      {aiSummary.insights[0].message}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              );
+            })()}
 
             {/* Conditional Rendering of Batters/Bowlers or Break Info */}
             {(match.status === 'scheduled' || match.status === 'toss_done') ? (
@@ -6067,6 +6310,15 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               {item === 'Summary' && renderSummary()}
               {item.startsWith('AI Report') && renderAIReport()}
               {item === 'Scorecard' && renderScorecard()}
+              {item === 'AI Insights' && (
+                <AIMatchCentreView
+                  matchId={cleanMatchId}
+                  teamAName={match?.teamA?.name || 'Team A'}
+                  teamBName={match?.teamB?.name || 'Team B'}
+                  teamAPlayers={match?.playingXI?.teamA || match?.teamA?.players || []}
+                  teamBPlayers={match?.playingXI?.teamB || match?.teamB?.players || []}
+                />
+              )}
               {item === 'Comms' && renderCommentary()}
               {item === 'Squads' && renderSquads()}
               {item === 'Analysis' && renderAnalysis()}

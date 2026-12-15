@@ -3,9 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 // Top-level imports removed to prevent circular dependencies with Redux store
 
-// export const PROD_URL = 'https://api.scoreverse.in';
+export const PROD_URL = 'https://api.scoreverse.in';
 
-export const PROD_URL = Platform.OS === 'android' ? 'http://10.0.2.2:5002' : 'http://localhost:5002';
+// export const PROD_URL = Platform.OS === 'android' ? 'http://10.0.2.2:5002' : 'http://localhost:5002';
 
 
 export const BASE_URL = PROD_URL;

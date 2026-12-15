@@ -22,6 +22,7 @@ import FixtureWizardModal from '../components/FixtureWizardModal';
 import TournamentStartMatchModal from '../components/TournamentStartMatchModal';
 import TournamentLeaderboard from '../components/TournamentLeaderboard';
 import TournamentStatistics from '../components/TournamentStatistics';
+import TournamentIntelligenceView from '../components/TournamentIntelligenceView';
 import SharePreviewModal from '../components/SharePreviewModal';
 import { isTeamVerified } from '../../../utils/teamUtils';
 import { TournamentSummaryPoster, FixturePoster, PointsTablePoster, LeaderboardPoster, FullSchedulePoster, RegistrationPoster, TeamInvitePoster } from '../components/PosterTemplates';
@@ -30,7 +31,7 @@ const TOURNAMENT_FALLBACK = require('../../../assets/images/TournamentFallBack.p
 
 const TABS = [
   'Overview', 'Matches', 'Auction', 'Teams', 'Points Table',
-  'Leaderboard', 'Statistics'
+  'AI Insights', 'Leaderboard', 'Statistics'
 ];
 
 const TournamentDetailScreen = ({ route, navigation }) => {
@@ -2343,6 +2344,14 @@ const TournamentDetailScreen = ({ route, navigation }) => {
       case 'Auction': return renderAuction();
       case 'Matches': return renderMatches();
       case 'Points Table': return renderPointsTable();
+      case 'AI Insights':
+        return (
+          <TournamentIntelligenceView
+            tournamentId={tournamentId}
+            onOpenMatch={(mId) => navigation.navigate('MatchSummary', { matchId: mId })}
+            onOpenPlayer={(playerId) => navigation.navigate('PlayerDetail', { id: playerId })}
+          />
+        );
       case 'Leaderboard': return <TournamentLeaderboard tournament={tournament} onShare={setShareData} />;
       case 'Statistics': return <TournamentStatistics tournament={tournament} />;
       default: return renderPlaceholder(activeTab);
@@ -2487,7 +2496,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
 
             <Text style={styles.label}>Select Your Team</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 15 }}>
-              {tournament?.pointsTable?.map(pt => (
+              {tournament?.pointsTable?.filter(pt => pt?.team?._id).map(pt => (
                 <TouchableOpacity
                   key={pt.team._id}
                   style={[styles.scenarioTeamBtn, scenarioData.teamId === pt.team._id && styles.scenarioTeamBtnActive]}
@@ -2500,7 +2509,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
 
             <Text style={styles.label}>Select Opponent Team</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 15 }}>
-              {tournament?.pointsTable?.filter(pt => pt.team._id !== scenarioData.teamId).map(pt => (
+              {tournament?.pointsTable?.filter(pt => pt?.team?._id && pt.team._id !== scenarioData.teamId).map(pt => (
                 <TouchableOpacity
                   key={pt.team._id}
                   style={[styles.scenarioTeamBtn, scenarioData.opponentId === pt.team._id && styles.scenarioTeamBtnActive]}

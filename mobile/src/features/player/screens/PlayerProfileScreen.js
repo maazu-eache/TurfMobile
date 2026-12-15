@@ -908,6 +908,42 @@ const PlayerProfileScreen = ({ navigation }) => {
   const { myProfile, isLoading } = useSelector(state => state.player);
 
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [supportersModalVisible, setSupportersModalVisible] = useState(false);
+  const [supportersList, setSupportersList] = useState([]);
+  const [supportersLoading, setSupportersLoading] = useState(false);
+  const [supportersLoadingMore, setSupportersLoadingMore] = useState(false);
+  const [supportersPage, setSupportersPage] = useState(1);
+  const [supportersHasMore, setSupportersHasMore] = useState(false);
+
+  const fetchSupportersPage = async (pageNum, append = false) => {
+    if (!myProfile?._id) return;
+    if (append) setSupportersLoadingMore(true);
+    else setSupportersLoading(true);
+    try {
+      const res = await api.get(`/matches/0/ai/supporters/${myProfile._id}?page=${pageNum}&limit=20`);
+      const data = res.data?.data || res.data;
+      const items = data?.supporters || [];
+      setSupportersList((prev) => (append ? [...prev, ...items] : items));
+      setSupportersHasMore(!!data?.hasMore);
+      setSupportersPage(pageNum);
+    } catch {
+      if (!append) setSupportersList([]);
+    } finally {
+      setSupportersLoading(false);
+      setSupportersLoadingMore(false);
+    }
+  };
+
+  const openSupportersModal = () => {
+    if (!myProfile?._id) return;
+    setSupportersModalVisible(true);
+    fetchSupportersPage(1, false);
+  };
+
+  const loadMoreSupporters = () => {
+    if (!supportersHasMore || supportersLoadingMore || supportersLoading) return;
+    fetchSupportersPage(supportersPage + 1, true);
+  };
   const [form, setForm] = useState({
     name: '', mobile: '', email: '', location: '', dob: '',
     gender: 'Male', playingRole: 'Batsman', battingStyle: 'Right Hand',
@@ -1481,6 +1517,7 @@ const PlayerProfileScreen = ({ navigation }) => {
               <StatTile flex={1} value={myProfile?.career?.winsBowlingFirst || 0} label="Bowling 1st" accent={colors.primary} />
               <StatTile flex={1} value={careerMatches} label="Matches" accent={colors.primary} />
               <StatTile flex={1} value={myProfile?.career?.wins ?? 0} label="Wins" accent={colors.primary} />
+              <StatTile flex={1} value={myProfile?.career?.fanSupportCount || 0} label="Fan Support" accent="#EF4444" />
             </View>
           </View>
         </View>
@@ -1751,6 +1788,115 @@ const PlayerProfileScreen = ({ navigation }) => {
                 <Text style={styles.socialCountVal}>{myProfile?.profileViews || 0}</Text>
                 <Text style={styles.socialCountLbl}>Views</Text>
               </View>
+              <View style={styles.socialDivider} />
+              <TouchableOpacity style={styles.socialCountItem} onPress={openSupportersModal} activeOpacity={0.7}>
+                <Text style={[styles.socialCountVal, { color: colors.primary }]}>{myProfile?.career?.fanSupportCount || 0}</Text>
+                <Text style={styles.socialCountLbl}>Fan Support</Text>
+              </TouchableOpacity>
+              <Modal
+                visible={supportersModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setSupportersModalVisible(false)}
+              >
+                <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+                  <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, height: '70%' }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                      <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 16 }}>
+                        Fan Support
+                      </Text>
+                      <TouchableOpacity onPress={() => setSupportersModalVisible(false)}>
+                        <Icon name="close" size={22} color={colors.textSecondary} />
+                      </TouchableOpacity>
+                    </View>
+                    {supportersLoading ? (
+                      <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 20 }} />
+                    ) : (
+                      <FlatList
+                        data={supportersList}
+                        keyExtractor={(item, idx) => String(item._id || idx)}
+                        showsVerticalScrollIndicator={false}
+                        onEndReached={loadMoreSupporters}
+                        onEndReachedThreshold={0.4}
+                        ListEmptyComponent={
+                          <Text style={{ color: colors.textSecondary, textAlign: 'center', marginVertical: 20 }}>
+                            No fan support yet.
+                          </Text>
+                        }
+                        ListFooterComponent={
+                          supportersLoadingMore ? (
+                            <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 14 }} />
+                          ) : null
+                        }
+                        renderItem={({ item }) => (
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              paddingVertical: 10,
+                              borderBottomWidth: 1,
+                              borderBottomColor: colors.border,
+                              gap: 12,
+                            }}
+                          >
+                            <TouchableOpacity
+                              activeOpacity={0.75}
+                              disabled={!item.fanPlayerId}
+                              onPress={() => {
+                                setSupportersModalVisible(false);
+                                navigation.navigate('PlayerDetail', { id: item.fanPlayerId });
+                              }}
+                              style={{
+                                width: 40,
+                                height: 40,
+                                borderRadius: 20,
+                                overflow: 'hidden',
+                                backgroundColor: colors.primaryAlpha20,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              {item.fanPhoto ? (
+                                <Image source={{ uri: getImageUrl(item.fanPhoto) }} style={{ width: '100%', height: '100%' }} />
+                              ) : (
+                                <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }}>
+                                  {(item.fanName || 'F').slice(0, 2).toUpperCase()}
+                                </Text>
+                              )}
+                            </TouchableOpacity>
+                            <View style={{ flex: 1 }}>
+                              <TouchableOpacity
+                                activeOpacity={0.75}
+                                disabled={!item.fanPlayerId}
+                                onPress={() => {
+                                  setSupportersModalVisible(false);
+                                  navigation.navigate('PlayerDetail', { id: item.fanPlayerId });
+                                }}
+                              >
+                                <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.semiBold, fontSize: 14 }}>
+                                  {item.fanName}
+                                </Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                activeOpacity={0.75}
+                                disabled={!item.matchId}
+                                onPress={() => {
+                                  setSupportersModalVisible(false);
+                                  navigation.navigate('MatchSummary', { matchId: item.matchId });
+                                }}
+                              >
+                                <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.medium, fontSize: 12, marginTop: 2 }}>
+                                  {item.matchTitle} →
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        )}
+                      />
+                    )}
+                  </View>
+                </View>
+              </Modal>
             </View>
           </View>
 

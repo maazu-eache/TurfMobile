@@ -179,8 +179,19 @@ const ThemedAppContent = () => {
   const { theme, isDark } = themeContext;
   console.log('🚀 [App] ThemedAppContent RENDERING... isDark:', isDark);
 
+  const syncStatusBar = (routeName) => {
+    const lightContentRoutes = new Set(['PlayerDetail', 'PlayerProfile']);
+    const barStyle = lightContentRoutes.has(routeName)
+      ? 'light-content'
+      : (isDark ? 'light-content' : 'dark-content');
+    StatusBar.setBarStyle(barStyle, true);
+    if (StatusBar.setTranslucent) StatusBar.setTranslucent(true);
+    if (StatusBar.setBackgroundColor) StatusBar.setBackgroundColor('transparent', true);
+  };
+
   useEffect(() => {
-    StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
+    const currentRoute = navigationRef.isReady() ? navigationRef.getCurrentRoute() : null;
+    syncStatusBar(currentRoute?.name);
   }, [isDark]);
 
   return (
@@ -190,8 +201,8 @@ const ThemedAppContent = () => {
         ref={navigationRef}
         theme={theme}
         onReady={() => {
-          StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
           const currentRoute = navigationRef.getCurrentRoute();
+          syncStatusBar(currentRoute?.name);
           const rootState = navigationRef.getRootState();
           console.log('🧭 [Navigation] NavigationContainer is READY!');
           console.log('🧭 [Navigation] Current Active Route:', currentRoute?.name);
@@ -200,8 +211,8 @@ const ThemedAppContent = () => {
           checkAndExecutePendingDeepLink();
         }}
         onStateChange={(state) => {
-          StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
           const currentRoute = navigationRef.getCurrentRoute();
+          syncStatusBar(currentRoute?.name);
           console.log('🧭 [Navigation] Navigation state changed -> Active Route:', currentRoute?.name, 'Params:', JSON.stringify(currentRoute?.params));
         }}
       >
