@@ -20,7 +20,6 @@ import { Colors, Spacing, Typography, useTheme } from '../../../theme/theme';
 import auctionService from '../../../services/auctionService';
 import { useSelector } from 'react-redux';
 import RazorpayCheckout from 'react-native-razorpay';
-import { RAZORPAY_KEY } from '@env';
 import { showCustomAlert } from '../../../components/CustomAlert';
 import api from '../../../api/axios';
 import ImageCropperModal from '../../../components/ImageCropperModal';
@@ -154,30 +153,25 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
       return;
     }
     setLoading(true);
-    const totalAmount = auction?.registrationFee || 0;
-    const options = {
-      description: `Registration for ${auction?.tournament?.name || 'Tournament'}`,
-      image: 'https://i.imgur.com/3g7nmJC.png',
-      currency: 'INR',
-      key: RAZORPAY_KEY,
-      amount: totalAmount * 100,
-      name: 'ScoreVerse',
-      prefill: {
-        email: user?.email || '',
-        contact: user?.mobile || '',
-        name: fullName,
-      },
-      theme: { color: colors.primary },
-    };
-    RazorpayCheckout.open(options).then(async (data) => {
-      try {
+    try {
+      const totalAmount = Number(auction?.registrationFee || 0);
+
+      const submitRegistration = async (paymentData = {}) => {
         const formData = new FormData();
         formData.append('fullName', fullName);
         formData.append('role', role);
         formData.append('battingStyle', battingStyle);
         formData.append('bowlingStyle', bowlingStyle);
-        formData.append('paymentId', data.razorpay_payment_id);
-        
+        if (paymentData.razorpay_payment_id) {
+          formData.append('paymentId', paymentData.razorpay_payment_id);
+        }
+        if (paymentData.razorpay_order_id) {
+          formData.append('razorpayOrderId', paymentData.razorpay_order_id);
+        }
+        if (paymentData.razorpay_signature) {
+          formData.append('razorpaySignature', paymentData.razorpay_signature);
+        }
+
         if (photo?.uri) {
           formData.append('photo', {
             uri: photo.uri,
@@ -191,17 +185,65 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
           setMyRegistration(res.data);
           setStep('success');
         }
-      } catch (err) {
-        showCustomAlert('Error', err.response?.data?.message || 'Failed to complete registration');
-      } finally {
+      };
+
+      if (totalAmount <= 0) {
+        await submitRegistration();
         setLoading(false);
+        return;
       }
-    }).catch((error) => {
+
+      // Create Razorpay order on backend (also provides live key)
+      const orderRes = await auctionService.createRegistrationOrder(auction._id);
+      const { order, key, free } = orderRes?.data || {};
+
+      if (free || !order) {
+        await submitRegistration();
+        setLoading(false);
+        return;
+      }
+
+      if (!key) {
+        setLoading(false);
+        showCustomAlert('Payment Error', 'Payment gateway key is unavailable. Please try again.');
+        return;
+      }
+
+      const options = {
+        description: `Registration for ${auction?.tournament?.name || 'Tournament'}`,
+        image: Image.resolveAssetSource(require('../../../../SportVerse.png')).uri,
+        currency: order.currency || 'INR',
+        key,
+        amount: order.amount,
+        order_id: order.id,
+        name: 'ScoreVerse',
+        prefill: {
+          email: user?.email || '',
+          contact: user?.mobile || '',
+          name: fullName,
+        },
+        theme: { color: colors.primary },
+      };
+
+      const data = await RazorpayCheckout.open(options);
+      await submitRegistration(data);
       setLoading(false);
-      if (error.code !== 0) {
-        showCustomAlert('Payment Failed', error.description || 'Payment was unsuccessful');
+    } catch (error) {
+      setLoading(false);
+      const msg =
+        error?.response?.data?.message ||
+        error?.description ||
+        error?.error?.description ||
+        error?.message;
+      // Razorpay user cancellation on Android uses code 0/2 with "Payment Cancelled"
+      const isCancelled =
+        error?.code === 0 &&
+        typeof error?.description === 'string' &&
+        error.description.toLowerCase().includes('cancel');
+      if (!isCancelled) {
+        showCustomAlert('Payment Failed', msg || 'Could not open payment gateway. Please try again.');
       }
-    });
+    }
   };
 
   const handleShare = async () => {

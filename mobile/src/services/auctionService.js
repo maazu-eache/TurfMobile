@@ -13,6 +13,11 @@ class AuctionService {
     return res.data;
   }
 
+  async createRegistrationOrder(auctionId) {
+    const res = await api.post(`/auctions/${auctionId}/create-order`);
+    return res.data;
+  }
+
   async registerPlayer(auctionId, formData) {
     const res = await api.post(`/auctions/${auctionId}/register`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }

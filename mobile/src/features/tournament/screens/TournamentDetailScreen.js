@@ -2569,6 +2569,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
         visible={showAddTeamModal}
         onClose={() => setShowAddTeamModal(false)}
         tournamentId={tournament._id}
+        tournamentType={tournament?.tournamentType}
         onRefresh={fetchDashboard}
         registeredTeams={tournament.registeredTeams}
       />

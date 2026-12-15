@@ -13,7 +13,7 @@ import { isTeamVerified } from '../../../utils/teamUtils';
 
 const TABS = ['Search', 'My Teams', 'Opponents', 'Following'];
 
-const AddTeamModal = ({ visible, onClose, tournamentId, onRefresh, registeredTeams = [] }) => {
+const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standard', onRefresh, registeredTeams = [] }) => {
   const { colors, shadows, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, shadows, isDark), [colors, shadows, isDark]);
   const [activeTab, setActiveTab] = useState('Search');
@@ -148,12 +148,12 @@ const AddTeamModal = ({ visible, onClose, tournamentId, onRefresh, registeredTea
     }
   };
 
-  const handleRegisterTeam = async (teamId) => {
+  const registerTeamWithOption = async (teamId, keepAllPlayers = false) => {
     if (actionLoading || addingTeamId) return;
     setActionLoading(true);
     setAddingTeamId(teamId);
     try {
-      await api.post(`/tournaments/${tournamentId}/register`, { teamId });
+      await api.post(`/tournaments/${tournamentId}/register`, { teamId, keepAllPlayers });
       showCustomAlert('Success', 'Team registered successfully!');
       onRefresh();
       onClose();
@@ -163,6 +163,29 @@ const AddTeamModal = ({ visible, onClose, tournamentId, onRefresh, registeredTea
       setActionLoading(false);
       setAddingTeamId(null);
     }
+  };
+
+  const handleRegisterTeam = (teamId, teamName) => {
+    if (actionLoading || addingTeamId) return;
+    if (tournamentType === 'Auction') {
+      showCustomAlert(
+        'Add Team to Auction',
+        `Choose how to add ${teamName || 'this team'} to the auction tournament:`,
+        [
+          {
+            text: 'Remove Players (Captain Only)',
+            onPress: () => registerTeamWithOption(teamId, false),
+          },
+          {
+            text: 'Keep All Players',
+            onPress: () => registerTeamWithOption(teamId, true),
+          },
+          { text: 'Cancel', style: 'cancel' },
+        ]
+      );
+      return;
+    }
+    registerTeamWithOption(teamId, true);
   };
 
   const handleScannedTeamId = async (scannedId) => {
@@ -248,7 +271,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, onRefresh, registeredTea
         ) : (
           <TouchableOpacity
             style={[styles.smallActionBtn, Boolean(actionLoading || addingTeamId) && { opacity: 0.6 }]}
-            onPress={() => handleRegisterTeam(item._id)}
+            onPress={() => handleRegisterTeam(item._id, item.name)}
             disabled={Boolean(actionLoading || addingTeamId)}
           >
             {addingTeamId === item._id ? (
