@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, Image, ScrollView, Animated, Dimensions, Platform, Switch, RefreshControl } from 'react-native';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, Image, ScrollView, Animated, Dimensions, Platform, Switch, RefreshControl, KeyboardAvoidingView } from 'react-native';
 import FinanceView from './FinanceView';
 import SupportAdminView from './SupportAdminView';
 import UgcReportsAdminView from './UgcReportsAdminView';
@@ -21,8 +21,30 @@ import { logout } from '../../auth/authSlice';
 import { navigate, reset } from '../../../navigation/navigationRef';
 import { useFocusEffect } from '@react-navigation/native';
 import NotificationBell from '../../../components/NotificationBell';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useTheme } from '../../../theme/ThemeContext';
+
+const UNLOCK_PLAN_META = {
+  gold_bundle: { id: 'gold_bundle', label: 'GOLD + FAN', bg: 'rgba(245, 158, 11, 0.16)', color: '#F59E0B' },
+  gold_only: { id: 'gold_only', label: 'GOLD ONLY', bg: 'rgba(255, 204, 0, 0.18)', darkColor: '#FFCC00', lightColor: '#B45309' },
+  fan_list: { id: 'fan_list', label: 'FAN LIST', bg: 'rgba(59, 130, 246, 0.14)', color: '#3B82F6' },
+};
+
+const resolveUnlockPlanMeta = (item, isDark) => {
+  let key = item?.planType;
+  if (!key || !UNLOCK_PLAN_META[key]) {
+    const desc = String(item?.description || '').toLowerCase();
+    if (desc.includes('gold badge + fan') || item?.amount === 83) key = 'gold_bundle';
+    else if (desc.includes('gold')) key = 'gold_only';
+    else key = 'fan_list';
+  }
+  const base = UNLOCK_PLAN_META[key];
+  return {
+    ...base,
+    color: base.color || (isDark ? base.darkColor : base.lightColor),
+  };
+};
 
 const AdminSearchBar = React.memo(({ searchQuery, setSearchQuery, colors, styles }) => (
   <View style={styles.searchBar}>
@@ -45,6 +67,45 @@ const AdminSearchBar = React.memo(({ searchQuery, setSearchQuery, colors, styles
   </View>
 ));
 
+const ADMIN_PAGE_LIMIT = 25;
+
+const PAGINATED_TAB_CONFIG = {
+  owners: { url: '/admin/owners' },
+  turfs: { url: '/admin/turfs' },
+  users: { url: '/admin/users' },
+  waitlist: { url: '/contact/waitlist' },
+  refunds: { url: '/admin/refunds' },
+  online_bookings: { url: '/admin/bookings/online' },
+  offline_bookings: { url: '/admin/bookings/offline' },
+  settlements_requests: { url: '/admin/settlements' },
+  settlements_turf: { url: '/admin/owner-wallets', params: { walletType: 'turf' } },
+  settlements_org: { url: '/admin/owner-wallets', params: { walletType: 'organizer' } },
+  maintenance_slots: {
+    url: '/admin/maintenance-slots',
+    extractItems: (payload) => payload?.data?.slots || [],
+  },
+  fan_unlocks: { url: '/admin/fan-unlocks' },
+};
+
+const createInitialListsState = () =>
+  Object.keys(PAGINATED_TAB_CONFIG).reduce((acc, key) => {
+    acc[key] = { items: [], page: 1, hasNext: false, total: 0, loadingMore: false, activeSearch: '' };
+    return acc;
+  }, {});
+
+const dedupeById = (prev, next) => {
+  const seen = new Set(prev.map((item) => String(item?._id || '')));
+  const merged = [...prev];
+  for (const item of next) {
+    const id = item?._id ? String(item._id) : '';
+    if (!id || !seen.has(id)) {
+      if (id) seen.add(id);
+      merged.push(item);
+    }
+  }
+  return merged;
+};
+
 const AdminDashboardScreen = ({ navigation }) => {
   const { colors, isDark, shadows, toggleTheme } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark, shadows), [colors, isDark, shadows]);
@@ -55,8 +116,26 @@ const AdminDashboardScreen = ({ navigation }) => {
   const sidebarAnim = useRef(new Animated.Value(-SIDEBAR_WIDTH)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
 
-  const [settlementRequests, setSettlementRequests] = useState([]);
-  const [settlementWallets, setSettlementWallets] = useState([]);
+  const [lists, setLists] = useState(createInitialListsState);
+  const listsRef = useRef(lists);
+  listsRef.current = lists;
+  const inFlightPagesRef = useRef({});
+  const didMountSearchRef = useRef(false);
+
+  const [dashboardCounts, setDashboardCounts] = useState({
+    users: 0,
+    owners: 0,
+    pendingOwners: 0,
+    turfs: 0,
+    totalTurfs: 0,
+    pendingRefunds: 0,
+    pendingSettlements: 0,
+    openTickets: 0,
+    pendingUgcReports: 0,
+    fanUnlocksCount: 0,
+    waitlistCount: 0,
+    maintenanceSlotsCount: 0,
+  });
   const [loadingSettlements, setLoadingSettlements] = useState(false);
 
   const openSidebar = () => {
@@ -75,30 +154,24 @@ const AdminDashboardScreen = ({ navigation }) => {
   };
 
   const handleTabSelect = (tab) => {
-    if (tab === 'user_manager') {
-      setActiveTab('users');
-      closeSidebar();
-      return;
-    }
-    setActiveTab(tab);
+    const resolvedTab = tab === 'user_manager' ? 'users' : tab;
+    setActiveTab(resolvedTab);
     setSearchQuery('');
     closeSidebar();
-    if (tab === 'settlements_requests') {
-      fetchSettlements();
-    } else if (tab === 'settlements_turf' || tab === 'settlements_org') {
-      if (settlementWallets.length === 0) {
-        fetchSettlements();
+    if (PAGINATED_TAB_CONFIG[resolvedTab]) {
+      if (resolvedTab === 'maintenance_slots') {
+        fetchAllTurfsForPicker();
       }
-    } else if (tab === 'maintenance_slots') {
-      fetchMaintenanceSlots();
+      loadTabPage(resolvedTab, 1, { append: false, search: '' });
     }
   };
   const [refreshing, setRefreshing] = useState(false);
 
   // Maintenance Slots state (Read-only overview per turf)
-  const [maintenanceSlots, setMaintenanceSlots] = useState([]);
   const [loadingMaintenance, setLoadingMaintenance] = useState(false);
   const [selectedMaintenanceTurfId, setSelectedMaintenanceTurfId] = useState('all');
+  const [maintenanceMeta, setMaintenanceMeta] = useState({ totalCount: 0, turfCount: 0 });
+  const [allTurfsForPicker, setAllTurfsForPicker] = useState([]);
   const [turfModalVisible, setTurfModalVisible] = useState(false);
   const [turfModalSearch, setTurfModalSearch] = useState('');
 
@@ -111,18 +184,29 @@ const AdminDashboardScreen = ({ navigation }) => {
   const [turfHistorySearch, setTurfHistorySearch] = useState('');
 
   const [selectedImageModal, setSelectedImageModal] = useState(null);
-  const [owners, setOwners] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [turfs, setTurfs] = useState([]);
-  const [waitlist, setWaitlist] = useState([]);
-  const [refunds, setRefunds] = useState([]);
-  const [settlements, setSettlements] = useState([]);
-  const [onlineBookings, setOnlineBookings] = useState([]);
-  const [offlineBookings, setOfflineBookings] = useState([]);
-  const [openTickets, setOpenTickets] = useState(0);
-  const [pendingUgcReports, setPendingUgcReports] = useState(0);
+  const [unlockFilter, setUnlockFilter] = useState('all'); // 'all' | 'gold_only' | 'fan_list' | 'gold_bundle'
+  const [fanUnlockSummary, setFanUnlockSummary] = useState({
+    all: 0,
+    gold_only: 0,
+    fan_list: 0,
+    gold_bundle: 0,
+    totalRevenue: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const owners = lists.owners.items;
+  const users = lists.users.items;
+  const turfs = lists.turfs.items;
+  const waitlist = lists.waitlist.items;
+  const refunds = lists.refunds.items;
+  const settlementRequests = lists.settlements_requests.items;
+  const turfWallets = lists.settlements_turf.items;
+  const orgWallets = lists.settlements_org.items;
+  const onlineBookings = lists.online_bookings.items;
+  const offlineBookings = lists.offline_bookings.items;
+  const maintenanceSlots = lists.maintenance_slots.items;
+  const fanUnlocks = lists.fan_unlocks.items;
   const [showSettings, setShowSettings] = useState(false);
   const [bookingPlatformFeePercent, setBookingPlatformFeePercent] = useState('5');
   const [auctionPlatformFeePercent, setAuctionPlatformFeePercent] = useState('10');
@@ -178,9 +262,26 @@ const AdminDashboardScreen = ({ navigation }) => {
     useCallback(() => {
       fetchData();
       fetchSettings();
-      fetchMaintenanceSlots();
+      fetchAllTurfsForPicker();
     }, [])
   );
+
+  useEffect(() => {
+    if (!didMountSearchRef.current) {
+      didMountSearchRef.current = true;
+      return;
+    }
+    if (!PAGINATED_TAB_CONFIG[activeTab]) return;
+    const timer = setTimeout(() => {
+      loadTabPage(activeTab, 1, {
+        append: false,
+        search: searchQuery,
+        turfId: selectedMaintenanceTurfId,
+        plan: unlockFilter,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, activeTab, unlockFilter, selectedMaintenanceTurfId]);
 
   const fetchSettings = async () => {
     try {
@@ -403,75 +504,138 @@ const AdminDashboardScreen = ({ navigation }) => {
     }
   };
 
+  const fetchAllTurfsForPicker = async () => {
+    try {
+      const res = await api.get('/admin/turfs?all=true');
+      const d = res.data?.data ?? res.data;
+      setAllTurfsForPicker(Array.isArray(d) ? d : []);
+    } catch (err) {
+      console.log('Failed to fetch all turfs for picker', err);
+    }
+  };
+
+  const fetchDashboardCounts = async () => {
+    try {
+      const res = await api.get('/admin/dashboard');
+      const d = res.data?.data ?? res.data;
+      if (d && typeof d === 'object') {
+        setDashboardCounts((prev) => ({ ...prev, ...d }));
+      }
+    } catch (err) {
+      console.log('Failed to fetch dashboard counts', err);
+    }
+  };
+
+  const loadTabPage = async (
+    tab,
+    pageNum = 1,
+    { append = false, search = searchQuery, turfId = selectedMaintenanceTurfId, plan = unlockFilter } = {}
+  ) => {
+    const config = PAGINATED_TAB_CONFIG[tab];
+    if (!config) return;
+    if (append && inFlightPagesRef.current[tab]) return;
+
+    inFlightPagesRef.current[tab] = true;
+    const trimmedSearch = String(search || '').trim();
+
+    if (append) {
+      setLists((prev) => ({
+        ...prev,
+        [tab]: { ...prev[tab], loadingMore: true },
+      }));
+    } else if (tab === 'maintenance_slots') {
+      setLoadingMaintenance(true);
+    }
+
+    try {
+      const params = {
+        page: pageNum,
+        limit: ADMIN_PAGE_LIMIT,
+        ...(config.params || {}),
+      };
+      if (trimmedSearch) params.search = trimmedSearch;
+      if (tab === 'maintenance_slots' && turfId && turfId !== 'all') {
+        params.turfId = turfId;
+      }
+      if (tab === 'fan_unlocks' && plan && plan !== 'all') {
+        params.plan = plan;
+      }
+
+      const res = await api.get(config.url, { params });
+      const rawItems = config.extractItems
+        ? config.extractItems(res.data)
+        : (res.data?.data ?? res.data);
+      const nextItems = Array.isArray(rawItems) ? rawItems : [];
+      const meta = res.data?.pagination || res.data?.meta || {};
+      const total = Number.isFinite(Number(meta.total)) ? Number(meta.total) : nextItems.length;
+      const hasNext = Boolean(meta.hasNext);
+
+      if (tab === 'maintenance_slots' && res.data?.data && !Array.isArray(res.data.data)) {
+        setMaintenanceMeta({
+          totalCount: Number(res.data.data.totalCount ?? total) || 0,
+          turfCount: Number(res.data.data.turfCount ?? 0) || 0,
+        });
+      }
+
+      if (tab === 'fan_unlocks' && res.data?.summary) {
+        setFanUnlockSummary(res.data.summary);
+      }
+
+      setLists((prev) => {
+        const current = prev[tab] || { items: [] };
+        const merged = append ? dedupeById(current.items, nextItems) : nextItems;
+        return {
+          ...prev,
+          [tab]: {
+            items: merged,
+            page: Number(meta.page || pageNum),
+            hasNext,
+            total,
+            loadingMore: false,
+            activeSearch: trimmedSearch.toLowerCase(),
+          },
+        };
+      });
+    } catch (err) {
+      console.log(`Failed to fetch ${tab} page ${pageNum}`, err);
+      setLists((prev) => ({
+        ...prev,
+        [tab]: { ...prev[tab], loadingMore: false },
+      }));
+    } finally {
+      inFlightPagesRef.current[tab] = false;
+      if (!append && tab === 'maintenance_slots') {
+        setLoadingMaintenance(false);
+      }
+    }
+  };
+
+  const loadMoreTab = (tab) => {
+    const state = listsRef.current[tab];
+    if (!state || !state.hasNext || state.loadingMore || inFlightPagesRef.current[tab]) return;
+    loadTabPage(tab, (state.page || 1) + 1, {
+      append: true,
+      search: searchQuery,
+      turfId: selectedMaintenanceTurfId,
+      plan: unlockFilter,
+    });
+  };
+
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [ownersRes, usersRes, turfsRes, waitlistRes, refundsRes, settlementsRes, ticketsRes, ugcReportsRes, onlineBookingsRes, offlineBookingsRes] = await Promise.allSettled([
-        api.get('/admin/owners?limit=100'),
-        api.get('/admin/users?limit=100'),
-        api.get('/admin/turfs?limit=100'),
-        api.get('/contact/waitlist?limit=100'),
-        api.get('/admin/refunds?limit=100'),
-        api.get('/admin/settlements?limit=100'),
-        api.get('/admin/support?status=open'),
-        api.get('/admin/ugc-reports'),
-        api.get('/admin/bookings/online?limit=100'),
-        api.get('/admin/bookings/offline?limit=100')
+      const tabKeys = Object.keys(PAGINATED_TAB_CONFIG);
+      await Promise.allSettled([
+        fetchDashboardCounts(),
+        ...tabKeys.map((tab) =>
+          loadTabPage(tab, 1, {
+            append: false,
+            search: tab === activeTab ? searchQuery : '',
+            turfId: tab === 'maintenance_slots' ? selectedMaintenanceTurfId : 'all',
+            plan: tab === 'fan_unlocks' ? unlockFilter : 'all',
+          })
+        ),
       ]);
-
-      if (ownersRes.status === 'fulfilled') {
-        const d = ownersRes.value.data?.data ?? ownersRes.value.data;
-        setOwners(Array.isArray(d) ? d : []);
-      }
-      if (usersRes.status === 'fulfilled') {
-        const d = usersRes.value.data?.data ?? usersRes.value.data;
-        setUsers(Array.isArray(d) ? d : []);
-      }
-      if (turfsRes.status === 'fulfilled') {
-        const d = turfsRes.value.data?.data ?? turfsRes.value.data;
-        setTurfs(Array.isArray(d) ? d : []);
-      }
-      
-      if (waitlistRes && waitlistRes.status === 'fulfilled') {
-        const wData = waitlistRes.value.data?.data ?? waitlistRes.value.data;
-        setWaitlist(Array.isArray(wData) ? wData : []);
-      } else if (waitlistRes?.status === 'rejected') {
-        console.log('Failed to fetch waitlist', waitlistRes.reason);
-      }
-      if (refundsRes && refundsRes.status === 'fulfilled') {
-        const rData = refundsRes.value.data?.data ?? refundsRes.value.data;
-        setRefunds(Array.isArray(rData) ? rData : []);
-      } else if (refundsRes?.status === 'rejected') {
-        console.log('Failed to fetch refunds', refundsRes.reason);
-      }
-      if (settlementsRes && settlementsRes.status === 'fulfilled') {
-        const allSettlements = settlementsRes.value.data?.data ?? settlementsRes.value.data;
-        const sArr = Array.isArray(allSettlements) ? allSettlements : [];
-        setSettlements(sArr);
-        setSettlementRequests(sArr);
-      } else if (settlementsRes?.status === 'rejected') {
-        console.log('Failed to fetch settlements', settlementsRes.reason);
-      }
-      
-      if (ticketsRes && ticketsRes.status === 'fulfilled') {
-        const tData = ticketsRes.value.data?.data ?? ticketsRes.value.data;
-        setOpenTickets(Array.isArray(tData) ? tData.length : (typeof tData === 'number' ? tData : 0));
-      }
-
-      if (ugcReportsRes && ugcReportsRes.status === 'fulfilled') {
-        const reps = ugcReportsRes.value.data?.data ?? ugcReportsRes.value.data;
-        const repArr = Array.isArray(reps) ? reps : [];
-        setPendingUgcReports(repArr.filter(r => r?.status === 'pending').length);
-      }
-
-      if (onlineBookingsRes && onlineBookingsRes.status === 'fulfilled') {
-        const d = onlineBookingsRes.value.data?.data ?? onlineBookingsRes.value.data;
-        setOnlineBookings(Array.isArray(d) ? d : []);
-      }
-      if (offlineBookingsRes && offlineBookingsRes.status === 'fulfilled') {
-        const d = offlineBookingsRes.value.data?.data ?? offlineBookingsRes.value.data;
-        setOfflineBookings(Array.isArray(d) ? d : []);
-      }
     } catch (err) {
       console.error('Failed to fetch admin data', err);
     } finally {
@@ -482,62 +646,51 @@ const AdminDashboardScreen = ({ navigation }) => {
   const fetchSettlements = async () => {
     setLoadingSettlements(true);
     try {
-      const [reqRes, walletRes] = await Promise.all([
-        api.get('/admin/settlements'),
-        api.get('/admin/owner-wallets'),
+      await Promise.allSettled([
+        fetchDashboardCounts(),
+        loadTabPage('settlements_requests', 1, { append: false, search: activeTab === 'settlements_requests' ? searchQuery : '' }),
+        loadTabPage('settlements_turf', 1, { append: false, search: activeTab === 'settlements_turf' ? searchQuery : '' }),
+        loadTabPage('settlements_org', 1, { append: false, search: activeTab === 'settlements_org' ? searchQuery : '' }),
       ]);
-      const reqData = reqRes.data?.data ?? reqRes.data;
-      const walletData = walletRes.data?.data ?? walletRes.data;
-      const sArr = Array.isArray(reqData) ? reqData : [];
-      setSettlementRequests(sArr);
-      setSettlementWallets(Array.isArray(walletData) ? walletData : []);
-      setSettlements(sArr);
-    } catch (err) {
-      console.log('Failed to fetch settlements', err);
     } finally {
       setLoadingSettlements(false);
     }
   };
 
   const fetchMaintenanceSlots = async (turfId = null) => {
-    setLoadingMaintenance(true);
-    try {
-      const targetTurf = turfId !== undefined && turfId !== null ? turfId : selectedMaintenanceTurfId;
-      const url = targetTurf && targetTurf !== 'all'
-        ? `/admin/maintenance-slots?turfId=${targetTurf}`
-        : '/admin/maintenance-slots';
-      const res = await api.get(url);
-      const data = res.data?.data?.slots ?? res.data?.data ?? res.data;
-      setMaintenanceSlots(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.log('Failed to fetch maintenance slots', err);
-      setMaintenanceSlots([]);
-    } finally {
-      setLoadingMaintenance(false);
-    }
+    const targetTurf = turfId !== undefined && turfId !== null ? turfId : selectedMaintenanceTurfId;
+    await loadTabPage('maintenance_slots', 1, {
+      append: false,
+      search: activeTab === 'maintenance_slots' ? searchQuery : '',
+      turfId: targetTurf,
+    });
   };
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await fetchData();
-      await fetchSettings();
-      if (['settlements_requests', 'settlements_turf', 'settlements_org'].includes(activeTab)) {
-        await fetchSettlements();
-      }
-      if (activeTab === 'maintenance_slots') {
-        await fetchMaintenanceSlots(selectedMaintenanceTurfId !== 'all' ? selectedMaintenanceTurfId : null);
-      }
+      await Promise.allSettled([
+        fetchDashboardCounts(),
+        fetchSettings(),
+        fetchAllTurfsForPicker(),
+        PAGINATED_TAB_CONFIG[activeTab]
+          ? loadTabPage(activeTab, 1, {
+              append: false,
+              search: searchQuery,
+              turfId: selectedMaintenanceTurfId,
+              plan: unlockFilter,
+            })
+          : Promise.resolve(),
+      ]);
     } catch (e) {
       console.log('Refresh error:', e);
     } finally {
       setRefreshing(false);
     }
-  }, [activeTab, selectedMaintenanceTurfId]);
+  }, [activeTab, selectedMaintenanceTurfId, searchQuery, unlockFilter]);
 
   const handleSelectTurfForMaintenance = (turfId) => {
     setSelectedMaintenanceTurfId(turfId);
-    fetchMaintenanceSlots(turfId);
   };
 
   const renderOwnerCard = ({ item }) => {
@@ -1657,7 +1810,6 @@ const AdminDashboardScreen = ({ navigation }) => {
   };
 
   const safeRefunds = Array.isArray(refunds) ? refunds : [];
-  const safeSettlements = Array.isArray(settlements) ? settlements : [];
   const safeOwners = Array.isArray(owners) ? owners : [];
   const safeUsers = Array.isArray(users) ? users : [];
   const safeTurfs = Array.isArray(turfs) ? turfs : [];
@@ -1665,30 +1817,39 @@ const AdminDashboardScreen = ({ navigation }) => {
   const safeOfflineBookings = Array.isArray(offlineBookings) ? offlineBookings : [];
   const safeWaitlist = Array.isArray(waitlist) ? waitlist : [];
   const safeSettlementRequests = Array.isArray(settlementRequests) ? settlementRequests : [];
-  const safeSettlementWallets = Array.isArray(settlementWallets) ? settlementWallets : [];
+  const safeTurfWallets = Array.isArray(turfWallets) ? turfWallets : [];
+  const safeOrgWallets = Array.isArray(orgWallets) ? orgWallets : [];
   const safeMaintenanceSlots = Array.isArray(maintenanceSlots) ? maintenanceSlots : [];
+  const pickerTurfs = allTurfsForPicker.length > 0 ? allTurfsForPicker : safeTurfs;
 
-  const pendingRefunds = safeRefunds.filter(r => r?.status === 'pending').length;
-  const pendingSettlements = safeSettlements.filter(s => s?.status === 'pending').length;
-  const totalAlerts = pendingRefunds + pendingSettlements + (typeof openTickets === 'number' ? openTickets : 0);
+  const pendingRefunds = dashboardCounts.pendingRefunds || 0;
+  const pendingSettlements = dashboardCounts.pendingSettlements || 0;
+  const openTickets = dashboardCounts.openTickets || 0;
+  const pendingUgcReports = dashboardCounts.pendingUgcReports || 0;
+  const totalAlerts = pendingRefunds + pendingSettlements + openTickets;
 
-  // Search filter helpers
+  // Client filter acts as instant preview while server search resolves; once activeSearch matches q, use full server list
   const q = searchQuery.toLowerCase().trim();
-  const filteredOwners = safeOwners.filter(o => !q ||
+  const isServerSynced = (tab) => (lists[tab]?.activeSearch || '') === q;
+
+  const filteredOwners = isServerSynced('owners') ? safeOwners : safeOwners.filter(o => !q ||
     (o?.businessName || '').toLowerCase().includes(q) ||
     (o?.userId?.name || '').toLowerCase().includes(q) ||
-    (o?.userId?.email || '').toLowerCase().includes(q)
+    (o?.userId?.email || '').toLowerCase().includes(q) ||
+    (o?.userId?.mobile || '').toLowerCase().includes(q)
   );
-  const filteredUsers = safeUsers.filter(u => !q ||
+  const filteredUsers = isServerSynced('users') ? safeUsers : safeUsers.filter(u => !q ||
     (u?.name || '').toLowerCase().includes(q) ||
-    (u?.email || '').toLowerCase().includes(q)
+    (u?.email || '').toLowerCase().includes(q) ||
+    (u?.mobile || '').toLowerCase().includes(q)
   );
-  const filteredTurfs = safeTurfs.filter(t => !q ||
+  const filteredTurfs = isServerSynced('turfs') ? safeTurfs : safeTurfs.filter(t => !q ||
     (t?.name || '').toLowerCase().includes(q) ||
     (t?.city || '').toLowerCase().includes(q) ||
-    (t?.owner?.businessName || '').toLowerCase().includes(q)
+    (t?.owner?.businessName || '').toLowerCase().includes(q) ||
+    (t?.owner?.userId?.name || '').toLowerCase().includes(q)
   );
-  const filteredOnlineBookings = safeOnlineBookings.filter(b => !q ||
+  const filteredOnlineBookings = isServerSynced('online_bookings') ? safeOnlineBookings : safeOnlineBookings.filter(b => !q ||
     (b?.bookingRef || '').toLowerCase().includes(q) ||
     (b?.user?.name || '').toLowerCase().includes(q) ||
     (b?.user?.email || '').toLowerCase().includes(q) ||
@@ -1697,75 +1858,105 @@ const AdminDashboardScreen = ({ navigation }) => {
     (b?.turf?.city || '').toLowerCase().includes(q) ||
     (b?.status || '').toLowerCase().includes(q)
   );
-  const filteredOfflineBookings = safeOfflineBookings.filter(b => !q ||
+  const filteredOfflineBookings = isServerSynced('offline_bookings') ? safeOfflineBookings : safeOfflineBookings.filter(b => !q ||
     (b?.customerName || '').toLowerCase().includes(q) ||
     (b?.customerMobile || '').toLowerCase().includes(q) ||
     (b?.turf?.name || '').toLowerCase().includes(q) ||
     (b?.reason || '').toLowerCase().includes(q) ||
     (b?.owner?.businessName || '').toLowerCase().includes(q)
   );
-  const filteredRefunds = safeRefunds.filter(r => !q ||
+  const filteredRefunds = isServerSynced('refunds') ? safeRefunds : safeRefunds.filter(r => !q ||
     (r?.user?.name || '').toLowerCase().includes(q) ||
     (r?.user?.email || '').toLowerCase().includes(q) ||
     (r?.booking?.bookingRef || '').toLowerCase().includes(q) ||
     (r?.booking?.turf?.name || '').toLowerCase().includes(q)
   );
-  const filteredWaitlist = safeWaitlist.filter(w => !q ||
+  const filteredWaitlist = isServerSynced('waitlist') ? safeWaitlist : safeWaitlist.filter(w => !q ||
     (w?.name || '').toLowerCase().includes(q) ||
     (w?.email || '').toLowerCase().includes(q)
   );
-  const filteredSettlementReqs = safeSettlementRequests.filter(s => !q ||
+  const filteredSettlementReqs = isServerSynced('settlements_requests') ? safeSettlementRequests : safeSettlementRequests.filter(s => !q ||
     (s?.owner?.businessName || '').toLowerCase().includes(q) ||
     (s?.owner?.userId?.name || '').toLowerCase().includes(q) ||
-    (s?.owner?.userId?.email || '').toLowerCase().includes(q)
+    (s?.owner?.userId?.email || '').toLowerCase().includes(q) ||
+    (s?.user?.name || '').toLowerCase().includes(q) ||
+    (s?.user?.email || '').toLowerCase().includes(q)
   );
-  const filteredTurfWallets = safeSettlementWallets.filter(w => w?.businessName !== 'Tournament Organizer' && (!q ||
+  const filteredTurfWallets = isServerSynced('settlements_turf') ? safeTurfWallets : safeTurfWallets.filter(w => !q ||
     (w?.businessName || '').toLowerCase().includes(q) ||
     (w?.ownerName || '').toLowerCase().includes(q) ||
     (w?.email || '').toLowerCase().includes(q)
-  ));
-  const filteredOrgWallets = safeSettlementWallets.filter(w => w?.businessName === 'Tournament Organizer' && (!q ||
+  );
+  const filteredOrgWallets = isServerSynced('settlements_org') ? safeOrgWallets : safeOrgWallets.filter(w => !q ||
     (w?.ownerName || '').toLowerCase().includes(q) ||
     (w?.email || '').toLowerCase().includes(q)
-  ));
+  );
 
-  const filteredMaintenanceSlots = safeMaintenanceSlots.filter(s => {
-    const turfMatches = selectedMaintenanceTurfId === 'all' || (s?.turf?._id || s?.turf) === selectedMaintenanceTurfId;
-    if (!turfMatches) return false;
-    if (!q) return true;
-    return (
-      (s?.turf?.name || '').toLowerCase().includes(q) ||
-      (s?.turf?.city || '').toLowerCase().includes(q) ||
-      (s?.startTime || '').toLowerCase().includes(q) ||
-      (s?.endTime || '').toLowerCase().includes(q)
-    );
-  });
+  const filteredMaintenanceSlots = isServerSynced('maintenance_slots')
+    ? safeMaintenanceSlots
+    : safeMaintenanceSlots.filter(s => {
+        const turfMatches = selectedMaintenanceTurfId === 'all' || (s?.turf?._id || s?.turf) === selectedMaintenanceTurfId;
+        if (!turfMatches) return false;
+        if (!q) return true;
+        return (
+          (s?.turf?.name || '').toLowerCase().includes(q) ||
+          (s?.turf?.city || '').toLowerCase().includes(q) ||
+          (s?.startTime || '').toLowerCase().includes(q) ||
+          (s?.endTime || '').toLowerCase().includes(q)
+        );
+      });
+
+  const renderPaginationFooter = (tab) => {
+    const state = lists[tab];
+    if (!state) return null;
+    if (state.loadingMore) {
+      return (
+        <View style={styles.paginationFooter}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+          <Text style={styles.paginationFooterText}>Loading more records...</Text>
+        </View>
+      );
+    }
+    if (state.items.length > 0 && state.total > 0) {
+      return (
+        <View style={styles.paginationFooter}>
+          <Text style={styles.paginationFooterText}>
+            Showing {state.items.length} of {state.total} {state.hasNext ? '• Scroll for more' : '• All loaded'}
+          </Text>
+        </View>
+      );
+    }
+    return null;
+  };
 
   const renderDashboardHeader = () => {
+    const totalUsersDisplay = dashboardCounts.users || lists.users.total || safeUsers.length;
+    const totalOwnersDisplay = dashboardCounts.owners || lists.owners.total || safeOwners.length;
+    const totalTurfsDisplay = dashboardCounts.totalTurfs || dashboardCounts.turfs || lists.turfs.total || safeTurfs.length;
     return (
       <View style={{ marginBottom: 10 }}>
         {/* Stats Row */}
         <View style={styles.statsContainer}>
-          <TouchableOpacity style={styles.statBox} onPress={() => { setActiveTab('users'); setSearchQuery(''); }} activeOpacity={0.8}>
+          <TouchableOpacity style={styles.statBox} onPress={() => handleTabSelect('users')} activeOpacity={0.8}>
             <View style={[styles.statGrad, { backgroundColor: colors.surface }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="account-group" size={20} color={isDark ? '#FFD400' : colors.primaryDark} />
               </View>
-              <Text style={styles.statValue}>{safeOwners.length + safeUsers.length}</Text>
+              <Text style={styles.statValue}>{totalUsersDisplay}</Text>
               <Text style={styles.statLabel}>Total Users</Text>
             </View>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.statBox} onPress={() => { setActiveTab('owners'); setSearchQuery(''); }} activeOpacity={0.8}>
+          <TouchableOpacity style={styles.statBox} onPress={() => handleTabSelect('owners')} activeOpacity={0.8}>
             <View style={[styles.statGrad, { backgroundColor: colors.surface }]}>
               <Icon name="briefcase-account" size={20} color="#5B8DEF" />
-              <Text style={[styles.statValue, { color: '#5B8DEF' }]}>{safeOwners.length}</Text>
+              <Text style={[styles.statValue, { color: '#5B8DEF' }]}>{totalOwnersDisplay}</Text>
               <Text style={styles.statLabel}>Owners</Text>
             </View>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.statBox} onPress={() => { setActiveTab('turfs'); setSearchQuery(''); }} activeOpacity={0.8}>
+          <TouchableOpacity style={styles.statBox} onPress={() => handleTabSelect('turfs')} activeOpacity={0.8}>
             <View style={[styles.statGrad, { backgroundColor: colors.surface }]}>
               <Icon name="soccer-field" size={20} color="#2ED573" />
-              <Text style={[styles.statValue, { color: '#2ED573' }]}>{safeTurfs.length}</Text>
+              <Text style={[styles.statValue, { color: '#2ED573' }]}>{totalTurfsDisplay}</Text>
               <Text style={styles.statLabel}>Turfs</Text>
             </View>
           </TouchableOpacity>
@@ -1773,7 +1964,7 @@ const AdminDashboardScreen = ({ navigation }) => {
 
         <AppUpdateBanner />
 
-        {['owners', 'turfs', 'users', 'online_bookings', 'offline_bookings', 'refunds', 'waitlist', 'settlements_requests', 'settlements_turf', 'settlements_org', 'maintenance_slots'].includes(activeTab) && (
+        {['owners', 'turfs', 'users', 'online_bookings', 'offline_bookings', 'refunds', 'waitlist', 'settlements_requests', 'settlements_turf', 'settlements_org', 'maintenance_slots', 'fan_unlocks'].includes(activeTab) && (
           <AdminSearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} colors={colors} styles={styles} />
         )}
       </View>
@@ -1781,16 +1972,11 @@ const AdminDashboardScreen = ({ navigation }) => {
   };
 
   const renderMaintenanceSlotsView = () => {
-    const selectedTurfObj = safeTurfs.find(t => t?._id === selectedMaintenanceTurfId);
-    const totalMaintenanceSlots = filteredMaintenanceSlots.length;
+    const selectedTurfObj = pickerTurfs.find(t => t?._id === selectedMaintenanceTurfId);
+    const totalMaintenanceSlots = lists.maintenance_slots.total || maintenanceMeta.totalCount || filteredMaintenanceSlots.length;
 
-    return (
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: Spacing.md, paddingBottom: 100 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
-        keyboardShouldPersistTaps="handled"
-      >
+    const maintenanceHeader = (
+      <View>
         {renderDashboardHeader()}
 
         {/* ── Compact & Cute Turf Dropdown Selector ── */}
@@ -1798,6 +1984,9 @@ const AdminDashboardScreen = ({ navigation }) => {
           style={styles.turfDropdownBtn}
           onPress={() => {
             setTurfModalSearch('');
+            if (allTurfsForPicker.length === 0) {
+              fetchAllTurfsForPicker();
+            }
             setTurfModalVisible(true);
           }}
           activeOpacity={0.75}
@@ -1824,14 +2013,33 @@ const AdminDashboardScreen = ({ navigation }) => {
             <Icon name="chevron-down" size={18} color={colors.textSecondary} />
           </View>
         </TouchableOpacity>
+      </View>
+    );
 
-        {/* ── Slots List ── */}
-        {loadingMaintenance ? (
+    if (loadingMaintenance && filteredMaintenanceSlots.length === 0) {
+      return (
+        <View style={{ flex: 1, padding: Spacing.md }}>
+          {maintenanceHeader}
           <View style={{ padding: 40, alignItems: 'center' }}>
             <ActivityIndicator size="large" color={Colors.primary} />
             <Text style={{ marginTop: 10, color: colors.textSecondary }}>Loading maintenance slots...</Text>
           </View>
-        ) : totalMaintenanceSlots === 0 ? (
+        </View>
+      );
+    }
+
+    return (
+      <FlatList
+        data={filteredMaintenanceSlots}
+        keyExtractor={(slot, idx) => String(slot._id || idx)}
+        contentContainerStyle={{ padding: Spacing.md, paddingBottom: 100 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
+        ListHeaderComponent={maintenanceHeader}
+        onEndReached={() => loadMoreTab('maintenance_slots')}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={renderPaginationFooter('maintenance_slots')}
+        ListEmptyComponent={
           <View style={{ padding: 40, alignItems: 'center' }}>
             <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(46,213,115,0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 12 }}>
               <Icon name="check-decagram" size={28} color="#2ED573" />
@@ -1845,57 +2053,188 @@ const AdminDashboardScreen = ({ navigation }) => {
                 : `No maintenance slots currently active for ${selectedTurfObj?.name || 'this turf'}.`}
             </Text>
           </View>
-        ) : (
-          <View style={{ marginTop: 10 }}>
-            {filteredMaintenanceSlots.map((slot) => {
-              const turfName = slot.turf?.name || 'Turf';
-              const turfCity = slot.turf?.city || '';
-              const dateFormatted = moment(slot.date).format('ddd, DD MMM YYYY');
+        }
+        renderItem={({ item: slot }) => {
+          const turfName = slot.turf?.name || 'Turf';
+          const turfCity = slot.turf?.city || '';
+          const dateFormatted = moment(slot.date).format('ddd, DD MMM YYYY');
 
-              return (
-                <View key={slot._id} style={styles.activeMaintCard}>
-                  {/* Top Row: Turf & City + Cute Maint Tag */}
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 }}>
-                      <Icon name="soccer-field" size={14} color={isDark ? '#FFD400' : colors.primaryDark} />
-                      <Text style={styles.activeMaintTurf} numberOfLines={1}>{turfName}</Text>
-                      {turfCity ? (
-                        <View style={styles.activeMaintCityBadge}>
-                          <Text style={styles.activeMaintCityText} numberOfLines={1}>{turfCity}</Text>
-                        </View>
-                      ) : null}
+          return (
+            <View style={styles.activeMaintCard}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 }}>
+                  <Icon name="soccer-field" size={14} color={isDark ? '#FFD400' : colors.primaryDark} />
+                  <Text style={styles.activeMaintTurf} numberOfLines={1}>{turfName}</Text>
+                  {turfCity ? (
+                    <View style={styles.activeMaintCityBadge}>
+                      <Text style={styles.activeMaintCityText} numberOfLines={1}>{turfCity}</Text>
                     </View>
-                    <View style={styles.maintRedBadge}>
-                      <Icon name="tools" size={9} color="#FF4757" />
-                      <Text style={styles.maintRedBadgeText}>MAINT</Text>
-                    </View>
+                  ) : null}
+                </View>
+                <View style={styles.maintRedBadge}>
+                  <Icon name="tools" size={9} color="#FF4757" />
+                  <Text style={styles.maintRedBadgeText}>MAINT</Text>
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 7 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Icon name="calendar-outline" size={12} color={colors.textSecondary} />
+                    <Text style={styles.activeMaintDate}>{dateFormatted}</Text>
                   </View>
-
-                  {/* Bottom Row: Date & Time + Base Price */}
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 7 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Icon name="calendar-outline" size={12} color={colors.textSecondary} />
-                        <Text style={styles.activeMaintDate}>{dateFormatted}</Text>
-                      </View>
-                      <Text style={{ color: colors.textTertiary, fontSize: 10 }}>•</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Icon name="clock-outline" size={12} color="#FF4757" />
-                        <Text style={styles.activeMaintTime}>{slot.startTime} - {slot.endTime}</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.activeMaintPriceWrap}>
-                      <Text style={styles.activeMaintPriceLabel}>Base</Text>
-                      <Text style={styles.activeMaintPriceVal}>₹{slot.price || 0}</Text>
-                    </View>
+                  <Text style={{ color: colors.textTertiary, fontSize: 10 }}>•</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Icon name="clock-outline" size={12} color="#FF4757" />
+                    <Text style={styles.activeMaintTime}>{slot.startTime} - {slot.endTime}</Text>
                   </View>
                 </View>
-              );
-            })}
+
+                <View style={styles.activeMaintPriceWrap}>
+                  <Text style={styles.activeMaintPriceLabel}>Base</Text>
+                  <Text style={styles.activeMaintPriceVal}>₹{slot.price || 0}</Text>
+                </View>
+              </View>
+            </View>
+          );
+        }}
+      />
+    );
+  };
+
+  const renderFanUnlocksView = () => {
+    const allUnlocks = Array.isArray(fanUnlocks) ? fanUnlocks : [];
+    const countAll = fanUnlockSummary.all || lists.fan_unlocks.total || allUnlocks.length;
+    const countGoldOnly = fanUnlockSummary.gold_only || 0;
+    const countFanOnly = fanUnlockSummary.fan_list || 0;
+    const countBundle = fanUnlockSummary.gold_bundle || 0;
+    const totalRev = fanUnlockSummary.totalRevenue || allUnlocks.reduce((sum, u) => sum + (Number(u.amount) || 0), 0);
+
+    const filteredUnlocks = isServerSynced('fan_unlocks')
+      ? allUnlocks
+      : allUnlocks.filter((item) => {
+          const p = resolveUnlockPlanMeta(item, isDark);
+          if (unlockFilter !== 'all' && p.id !== unlockFilter) return false;
+          if (!q) return true;
+          return (
+            (item.user?.name || '').toLowerCase().includes(q) ||
+            (item.user?.email || '').toLowerCase().includes(q) ||
+            (item.user?.mobile || '').toLowerCase().includes(q) ||
+            (item.reference || '').toLowerCase().includes(q) ||
+            p.label.toLowerCase().includes(q)
+          );
+        });
+
+    const unlockTabs = [
+      { id: 'all', label: `All (${countAll})` },
+      { id: 'gold_only', label: `Gold (${countGoldOnly})` },
+      { id: 'fan_list', label: `Fan List (${countFanOnly})` },
+      { id: 'gold_bundle', label: `Bundle (${countBundle})` },
+    ];
+
+    return (
+      <FlatList
+        data={filteredUnlocks}
+        keyExtractor={(item, idx) => String(item._id || idx)}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
+        onEndReached={() => loadMoreTab('fan_unlocks')}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={renderPaginationFooter('fan_unlocks')}
+        ListHeaderComponent={
+          <View>
+            {renderDashboardHeader()}
+            <View style={{ marginHorizontal: Spacing.md, marginBottom: Spacing.sm, padding: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.35)' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <View>
+                  <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }}>
+                    Gold & Fan Unlocks
+                  </Text>
+                  <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11, marginTop: 2 }}>
+                    {countAll} purchases · Gold Only: {countGoldOnly} · Fan List: {countFanOnly} · Bundle: {countBundle}
+                  </Text>
+                </View>
+                <Text style={{ color: '#22C55E', fontFamily: Typography.fontFamily.bold, fontSize: 17 }}>
+                  ₹{totalRev}
+                </Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {unlockTabs.map((tab) => {
+                  const active = unlockFilter === tab.id;
+                  return (
+                    <TouchableOpacity
+                      key={tab.id}
+                      activeOpacity={0.8}
+                      onPress={() => setUnlockFilter(tab.id)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        backgroundColor: active ? colors.primary : colors.backgroundElevated,
+                        borderWidth: 1,
+                        borderColor: active ? colors.primary : colors.border,
+                      }}
+                    >
+                      <Text style={{ color: active ? '#111111' : colors.textSecondary, fontFamily: active ? Typography.fontFamily.bold : Typography.fontFamily.medium, fontSize: 12 }}>
+                        {tab.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
           </View>
-        )}
-      </ScrollView>
+        }
+        ListEmptyComponent={
+          <Text style={{ color: colors.textSecondary, textAlign: 'center', marginTop: 30 }}>
+            {q ? 'No matching Gold or Fan unlocks found.' : 'No Gold or Fan unlocks yet.'}
+          </Text>
+        }
+        renderItem={({ item }) => {
+          const plan = resolveUnlockPlanMeta(item, isDark);
+          const hasGoldBadge = !!item.isGoldVerified || plan.id === 'gold_only' || plan.id === 'gold_bundle';
+          return (
+            <View style={[styles.card, { marginHorizontal: Spacing.md, marginBottom: Spacing.sm, padding: Spacing.md, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+              <View style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: Colors.primaryAlpha20 || 'rgba(255,204,0,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                {item.user?.photo ? (
+                  <Image source={{ uri: getImageUrl(item.user.photo) }} style={{ width: '100%', height: '100%' }} />
+                ) : (
+                  <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
+                    {(item.user?.name || 'P').slice(0, 2).toUpperCase()}
+                  </Text>
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                    <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+                      {item.user?.name || 'Player'}
+                    </Text>
+                    <VerifiedBadge isGold={hasGoldBadge} size={14} />
+                  </View>
+                  <Text style={{ color: '#22C55E', fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
+                    ₹{item.amount || 47}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                  <View style={{ backgroundColor: plan.bg, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 }}>
+                    <Text style={{ color: plan.color, fontFamily: Typography.fontFamily.bold, fontSize: 9.5, letterSpacing: 0.4 }}>
+                      {plan.label}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 4 }} numberOfLines={1}>
+                  {item.user?.email || '—'} • {item.user?.mobile || '—'}
+                </Text>
+                <Text style={{ color: colors.textTertiary, fontSize: 11, marginTop: 3 }} numberOfLines={1}>
+                  Payment ID: {item.reference || '—'} • {item.createdAt ? new Date(item.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}
+                </Text>
+              </View>
+            </View>
+          );
+        }}
+      />
     );
   };
 
@@ -2063,8 +2402,9 @@ const AdminDashboardScreen = ({ navigation }) => {
 
       {/* Settings Modal */}
       <Modal visible={showSettings} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { maxHeight: '85%' }]}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.lg }}>
               <Text style={styles.modalTitle}>Platform Settings</Text>
               <TouchableOpacity onPress={() => setShowSettings(false)}><Icon name="close" size={24} color={Colors.textPrimary}/></TouchableOpacity>
@@ -2148,6 +2488,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                 thumbColor={Colors.textPrimary}
               />
             </View>
+            </ScrollView>
 
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
               <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.surfaceVariant }]} onPress={() => setShowSettings(false)}>
@@ -2158,7 +2499,7 @@ const AdminDashboardScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
           </View>
-          </View>
+          </KeyboardAvoidingView>
       </Modal>
 
       {/* Verify Payment Modal */}
@@ -2202,9 +2543,12 @@ const AdminDashboardScreen = ({ navigation }) => {
             data={filteredOwners}
             keyExtractor={item => item._id}
             renderItem={renderOwnerCard}
-            ListHeaderComponent={renderDashboardHeader}
+            ListHeaderComponent={renderDashboardHeader()}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
+            onEndReached={() => loadMoreTab('owners')}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderPaginationFooter('owners')}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
             ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No owners found.'}</Text>}
           />
@@ -2213,22 +2557,30 @@ const AdminDashboardScreen = ({ navigation }) => {
             data={filteredTurfs}
             keyExtractor={item => item._id}
             renderItem={renderTurfCard}
-            ListHeaderComponent={renderDashboardHeader}
+            ListHeaderComponent={renderDashboardHeader()}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
+            onEndReached={() => loadMoreTab('turfs')}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderPaginationFooter('turfs')}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
             ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No turfs found.'}</Text>}
           />
         ) : activeTab === 'maintenance_slots' ? (
           renderMaintenanceSlotsView()
+        ) : activeTab === 'fan_unlocks' ? (
+          renderFanUnlocksView()
         ) : activeTab === 'users' ? (
           <FlatList
             data={filteredUsers}
             keyExtractor={item => item._id}
             renderItem={renderUserCard}
-            ListHeaderComponent={renderDashboardHeader}
+            ListHeaderComponent={renderDashboardHeader()}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
+            onEndReached={() => loadMoreTab('users')}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderPaginationFooter('users')}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
             ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No users found.'}</Text>}
           />
@@ -2237,9 +2589,12 @@ const AdminDashboardScreen = ({ navigation }) => {
             data={filteredOnlineBookings}
             keyExtractor={item => item._id}
             renderItem={renderOnlineBookingCard}
-            ListHeaderComponent={renderDashboardHeader}
+            ListHeaderComponent={renderDashboardHeader()}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
+            onEndReached={() => loadMoreTab('online_bookings')}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderPaginationFooter('online_bookings')}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
             ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No online bookings found.'}</Text>}
           />
@@ -2248,9 +2603,12 @@ const AdminDashboardScreen = ({ navigation }) => {
             data={filteredOfflineBookings}
             keyExtractor={item => item._id}
             renderItem={renderOfflineBookingCard}
-            ListHeaderComponent={renderDashboardHeader}
+            ListHeaderComponent={renderDashboardHeader()}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
+            onEndReached={() => loadMoreTab('offline_bookings')}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderPaginationFooter('offline_bookings')}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
             ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No offline bookings found.'}</Text>}
           />
@@ -2259,9 +2617,12 @@ const AdminDashboardScreen = ({ navigation }) => {
             data={filteredRefunds}
             keyExtractor={item => item._id}
             renderItem={renderRefundCard}
-            ListHeaderComponent={renderDashboardHeader}
+            ListHeaderComponent={renderDashboardHeader()}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
+            onEndReached={() => loadMoreTab('refunds')}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderPaginationFooter('refunds')}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
             ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No refunds found.'}</Text>}
           />
@@ -2270,9 +2631,12 @@ const AdminDashboardScreen = ({ navigation }) => {
             data={filteredWaitlist}
             keyExtractor={item => item._id}
             renderItem={renderWaitlistCard}
-            ListHeaderComponent={renderDashboardHeader}
+            ListHeaderComponent={renderDashboardHeader()}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
+            onEndReached={() => loadMoreTab('waitlist')}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={renderPaginationFooter('waitlist')}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
             ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No waitlist entries found.'}</Text>}
           />
@@ -2284,9 +2648,12 @@ const AdminDashboardScreen = ({ navigation }) => {
               data={filteredSettlementReqs}
               keyExtractor={item => item._id}
               renderItem={renderSettlementRequest}
-              ListHeaderComponent={renderDashboardHeader}
+              ListHeaderComponent={renderDashboardHeader()}
               contentContainerStyle={styles.list}
               keyboardShouldPersistTaps="handled"
+              onEndReached={() => loadMoreTab('settlements_requests')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderPaginationFooter('settlements_requests')}
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
               ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No withdrawal requests found.'}</Text>}
             />
@@ -2299,9 +2666,12 @@ const AdminDashboardScreen = ({ navigation }) => {
               data={filteredTurfWallets}
               keyExtractor={item => item._id}
               renderItem={renderWalletCard}
-              ListHeaderComponent={renderDashboardHeader}
+              ListHeaderComponent={renderDashboardHeader()}
               contentContainerStyle={styles.list}
               keyboardShouldPersistTaps="handled"
+              onEndReached={() => loadMoreTab('settlements_turf')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderPaginationFooter('settlements_turf')}
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
               ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No turf owner wallets found.'}</Text>}
             />
@@ -2314,9 +2684,12 @@ const AdminDashboardScreen = ({ navigation }) => {
               data={filteredOrgWallets}
               keyExtractor={item => item._id}
               renderItem={renderWalletCard}
-              ListHeaderComponent={renderDashboardHeader}
+              ListHeaderComponent={renderDashboardHeader()}
               contentContainerStyle={styles.list}
               keyboardShouldPersistTaps="handled"
+              onEndReached={() => loadMoreTab('settlements_org')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderPaginationFooter('settlements_org')}
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.primary]} tintColor={Colors.primary} />}
               ListEmptyComponent={<Text style={styles.emptyText}>{q ? 'No results found.' : 'No organizer wallets found.'}</Text>}
             />
@@ -2386,6 +2759,7 @@ const AdminDashboardScreen = ({ navigation }) => {
           <View style={styles.sidebarDivider} />
           <Text style={styles.sidebarSectionLabel}>FINANCE</Text>
           <SidebarItem tab="finance" icon="finance" label="Finance Dashboard" badge={0} />
+          <SidebarItem tab="fan_unlocks" icon="crown" label="Gold & Fan Unlocks" badge={fanUnlockSummary.all || dashboardCounts.fanUnlocksCount || fanUnlocks.length} />
 
           {/* ── SETTLEMENTS ── */}
           <View style={styles.sidebarDivider} />
@@ -2437,7 +2811,7 @@ const AdminDashboardScreen = ({ navigation }) => {
             </View>
 
             {/* Modal Search Bar for quick search in long lists */}
-            {safeTurfs.length > 3 && (
+            {pickerTurfs.length > 3 && (
               <View style={styles.modalSearchBox}>
                 <Icon name="magnify" size={16} color={colors.textTertiary} style={{ marginRight: 6 }} />
                 <TextInput
@@ -2482,7 +2856,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                   <View style={styles.dropdownRightCol}>
                     <View style={[styles.dropdownBadge, selectedMaintenanceTurfId === 'all' && styles.dropdownBadgeActive]}>
                       <Text style={[styles.dropdownBadgeText, selectedMaintenanceTurfId === 'all' && styles.dropdownBadgeTextActive]}>
-                        {safeMaintenanceSlots.length}
+                        {dashboardCounts.maintenanceSlotsCount || maintenanceMeta.totalCount || safeMaintenanceSlots.length}
                       </Text>
                     </View>
                     <View style={styles.dropdownCheckWrap}>
@@ -2495,7 +2869,7 @@ const AdminDashboardScreen = ({ navigation }) => {
               )}
 
               {/* Filtered Turfs List */}
-              {safeTurfs
+              {pickerTurfs
                 .filter(t => {
                   if (!turfModalSearch.trim()) return true;
                   const q = turfModalSearch.toLowerCase();
@@ -3075,6 +3449,18 @@ const createStyles = (colors, isDark, shadows) => StyleSheet.create({
   badgeText: { color: '#FFF', fontSize: 10, fontFamily: Typography.fontFamily.bold },
 
   list: { padding: Spacing.md, paddingBottom: 100 },
+  paginationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  paginationFooterText: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.medium,
+    color: colors.textTertiary,
+  },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyText: { color: colors.textSecondary, textAlign: 'center', marginTop: Spacing.xl, fontFamily: Typography.fontFamily.medium },
 

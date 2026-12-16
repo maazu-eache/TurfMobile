@@ -1,10 +1,13 @@
 import React, { useState, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
+import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator, Modal, Platform, StatusBar } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, setCurrentRole } from '../../auth/authSlice';
+import { fetchMyPlayer } from '../../player/playerSlice';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import { showCustomAlert } from '../../../components/CustomAlert';
 import { reset } from '../../../navigation/navigationRef';
@@ -15,6 +18,9 @@ const ProfileScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const safeTop = Math.max(insets?.top || 0, Platform.OS === 'ios' ? 44 : 0);
   const { user, currentRole } = useSelector((state) => state.auth);
+  const { myProfile } = useSelector((state) => state.player || {});
+  const isGoldUser = myProfile?.career ? !!myProfile.career.isGoldVerified : !!user?.isGoldVerified;
+  const hasFanListUser = myProfile?.career ? !!myProfile.career.fanSupportUnlocked : !!user?.fanSupportUnlocked;
 
   // Determine active mode & owner capabilities
   const hasOwnerRole = user?.roles?.includes('owner') || user?.role === 'owner';
@@ -28,7 +34,8 @@ const ProfileScreen = ({ navigation }) => {
   useFocusEffect(
     React.useCallback(() => {
       StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
-    }, [isDark])
+      if (user?._id) dispatch(fetchMyPlayer());
+    }, [dispatch, isDark, user?._id])
   );
   const [appearanceModalVisible, setAppearanceModalVisible] = useState(false);
   const { colors, shadows, isDark, themeMode, setThemeMode } = useTheme();
@@ -106,9 +113,12 @@ const ProfileScreen = ({ navigation }) => {
               )}
             </View>
             <View style={styles.profileInfo}>
-              <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">
-                {user?.name?.split(' ')[0] || 'User Name'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">
+                  {user?.name?.split(' ')[0] || 'User Name'}
+                </Text>
+                <VerifiedBadge isGold={isGoldUser} size={17} />
+              </View>
               <Text style={styles.email}>{user?.email || 'user@example.com'}</Text>
               {isOwner && (
                 <View style={styles.roleBadge}>
@@ -151,6 +161,14 @@ const ProfileScreen = ({ navigation }) => {
           {!isOwner && (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Player Profile</Text>
+              <UpgradePromoBanner
+                hasGold={isGoldUser}
+                hasFanList={hasFanListUser}
+                navigation={navigation}
+                inProfileStack
+                variant="compact"
+                containerStyle={{ marginHorizontal: 12, marginTop: 12, marginBottom: 6 }}
+              />
               {renderOption('cricket', 'My Cricket Profile', 'View your career and matches', () => navigation.navigate('PlayerProfile'))}
               {renderOption('account-group', 'My Teams', 'Manage your teams', () => navigation.navigate('TeamList'))}
             </View>

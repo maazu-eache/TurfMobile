@@ -1,5 +1,6 @@
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
   Image, ScrollView, ActivityIndicator, Animated,
@@ -44,6 +45,13 @@ const DETAIL_TABS = [
 const ROLE_OPTIONS = ['player', 'captain', 'vice_captain', 'wicket_keeper', 'admin'];
 const ROLE_LABELS = { player: 'Player', captain: 'Captain', vice_captain: 'Vice Captain', wicket_keeper: 'Wicket Keeper', admin: 'Admin (Max 2)' };
 const ROLE_ICONS = { player: 'account', captain: 'crown', vice_captain: 'star-half-full', wicket_keeper: 'handball', admin: 'shield-account' };
+
+const isTeamPlayerGold = (team, playerObj) => {
+  if (!playerObj) return false;
+  if (playerObj?.career?.isGoldVerified) return true;
+  const pid = String(playerObj._id || playerObj);
+  return !!team?.players?.find((m) => String(m?.player?._id || m?.player) === pid)?.player?.career?.isGoldVerified;
+};
 
 const ACHIEVEMENTS = [
   { id: 'first_win', icon: 'trophy', label: 'First Win', desc: 'Win your first match', target: 1, key: 'wins' },
@@ -1592,10 +1600,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                     </View>
                   )}
                   {isVerified ? (
-                    <View style={styles.verifiedBadge}>
-                      <Icon name="check-circle" size={9} color="#4CAF50" />
-                      <Text style={styles.verifiedBadgeText}>Verified</Text>
-                    </View>
+                    <VerifiedBadge isGold={!!p?.career?.isGoldVerified} size={15} style={{ marginLeft: 0 }} />
                   ) : (
                     <View style={styles.ghostBadge}>
                       <Icon name="ghost" size={9} color={colors.textTertiary} />
@@ -2274,7 +2279,10 @@ const TeamDetailScreen = ({ navigation, route }) => {
                     }
                   </View>
                   <View style={styles.lbInfo}>
-                    <Text style={styles.lbName} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.lbName, { flexShrink: 1 }]} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                      <VerifiedBadge isGold={isTeamPlayerGold(team, p.player)} size={13} />
+                    </View>
                     <Text style={styles.lbMeta}>SR: {p.strikeRate} · Avg: {p.average}</Text>
                   </View>
                   <View style={styles.lbPrimaryVal}>
@@ -2312,7 +2320,10 @@ const TeamDetailScreen = ({ navigation, route }) => {
                     }
                   </View>
                   <View style={styles.lbInfo}>
-                    <Text style={styles.lbName} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.lbName, { flexShrink: 1 }]} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                      <VerifiedBadge isGold={isTeamPlayerGold(team, p.player)} size={13} />
+                    </View>
                     <Text style={styles.lbMeta}>Econ: {p.economy} · {p.overs} Overs</Text>
                   </View>
                   <View style={styles.lbPrimaryVal}>
@@ -2350,7 +2361,10 @@ const TeamDetailScreen = ({ navigation, route }) => {
                     }
                   </View>
                   <View style={styles.lbInfo}>
-                    <Text style={styles.lbName} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.lbName, { flexShrink: 1 }]} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                      <VerifiedBadge isGold={isTeamPlayerGold(team, p.player)} size={13} />
+                    </View>
                     <Text style={styles.lbMeta}>Catches: {p.catches} · Run Outs: {p.runOuts} · Stumpings: {p.stumpings}</Text>
                   </View>
                   <View style={styles.lbPrimaryVal}>
@@ -2479,7 +2493,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
           <View style={{ marginTop: 14, gap: 12 }}>
             {contribList.length > 0 ? contribList.map((item, idx) => {
               const photo = item.photo;
-              const isPlayer = !item.player?._id;
+              const isPlayer = !!item.player?._id;
               return (
                 <TouchableOpacity
                   key={item.player?._id || idx}
@@ -2499,7 +2513,10 @@ const TeamDetailScreen = ({ navigation, route }) => {
                   </View>
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={stS.contribName} numberOfLines={1}>{item.name}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+                        <Text style={[stS.contribName, { maxWidth: undefined, flexShrink: 1 }]} numberOfLines={1}>{item.name}</Text>
+                        <VerifiedBadge isGold={isTeamPlayerGold(team, item.player)} size={13} />
+                      </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <Text style={stS.contribStat}>{item.statVal} {item.statLabel}</Text>
                         <Text style={stS.contribPct}>{item.contributionPct}%</Text>

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
   ActivityIndicator, ScrollView, Alert
@@ -63,6 +63,23 @@ const EmptyState = ({ icon, message }) => {
   );
 };
 
+const FINANCE_PAGE_LIMIT = 30;
+
+const dedupeFinanceItems = (prev, next) => {
+  const seen = new Set(prev.map((item) => String(item?._id || '')));
+  const merged = [...prev];
+  for (const item of next) {
+    const id = item?._id ? String(item._id) : '';
+    if (!id || !seen.has(id)) {
+      if (id) seen.add(id);
+      merged.push(item);
+    }
+  }
+  return merged;
+};
+
+const createEmptyMeta = () => ({ page: 1, hasNext: false, total: 0, loadingMore: false });
+
 const FinanceView = () => {
   const { colors, isDark, shadows } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark, shadows), [colors, isDark, shadows]);
@@ -76,12 +93,54 @@ const FinanceView = () => {
   const [platformLedger, setPlatformLedger] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [processingId, setProcessingId] = useState(null);
+  const [pageMeta, setPageMeta] = useState({
+    incoming: createEmptyMeta(),
+    outgoing_refunds: createEmptyMeta(),
+    outgoing_withdrawals: createEmptyMeta(),
+    pending_refunds: createEmptyMeta(),
+    pending_withdrawals: createEmptyMeta(),
+    ledger: createEmptyMeta(),
+    platform: createEmptyMeta(),
+    audit: createEmptyMeta(),
+  });
+  const pageMetaRef = useRef(pageMeta);
+  pageMetaRef.current = pageMeta;
+  const inFlightRef = useRef({});
+
+  const updateMeta = (key, updater) => {
+    setPageMeta((prev) => ({
+      ...prev,
+      [key]: typeof updater === 'function' ? updater(prev[key] || createEmptyMeta()) : { ...prev[key], ...updater },
+    }));
+  };
 
   useFocusEffect(
     useCallback(() => {
       fetchData();
     }, [activeTab])
   );
+
+  const fetchTabEndpoint = async (metaKey, url, setter, pageNum = 1, append = false) => {
+    if (append && inFlightRef.current[metaKey]) return;
+    inFlightRef.current[metaKey] = true;
+    if (append) updateMeta(metaKey, { loadingMore: true });
+    try {
+      const separator = url.includes('?') ? '&' : '?';
+      const res = await api.get(`${url}${separator}page=${pageNum}&limit=${FINANCE_PAGE_LIMIT}`);
+      const nextItems = Array.isArray(res.data?.data) ? res.data.data : [];
+      const p = res.data?.pagination || res.data?.meta || {};
+      setter((prev) => (append ? dedupeFinanceItems(prev, nextItems) : nextItems));
+      updateMeta(metaKey, {
+        page: Number(p.page || pageNum),
+        hasNext: Boolean(p.hasNext),
+        total: Number.isFinite(Number(p.total)) ? Number(p.total) : nextItems.length,
+        loadingMore: false,
+      });
+    } finally {
+      inFlightRef.current[metaKey] = false;
+      updateMeta(metaKey, { loadingMore: false });
+    }
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -90,36 +149,113 @@ const FinanceView = () => {
         const res = await api.get('/admin/finance/summary');
         setSummaryData(res.data.data);
       } else if (activeTab === 'incoming') {
-        const res = await api.get('/admin/finance/incoming?limit=100');
-        setIncoming(res.data.data || []);
+        await fetchTabEndpoint('incoming', '/admin/finance/incoming', setIncoming, 1, false);
       } else if (activeTab === 'outgoing') {
-        const [refRes, withRes] = await Promise.all([
-          api.get('/admin/finance/outgoing/refunds?status=processed&limit=100'),
-          api.get('/admin/finance/outgoing/withdrawals?status=processed&limit=100')
+        await Promise.all([
+          fetchTabEndpoint('outgoing_refunds', '/admin/finance/outgoing/refunds?status=processed', setOutgoingRefunds, 1, false),
+          fetchTabEndpoint('outgoing_withdrawals', '/admin/finance/outgoing/withdrawals?status=processed', setOutgoingWithdrawals, 1, false),
         ]);
-        setOutgoingRefunds(refRes.data.data || []);
-        setOutgoingWithdrawals(withRes.data.data || []);
       } else if (activeTab === 'pending_refunds') {
-        const res = await api.get('/admin/finance/outgoing/refunds?status=pending&limit=100');
-        setOutgoingRefunds(res.data.data || []);
+        await fetchTabEndpoint('pending_refunds', '/admin/finance/outgoing/refunds?status=pending', setOutgoingRefunds, 1, false);
       } else if (activeTab === 'pending_withdrawals') {
-        const res = await api.get('/admin/finance/outgoing/withdrawals?status=pending&limit=100');
-        setOutgoingWithdrawals(res.data.data || []);
+        await fetchTabEndpoint('pending_withdrawals', '/admin/finance/outgoing/withdrawals?status=pending', setOutgoingWithdrawals, 1, false);
       } else if (activeTab === 'ledger') {
-        const res = await api.get('/admin/finance/transactions?limit=200');
-        setLedger(res.data.data || []);
+        await fetchTabEndpoint('ledger', '/admin/finance/transactions', setLedger, 1, false);
       } else if (activeTab === 'platform') {
-        const res = await api.get('/admin/finance/platform?limit=200');
-        setPlatformLedger(res.data.data || []);
+        await fetchTabEndpoint('platform', '/admin/finance/platform', setPlatformLedger, 1, false);
       } else if (activeTab === 'audit') {
-        const res = await api.get('/admin/finance/audit?limit=200');
-        setAuditLogs(res.data.data || []);
+        await fetchTabEndpoint('audit', '/admin/finance/audit', setAuditLogs, 1, false);
       }
     } catch (err) {
       console.log('Finance fetch error', err?.response?.data || err.message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLoadMore = async (tabKey) => {
+    const m = pageMetaRef.current[tabKey];
+    if (!m || !m.hasNext || m.loadingMore || inFlightRef.current[tabKey]) return;
+    const nextPage = (m.page || 1) + 1;
+    try {
+      if (tabKey === 'incoming') {
+        await fetchTabEndpoint('incoming', '/admin/finance/incoming', setIncoming, nextPage, true);
+      } else if (tabKey === 'pending_refunds') {
+        await fetchTabEndpoint('pending_refunds', '/admin/finance/outgoing/refunds?status=pending', setOutgoingRefunds, nextPage, true);
+      } else if (tabKey === 'pending_withdrawals') {
+        await fetchTabEndpoint('pending_withdrawals', '/admin/finance/outgoing/withdrawals?status=pending', setOutgoingWithdrawals, nextPage, true);
+      } else if (tabKey === 'ledger') {
+        await fetchTabEndpoint('ledger', '/admin/finance/transactions', setLedger, nextPage, true);
+      } else if (tabKey === 'platform') {
+        await fetchTabEndpoint('platform', '/admin/finance/platform', setPlatformLedger, nextPage, true);
+      } else if (tabKey === 'audit') {
+        await fetchTabEndpoint('audit', '/admin/finance/audit', setAuditLogs, nextPage, true);
+      }
+    } catch (err) {
+      console.log(`Finance loadMore error (${tabKey})`, err?.message);
+    }
+  };
+
+  const handleLoadMoreOutgoing = async () => {
+    const rm = pageMetaRef.current.outgoing_refunds;
+    const wm = pageMetaRef.current.outgoing_withdrawals;
+    const tasks = [];
+    if (rm?.hasNext && !rm.loadingMore && !inFlightRef.current.outgoing_refunds) {
+      tasks.push(fetchTabEndpoint('outgoing_refunds', '/admin/finance/outgoing/refunds?status=processed', setOutgoingRefunds, (rm.page || 1) + 1, true));
+    }
+    if (wm?.hasNext && !wm.loadingMore && !inFlightRef.current.outgoing_withdrawals) {
+      tasks.push(fetchTabEndpoint('outgoing_withdrawals', '/admin/finance/outgoing/withdrawals?status=processed', setOutgoingWithdrawals, (wm.page || 1) + 1, true));
+    }
+    if (tasks.length > 0) await Promise.allSettled(tasks);
+  };
+
+  const renderFinanceFooter = (metaKey, count) => {
+    if (metaKey === 'outgoing') {
+      const rm = pageMeta.outgoing_refunds;
+      const wm = pageMeta.outgoing_withdrawals;
+      const isLoadingMore = rm?.loadingMore || wm?.loadingMore;
+      const hasMore = rm?.hasNext || wm?.hasNext;
+      const combinedTotal = (rm?.total || 0) + (wm?.total || 0);
+      if (isLoadingMore) {
+        return (
+          <View style={styles.paginationFooter}>
+            <ActivityIndicator size="small" color={Colors.primary} />
+            <Text style={styles.paginationFooterText}>Loading more records...</Text>
+          </View>
+        );
+      }
+      if (count > 0 && combinedTotal > 0) {
+        return (
+          <View style={styles.paginationFooter}>
+            <Text style={styles.paginationFooterText}>
+              Showing {count} of {combinedTotal} {hasMore ? '• Scroll for more' : '• All loaded'}
+            </Text>
+          </View>
+        );
+      }
+      return null;
+    }
+
+    const m = pageMeta[metaKey];
+    if (!m) return null;
+    if (m.loadingMore) {
+      return (
+        <View style={styles.paginationFooter}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+          <Text style={styles.paginationFooterText}>Loading more records...</Text>
+        </View>
+      );
+    }
+    if (count > 0 && m.total > 0) {
+      return (
+        <View style={styles.paginationFooter}>
+          <Text style={styles.paginationFooterText}>
+            Showing {count} of {m.total} {m.hasNext ? '• Scroll for more' : '• All loaded'}
+          </Text>
+        </View>
+      );
+    }
+    return null;
   };
 
   const handleProcessRefund = (id, amount, userName) => {
@@ -317,38 +453,55 @@ const FinanceView = () => {
   };
 
   // ── Incoming payments ────────────────────────────────────────────
-  const renderIncomingItem = ({ item }) => (
-    <View style={[styles.card, styles.cardGreenAccent]}>
-      <View style={styles.cardHeaderRow}>
-        <View style={styles.cardIconWrap}>
-          <Icon name="arrow-down-circle" size={18} color={Colors.success} />
+  const renderIncomingItem = ({ item }) => {
+    const isProUnlock = item.sourceType === 'pro_unlock';
+    return (
+      <View style={[styles.card, styles.cardGreenAccent, isProUnlock && { borderLeftColor: '#F59E0B' }]}>
+        <View style={styles.cardHeaderRow}>
+          <View style={[styles.cardIconWrap, isProUnlock && { backgroundColor: 'rgba(245, 158, 11, 0.14)' }]}>
+            <Icon name={isProUnlock ? 'crown' : 'arrow-down-circle'} size={18} color={isProUnlock ? '#F59E0B' : Colors.success} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle} numberOfLines={1}>
+              {isProUnlock ? (item.planLabel || 'Pro Unlock') : (item.booking?.bookingRef || 'Direct Payment')}
+            </Text>
+            <Text style={styles.cardSubtitle}>{formatDate(item.createdAt)} · {formatTime(item.createdAt)}</Text>
+          </View>
+          <Text style={[styles.cardAmount, { color: Colors.success }]}>+{formatCurrency(item.amount)}</Text>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.cardTitle} numberOfLines={1}>
-            {item.booking?.bookingRef || 'Direct Payment'}
-          </Text>
-          <Text style={styles.cardSubtitle}>{formatDate(item.createdAt)} · {formatTime(item.createdAt)}</Text>
-        </View>
-        <Text style={[styles.cardAmount, { color: Colors.success }]}>+{formatCurrency(item.amount)}</Text>
+        <View style={styles.divider} />
+        <InfoRow icon="account-outline" label="User" value={item.user?.name || 'Unknown'} />
+        {isProUnlock ? (
+          <>
+            <InfoRow icon="tag-outline" label="Plan" value={item.description || item.planLabel || 'Pro Unlock'} />
+            <InfoRow icon="identifier" label="Payment ID" value={item.reference || 'N/A'} />
+          </>
+        ) : (
+          <InfoRow icon="store-outline" label="Turf" value={item.booking?.turf?.name || item.owner?.businessName || 'N/A'} />
+        )}
+        <InfoRow icon="credit-card-outline" label="Method" value={item.method || 'Online'} />
       </View>
-      <View style={styles.divider} />
-      <InfoRow icon="account-outline" label="User" value={item.user?.name || 'Unknown'} />
-      <InfoRow icon="store-outline" label="Turf" value={item.booking?.turf?.name || item.owner?.businessName || 'N/A'} />
-      <InfoRow icon="credit-card-outline" label="Method" value={item.method || 'Online'} />
-    </View>
-  );
+    );
+  };
 
   // ── Platform Revenue Row ──────────────────────────────────────────
   const renderPlatformItem = ({ item }) => {
+    const isProUnlock = item.type === 'pro_unlock';
     const isCommission = item.type === 'booking_commission';
-    const title = isCommission ? 'Booking Commission' : 'Cancellation Platform Fee';
-    const iconName = isCommission ? 'cash-multiple' : 'cash-refund';
-    
+    const title = isProUnlock
+      ? (item.planLabel || 'Gold / Fan Unlock')
+      : (isCommission ? 'Booking Commission' : 'Cancellation Platform Fee');
+    const iconName = isProUnlock ? 'crown' : (isCommission ? 'cash-multiple' : 'cash-refund');
+    const iconBg = isProUnlock
+      ? 'rgba(245, 158, 11, 0.14)'
+      : (isCommission ? 'rgba(255, 212, 0, 0.1)' : 'rgba(46, 213, 115, 0.1)');
+    const iconColor = isProUnlock ? '#F59E0B' : (isCommission ? Colors.primary : Colors.success);
+
     return (
       <View style={styles.card}>
         <View style={styles.cardHeaderRow}>
-          <View style={[styles.cardIconWrap, { backgroundColor: isCommission ? 'rgba(255, 212, 0, 0.1)' : 'rgba(46, 213, 115, 0.1)' }]}>
-            <Icon name={iconName} size={18} color={isCommission ? Colors.primary : Colors.success} />
+          <View style={[styles.cardIconWrap, { backgroundColor: iconBg }]}>
+            <Icon name={iconName} size={18} color={iconColor} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
@@ -504,12 +657,17 @@ const FinanceView = () => {
 
   // ── Audit Log ────────────────────────────────────────────────────
   const renderAuditLog = ({ item }) => {
-    const actionIcon = item.action?.includes('refund') ? 'cash-refund' : 'bank-transfer-out';
+    const isProUnlock = item.action === 'pro_unlock_payment';
+    const actionIcon = isProUnlock
+      ? 'crown'
+      : (item.action?.includes('refund') ? 'cash-refund' : 'bank-transfer-out');
+    const iconBg = isProUnlock ? 'rgba(245, 158, 11, 0.14)' : Colors.infoLight;
+    const iconColor = isProUnlock ? '#F59E0B' : Colors.info;
     return (
       <View style={styles.card}>
         <View style={styles.cardHeaderRow}>
-          <View style={[styles.cardIconWrap, { backgroundColor: Colors.infoLight }]}>
-            <Icon name={actionIcon} size={16} color={Colors.info} />
+          <View style={[styles.cardIconWrap, { backgroundColor: iconBg }]}>
+            <Icon name={actionIcon} size={16} color={iconColor} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>{(item.action || '').replace(/_/g, ' ').toUpperCase()}</Text>
@@ -520,8 +678,17 @@ const FinanceView = () => {
           </View>
         </View>
         <View style={styles.divider} />
-        <InfoRow icon="shield-account-outline" label="Admin" value={item.adminId?.name || 'System'} />
+        <InfoRow icon="shield-account-outline" label="Actor" value={item.adminId?.name || 'System'} />
         <InfoRow icon="swap-horizontal" label="Change" value={`${item.previousStatus || '?'} → ${item.newStatus || '?'}`} />
+        {isProUnlock && item.details?.userName ? (
+          <InfoRow icon="account-outline" label="Customer" value={item.details.userName} />
+        ) : null}
+        {isProUnlock && item.details?.planLabel ? (
+          <InfoRow icon="tag-outline" label="Plan" value={`${item.details.planLabel} (${formatCurrency(item.details.amount)})`} />
+        ) : null}
+        {isProUnlock && item.details?.paymentId ? (
+          <InfoRow icon="identifier" label="Payment ID" value={item.details.paymentId} />
+        ) : null}
         {item.bookingId?.bookingRef && <InfoRow icon="ticket-outline" label="Booking" value={item.bookingId.bookingRef} />}
       </View>
     );
@@ -546,6 +713,9 @@ const FinanceView = () => {
               renderItem={renderTransactionItem}
               keyExtractor={item => item._id}
               contentContainerStyle={styles.list}
+              onEndReached={() => handleLoadMore('ledger')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderFinanceFooter('ledger', ledger.length)}
               ListEmptyComponent={<EmptyState icon="book-open-outline" message="No transactions in the ledger yet." />}
             />
           )}
@@ -556,6 +726,9 @@ const FinanceView = () => {
               renderItem={renderPlatformItem}
               keyExtractor={item => item._id}
               contentContainerStyle={styles.list}
+              onEndReached={() => handleLoadMore('platform')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderFinanceFooter('platform', platformLedger.length)}
               ListEmptyComponent={<EmptyState icon="wallet-membership" message="No platform revenue recorded yet." />}
             />
           )}
@@ -566,6 +739,9 @@ const FinanceView = () => {
               renderItem={renderAuditLog}
               keyExtractor={item => item._id}
               contentContainerStyle={styles.list}
+              onEndReached={() => handleLoadMore('audit')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderFinanceFooter('audit', auditLogs.length)}
               ListEmptyComponent={<EmptyState icon="shield-check-outline" message="No audit logs recorded yet." />}
             />
           )}
@@ -576,6 +752,9 @@ const FinanceView = () => {
               renderItem={renderPendingRefund}
               keyExtractor={item => item._id}
               contentContainerStyle={styles.list}
+              onEndReached={() => handleLoadMore('pending_refunds')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderFinanceFooter('pending_refunds', outgoingRefunds.length)}
               ListEmptyComponent={<EmptyState icon="cash-refund" message="All caught up! No pending refunds." />}
             />
           )}
@@ -586,6 +765,9 @@ const FinanceView = () => {
               renderItem={renderPendingWithdrawal}
               keyExtractor={item => item._id}
               contentContainerStyle={styles.list}
+              onEndReached={() => handleLoadMore('pending_withdrawals')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderFinanceFooter('pending_withdrawals', outgoingWithdrawals.length)}
               ListEmptyComponent={<EmptyState icon="bank-transfer-out" message="No pending withdrawal requests." />}
             />
           )}
@@ -596,21 +778,30 @@ const FinanceView = () => {
               renderItem={renderIncomingItem}
               keyExtractor={item => item._id}
               contentContainerStyle={styles.list}
+              onEndReached={() => handleLoadMore('incoming')}
+              onEndReachedThreshold={0.4}
+              ListFooterComponent={renderFinanceFooter('incoming', incoming.length)}
               ListEmptyComponent={<EmptyState icon="arrow-down-circle-outline" message="No incoming payments recorded." />}
             />
           )}
 
-          {activeTab === 'outgoing' && (
-            <FlatList
-              data={[...outgoingRefunds, ...outgoingWithdrawals].sort(
-                (a, b) => new Date(b.processedAt || b.createdAt) - new Date(a.processedAt || a.createdAt)
-              )}
-              renderItem={renderOutgoingItem}
-              keyExtractor={item => item._id}
-              contentContainerStyle={styles.list}
-              ListEmptyComponent={<EmptyState icon="arrow-up-circle-outline" message="No outgoing payments found." />}
-            />
-          )}
+          {activeTab === 'outgoing' && (() => {
+            const combinedOutgoing = [...outgoingRefunds, ...outgoingWithdrawals].sort(
+              (a, b) => new Date(b.processedAt || b.createdAt) - new Date(a.processedAt || a.createdAt)
+            );
+            return (
+              <FlatList
+                data={combinedOutgoing}
+                renderItem={renderOutgoingItem}
+                keyExtractor={item => item._id}
+                contentContainerStyle={styles.list}
+                onEndReached={handleLoadMoreOutgoing}
+                onEndReachedThreshold={0.4}
+                ListFooterComponent={renderFinanceFooter('outgoing', combinedOutgoing.length)}
+                ListEmptyComponent={<EmptyState icon="arrow-up-circle-outline" message="No outgoing payments found." />}
+              />
+            );
+          })()}
         </>
       )}
 
@@ -839,6 +1030,18 @@ const createStyles = (colors, isDark, shadows) => StyleSheet.create({
     color: '#ffffff',
     fontSize: 15,
     fontFamily: 'Outfit-Bold',
+  },
+  paginationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  paginationFooterText: {
+    color: colors.textTertiary,
+    fontSize: 12,
+    fontFamily: 'Outfit-Medium',
   },
 });
 

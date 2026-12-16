@@ -11,6 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import api, { getImageUrl } from '../../../api/axios';
 import socketService from '../../../services/socketService';
@@ -250,7 +251,10 @@ const TournamentIntelligenceView = ({ tournamentId, onOpenPlayer }) => {
               {renderTeamLogo({ logo: c.player?.photo, name: c.player?.name }, 32)}
               <View style={{ flex: 1 }}>
                 <Text style={[styles.smallLabel, { color: colors.primaryDark }]}>{c.tag.toUpperCase()}</Text>
-                <Text style={[styles.bodyBold, { color: colors.textPrimary }]}>{c.player?.name || 'Player'}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[styles.bodyBold, { color: colors.textPrimary }]}>{c.player?.name || 'Player'}</Text>
+                  {!!c.player?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={13} />}
+                </View>
               </View>
               <Text style={[styles.mutedText, { color: colors.textSecondary }]}>{c.stat}</Text>
             </TouchableOpacity>

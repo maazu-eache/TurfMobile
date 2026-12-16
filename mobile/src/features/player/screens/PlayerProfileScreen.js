@@ -1,11 +1,16 @@
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import RazorpayCheckout from 'react-native-razorpay';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import VerifiedBadge from '../../../components/VerifiedBadge';
+import BadgeGraphic from '../../../components/BadgeGraphic';
+import GoldPlanCheckoutCard from '../../../components/GoldPlanCheckoutCard';
 import { useFocusEffect } from '@react-navigation/native';
 import LocationAutocomplete from '../../../components/LocationAutocomplete';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
   ActivityIndicator, Modal, Platform, StatusBar,
-  FlatList, Image, Dimensions,
+  FlatList, Image, Dimensions, Alert, Pressable,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
@@ -18,6 +23,7 @@ import MCIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api, { getImageUrl } from '../../../api/axios';
 import LinearGradient from 'react-native-linear-gradient';
 import { getPlayerTags } from '../../../utils/playerTags';
+import { validateUserName, validateManualGmail, isUnchangedOAuthEmail } from '../../../utils/validators';
 import SharePreviewModal from '../../tournament/components/SharePreviewModal';
 import { PlayerProfilePoster } from '../../tournament/components/PosterTemplates';
 
@@ -898,7 +904,7 @@ const AwardCard = ({ icon, color, title, count, matches }) => {
 };
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
-const PlayerProfileScreen = ({ navigation }) => {
+const PlayerProfileScreen = ({ navigation, route }) => {
   const { styles, colors, shadows, isDark } = useProfileStyles();
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
@@ -914,6 +920,15 @@ const PlayerProfileScreen = ({ navigation }) => {
   const [supportersLoadingMore, setSupportersLoadingMore] = useState(false);
   const [supportersPage, setSupportersPage] = useState(1);
   const [supportersHasMore, setSupportersHasMore] = useState(false);
+  const [supportersUnlocked, setSupportersUnlocked] = useState(false);
+  const [unlockLoading, setUnlockLoading] = useState(false);
+  const [goldModalVisible, setGoldModalVisible] = useState(false);
+  const [goldPlan, setGoldPlan] = useState('gold_bundle');
+  const [fanModalPlan, setFanModalPlan] = useState('gold_bundle');
+  const hasGold = myProfile?.career ? !!myProfile.career.isGoldVerified : !!user?.isGoldVerified;
+  const hasFanList = myProfile?.career ? !!myProfile.career.fanSupportUnlocked : !!(user?.fanSupportUnlocked || supportersUnlocked);
+  const effectiveGoldPlan = hasFanList ? 'gold_only' : goldPlan;
+  const effectiveFanModalPlan = hasGold ? 'fan_list' : fanModalPlan;
 
   const fetchSupportersPage = async (pageNum, append = false) => {
     if (!myProfile?._id) return;
@@ -925,6 +940,7 @@ const PlayerProfileScreen = ({ navigation }) => {
       const items = data?.supporters || [];
       setSupportersList((prev) => (append ? [...prev, ...items] : items));
       setSupportersHasMore(!!data?.hasMore);
+      if (typeof data?.unlocked === 'boolean') setSupportersUnlocked(data.unlocked);
       setSupportersPage(pageNum);
     } catch {
       if (!append) setSupportersList([]);
@@ -934,8 +950,68 @@ const PlayerProfileScreen = ({ navigation }) => {
     }
   };
 
+  const handleUnlockSupporters = async (plan = 'fan_list') => {
+    if (!myProfile?._id || unlockLoading) return;
+    setUnlockLoading(true);
+    try {
+      const orderRes = await api.post(`/matches/0/ai/supporters/${myProfile._id}/create-order`, { plan });
+      const orderData = orderRes.data?.data || orderRes.data;
+      const paymentData = await RazorpayCheckout.open({
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency || 'INR',
+        name: 'ScoreVerse',
+        description:
+          plan === 'gold_bundle'
+            ? 'Gold Badge + Fan Support List'
+            : plan === 'gold_only'
+              ? 'Gold Verified Badge'
+              : 'Unlock Fan Support List (One-Time)',
+        order_id: orderData.orderId,
+        prefill: {
+          name: myProfile?.name || '',
+          contact: myProfile?.mobile || '',
+          email: myProfile?.email || '',
+        },
+        theme: { color: '#FFCC00' },
+      });
+      await api.post(`/matches/0/ai/supporters/${myProfile._id}/unlock`, {
+        razorpay_order_id: paymentData.razorpay_order_id,
+        razorpay_payment_id: paymentData.razorpay_payment_id,
+        razorpay_signature: paymentData.razorpay_signature,
+        plan,
+      });
+      if (plan === 'fan_list' || plan === 'gold_bundle') {
+        setSupportersUnlocked(true);
+        fetchSupportersPage(1, false);
+      }
+      if (plan === 'gold_only' || plan === 'gold_bundle') {
+        setGoldModalVisible(false);
+      }
+      dispatch(fetchMyPlayer());
+      const successMsg =
+        plan === 'gold_only'
+          ? 'Your ScoreVerse Gold Verified Badge is now active! A receipt has been sent to your email.'
+          : plan === 'gold_bundle'
+            ? 'Your Gold Badge & Fan Support List are now unlocked! A receipt has been sent to your email.'
+            : 'Your Fan Support List is now unlocked for lifetime access! A receipt has been sent to your email.';
+      showCustomAlert('Payment Successful', successMsg);
+    } catch (err) {
+      const raw = String(err?.response?.data?.message || err?.description || err?.message || '');
+      const isCancelled = err?.code === 0 || raw.includes('payment_authentication') || raw.toLowerCase().includes('cancel');
+      if (isCancelled) {
+        showCustomAlert('Payment Cancelled', 'You cancelled the payment. You can complete this upgrade anytime.');
+      } else {
+        showCustomAlert('Payment Failed', err?.response?.data?.message || 'Unable to complete payment. Please try again.');
+      }
+    } finally {
+      setUnlockLoading(false);
+    }
+  };
+
   const openSupportersModal = () => {
     if (!myProfile?._id) return;
+    setFanModalPlan(hasGold ? 'fan_list' : 'gold_bundle');
     setSupportersModalVisible(true);
     fetchSupportersPage(1, false);
   };
@@ -1032,6 +1108,32 @@ const PlayerProfileScreen = ({ navigation }) => {
     }, [dispatch])
   );
   useEffect(() => {
+    if (myProfile?.career !== undefined) {
+      setSupportersUnlocked(!!myProfile.career.fanSupportUnlocked);
+    }
+  }, [myProfile?.career?.fanSupportUnlocked]);
+  useEffect(() => {
+    if (route?.params?.openGoldModal) {
+      if (!hasGold) {
+        setGoldPlan(hasFanList ? 'gold_only' : 'gold_bundle');
+        setGoldModalVisible(true);
+      } else if (!hasFanList && myProfile?._id) {
+        setFanModalPlan('fan_list');
+        openSupportersModal();
+      }
+      navigation.setParams({ openGoldModal: undefined });
+    } else if (route?.params?.openFanListModal && myProfile?._id) {
+      if (!hasFanList) {
+        setFanModalPlan(hasGold ? 'fan_list' : 'gold_bundle');
+        openSupportersModal();
+      } else if (!hasGold) {
+        setGoldPlan('gold_only');
+        setGoldModalVisible(true);
+      }
+      navigation.setParams({ openFanListModal: undefined });
+    }
+  }, [route?.params?.openGoldModal, route?.params?.openFanListModal, myProfile?._id, hasGold, hasFanList]);
+  useEffect(() => {
     if (myProfile?._id) {
       dispatch(fetchMatchHistory({ playerId: myProfile._id, ballType: activeBallType }));
       setScoringWindowOffset(0);
@@ -1087,9 +1189,26 @@ const PlayerProfileScreen = ({ navigation }) => {
   }, [myProfile, user, isEditModalVisible]);
 
   const handleSave = async () => {
+    const nameCheck = validateUserName(form.name);
+    if (!nameCheck.valid) {
+      showCustomAlert('Validation Error', nameCheck.message);
+      return;
+    }
+    const emailUnchangedOAuth = isUnchangedOAuthEmail(form.email, user);
+    const emailCheck = emailUnchangedOAuth
+      ? { valid: true, value: String(form.email || '').trim().toLowerCase() }
+      : validateManualGmail(form.email);
+    if (!emailCheck.valid) {
+      showCustomAlert('Validation Error', emailCheck.message);
+      return;
+    }
     try {
       setIsSaving(true);
-      await dispatch(updatePlayerProfile(form)).unwrap();
+      await dispatch(updatePlayerProfile({
+        ...form,
+        name: nameCheck.value,
+        email: emailCheck.value,
+      })).unwrap();
       showCustomAlert('Success', 'Cricket profile updated successfully!');
       setIsEditModalVisible(false);
     } catch (err) {
@@ -1702,7 +1821,36 @@ const PlayerProfileScreen = ({ navigation }) => {
             {/* Bottom content block */}
             <View style={styles.heroOverlayContent}>
               {/* Name */}
-              <Text style={styles.heroName}>{form.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                <Text style={styles.heroName}>{form.name}</Text>
+                <VerifiedBadge isGold={!!myProfile?.career?.isGoldVerified} size={20} style={{ marginLeft: 0 }} />
+                {!hasGold && (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setGoldPlan(hasFanList ? 'gold_only' : 'gold_bundle');
+                      setGoldModalVisible(true);
+                    }}
+                    style={{
+                      backgroundColor: 'rgba(17, 17, 17, 0.88)',
+                      borderWidth: 1,
+                      borderColor: '#FFCC00',
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 8,
+                      marginLeft: 4,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <Text style={{ color: '#FFCC00', fontFamily: Typography.fontFamily.bold, fontSize: 10 }}>
+                      Get Your Gold
+                    </Text>
+                    <VerifiedBadge isGold={true} size={13} style={{ marginLeft: 0 }} />
+                  </TouchableOpacity>
+                )}
+              </View>
 
               {/* Clean Meta Info Row (Role • Batting • Bowling) */}
               <View style={styles.heroMetaRow}>
@@ -1794,28 +1942,190 @@ const PlayerProfileScreen = ({ navigation }) => {
                 <Text style={styles.socialCountLbl}>Fan Support</Text>
               </TouchableOpacity>
               <Modal
+                visible={goldModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setGoldModalVisible(false)}
+              >
+                <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.58)', justifyContent: 'flex-end' }}>
+                  <Pressable style={StyleSheet.absoluteFill} onPress={() => setGoldModalVisible(false)} />
+                  <View
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderTopLeftRadius: 26,
+                      borderTopRightRadius: 26,
+                      paddingHorizontal: 20,
+                      paddingTop: 10,
+                      paddingBottom: Math.max(insets?.bottom || 0, 20),
+                      maxHeight: '88%',
+                      borderTopWidth: 1,
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : colors.border,
+                    }}
+                  >
+                    <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 14 }} />
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <View
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 17,
+                            backgroundColor: isDark ? 'rgba(255,204,0,0.14)' : '#FEF3C7',
+                            borderWidth: 1,
+                            borderColor: 'rgba(245, 158, 11, 0.4)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <BadgeGraphic isGold size={19} />
+                        </View>
+                        <View>
+                          <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 17 }}>
+                            Get Your Gold
+                          </Text>
+                          <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                            ScoreVerse Pro Membership
+                          </Text>
+                        </View>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => setGoldModalVisible(false)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 15,
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon name="close" size={18} color={colors.textSecondary} />
+                      </TouchableOpacity>
+                    </View>
+                    <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+                      <GoldPlanCheckoutCard
+                        planIds={hasFanList ? ['gold_only'] : ['gold_only', 'gold_bundle']}
+                        selectedPlan={effectiveGoldPlan}
+                        onSelectPlan={setGoldPlan}
+                        playerName={form.name || myProfile?.name || 'Maazu Eache'}
+                        loading={unlockLoading}
+                        onPay={handleUnlockSupporters}
+                      />
+                    </ScrollView>
+                  </View>
+                </View>
+              </Modal>
+              <Modal
                 visible={supportersModalVisible}
                 transparent
                 animationType="slide"
                 onRequestClose={() => setSupportersModalVisible(false)}
               >
-                <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
-                  <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, height: '70%' }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 16 }}>
-                        Fan Support
-                      </Text>
-                      <TouchableOpacity onPress={() => setSupportersModalVisible(false)}>
-                        <Icon name="close" size={22} color={colors.textSecondary} />
+                <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.58)', justifyContent: 'flex-end' }}>
+                  <Pressable style={StyleSheet.absoluteFill} onPress={() => setSupportersModalVisible(false)} />
+                  <View
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderTopLeftRadius: 26,
+                      borderTopRightRadius: 26,
+                      paddingHorizontal: 20,
+                      paddingTop: 10,
+                      paddingBottom: Math.max(insets?.bottom || 0, 20),
+                      ...(supportersUnlocked ? { height: '76%' } : { maxHeight: '88%' }),
+                      borderTopWidth: 1,
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : colors.border,
+                    }}
+                  >
+                    <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 14 }} />
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <View
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 17,
+                            backgroundColor: isDark ? 'rgba(255,204,0,0.14)' : '#FEF3C7',
+                            borderWidth: 1,
+                            borderColor: 'rgba(245, 158, 11, 0.4)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Ionicons name={supportersUnlocked ? 'people' : 'lock-closed'} size={16} color="#F59E0B" />
+                        </View>
+                        <View>
+                          <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 17 }}>
+                            Fan Support
+                          </Text>
+                          <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                            {supportersUnlocked ? 'Players who backed your matches' : 'Unlock supporter insights'}
+                          </Text>
+                        </View>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => setSupportersModalVisible(false)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 15,
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon name="close" size={18} color={colors.textSecondary} />
                       </TouchableOpacity>
                     </View>
                     {supportersLoading ? (
                       <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 20 }} />
+                    ) : !supportersUnlocked ? (
+                      <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+                        {supportersList.length > 0 && (
+                          <View style={{ marginBottom: 12 }}>
+                            {[0, 1].map((idx) => (
+                              <View
+                                key={idx}
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  paddingVertical: 10,
+                                  borderBottomWidth: idx === 0 ? 1 : 0,
+                                  borderBottomColor: colors.border,
+                                  gap: 12,
+                                }}
+                              >
+                                <Image
+                                  source={{ uri: `https://i.pravatar.cc/100?img=${11 + idx}` }}
+                                  blurRadius={18}
+                                  style={{ width: 38, height: 38, borderRadius: 19 }}
+                                />
+                                <View style={{ flex: 1, gap: 6 }}>
+                                  <View style={{ width: 96, height: 12, borderRadius: 4, backgroundColor: isDark ? 'rgba(148, 163, 184, 0.42)' : '#CBD5E1' }} />
+                                  <View style={{ width: '60%', height: 9, borderRadius: 4, backgroundColor: isDark ? 'rgba(148, 163, 184, 0.2)' : '#E2E8F0' }} />
+                                </View>
+                                <Ionicons name="lock-closed" size={14} color={colors.textTertiary} />
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                        <GoldPlanCheckoutCard
+                          planIds={hasGold ? ['fan_list'] : ['fan_list', 'gold_bundle']}
+                          selectedPlan={effectiveFanModalPlan}
+                          onSelectPlan={setFanModalPlan}
+                          playerName={form.name || myProfile?.name || 'Maazu Eache'}
+                          loading={unlockLoading}
+                          onPay={handleUnlockSupporters}
+                        />
+                      </ScrollView>
                     ) : (
                       <FlatList
+                        style={{ flex: 1 }}
                         data={supportersList}
                         keyExtractor={(item, idx) => String(item._id || idx)}
                         showsVerticalScrollIndicator={false}
+                        contentContainerStyle={{ paddingBottom: 12 }}
                         onEndReached={loadMoreSupporters}
                         onEndReachedThreshold={0.4}
                         ListEmptyComponent={
@@ -1873,9 +2183,12 @@ const PlayerProfileScreen = ({ navigation }) => {
                                   navigation.navigate('PlayerDetail', { id: item.fanPlayerId });
                                 }}
                               >
-                                <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.semiBold, fontSize: 14 }}>
-                                  {item.fanName}
-                                </Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                  <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.semiBold, fontSize: 14 }}>
+                                    {item.fanName}
+                                  </Text>
+                                  <VerifiedBadge isGold={!!item.fanIsGold} size={13} />
+                                </View>
                               </TouchableOpacity>
                               <TouchableOpacity
                                 activeOpacity={0.75}
@@ -2038,6 +2351,11 @@ const PlayerProfileScreen = ({ navigation }) => {
                   value={form.name}
                   onChangeText={t => setForm({ ...form, name: t })}
                 />
+                {form.name.length > 0 && !validateUserName(form.name).valid && (
+                  <Text style={{ color: '#EF4444', fontSize: 11, fontFamily: Typography.fontFamily.medium, marginTop: 4 }}>
+                    {validateUserName(form.name).message}
+                  </Text>
+                )}
               </View>
 
               <View style={styles.fieldContainer}>
@@ -2065,6 +2383,11 @@ const PlayerProfileScreen = ({ navigation }) => {
                   autoCapitalize="none"
                   placeholder="Enter email address"
                 />
+                {form.email.length > 0 && !isUnchangedOAuthEmail(form.email, user) && !validateManualGmail(form.email).valid && (
+                  <Text style={{ color: '#EF4444', fontSize: 11, fontFamily: Typography.fontFamily.medium, marginTop: 4 }}>
+                    {validateManualGmail(form.email).message}
+                  </Text>
+                )}
               </View>
 
               <View style={styles.fieldContainer}>

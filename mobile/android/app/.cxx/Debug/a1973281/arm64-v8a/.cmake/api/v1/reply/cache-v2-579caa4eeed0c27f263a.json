@@ -175,7 +175,7 @@
 				}
 			],
 			"type" : "STRING",
-			"value" : "RelWithDebInfo"
+			"value" : "Debug"
 		},
 		{
 			"name" : "CMAKE_CACHEFILE_DIR",
@@ -187,7 +187,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/RelWithDebInfo/1p456q56/arm64-v8a"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/Debug/a1973281/arm64-v8a"
 		},
 		{
 			"name" : "CMAKE_CACHE_MAJOR_VERSION",
@@ -260,22 +260,6 @@
 			],
 			"type" : "INTERNAL",
 			"value" : "/Users/apple/Library/Android/sdk/cmake/3.22.1/bin/ctest"
-		},
-		{
-			"name" : "CMAKE_CXX_COMPILER",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "(This variable does not exist and should not be used)"
-				}
-			],
-			"type" : "UNINITIALIZED",
-			"value" : ""
 		},
 		{
 			"name" : "CMAKE_CXX_COMPILER_AR",
@@ -404,22 +388,6 @@
 			],
 			"type" : "STRING",
 			"value" : "-latomic -lm"
-		},
-		{
-			"name" : "CMAKE_C_COMPILER",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "(This variable does not exist and should not be used)"
-				}
-			],
-			"type" : "UNINITIALIZED",
-			"value" : ""
 		},
 		{
 			"name" : "CMAKE_C_COMPILER_AR",
@@ -703,7 +671,7 @@
 				}
 			],
 			"type" : "UNINITIALIZED",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/RelWithDebInfo/1p456q56/prefab/arm64-v8a/prefab"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/Debug/a1973281/prefab/arm64-v8a/prefab"
 		},
 		{
 			"name" : "CMAKE_GENERATOR",
@@ -799,7 +767,7 @@
 				}
 			],
 			"type" : "UNINITIALIZED",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/build/intermediates/cxx/RelWithDebInfo/1p456q56/obj/arm64-v8a"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/build/intermediates/cxx/Debug/a1973281/obj/arm64-v8a"
 		},
 		{
 			"name" : "CMAKE_LINKER",
@@ -1071,7 +1039,7 @@
 				}
 			],
 			"type" : "UNINITIALIZED",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/build/intermediates/cxx/RelWithDebInfo/1p456q56/obj/arm64-v8a"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/build/intermediates/cxx/Debug/a1973281/obj/arm64-v8a"
 		},
 		{
 			"name" : "CMAKE_SHARED_LINKER_FLAGS",
@@ -1311,10 +1279,10 @@
 			[
 				{
 					"name" : "HELPSTRING",
-					"value" : "The CMake toolchain file"
+					"value" : "No help, variable specified on the command line."
 				}
 			],
-			"type" : "FILEPATH",
+			"type" : "UNINITIALIZED",
 			"value" : "/Users/apple/Library/Android/sdk/ndk/27.1.12297006/build/cmake/android.toolchain.cmake"
 		},
 		{
@@ -1355,7 +1323,7 @@
 				}
 			],
 			"type" : "STATIC",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/RelWithDebInfo/1p456q56/arm64-v8a/rngesturehandler_codegen_autolinked_build"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/Debug/a1973281/arm64-v8a/rngesturehandler_codegen_autolinked_build"
 		},
 		{
 			"name" : "GestureHandlerCodegen_IS_TOP_LEVEL",
@@ -1427,7 +1395,7 @@
 				}
 			],
 			"type" : "PATH",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/RelWithDebInfo/1p456q56/prefab/arm64-v8a/prefab/lib/aarch64-linux-android/cmake/ReactAndroid"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/Debug/a1973281/prefab/arm64-v8a/prefab/lib/aarch64-linux-android/cmake/ReactAndroid"
 		},
 		{
 			"name" : "appmodules_BINARY_DIR",
@@ -1439,7 +1407,7 @@
 				}
 			],
 			"type" : "STATIC",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/RelWithDebInfo/1p456q56/arm64-v8a"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/Debug/a1973281/arm64-v8a"
 		},
 		{
 			"name" : "appmodules_IS_TOP_LEVEL",
@@ -1475,7 +1443,7 @@
 				}
 			],
 			"type" : "PATH",
-			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/RelWithDebInfo/1p456q56/prefab/arm64-v8a/prefab/lib/aarch64-linux-android/cmake/fbjni"
+			"value" : "/Users/apple/Zip Files/RoughTurf/TurfMobile/mobile/android/app/.cxx/Debug/a1973281/prefab/arm64-v8a/prefab/lib/aarch64-linux-android/cmake/fbjni"
 		}
 	],
 	"kind" : "cache",

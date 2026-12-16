@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import VerifiedBadge from './VerifiedBadge';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH * 0.85;
@@ -27,6 +28,7 @@ const PlayerProfileCard = ({
   team,
   country,
   isCaptain = false,
+  isGold = false,
   matches = 0,
   runs = 0,
   backgroundColor = '#FFCC00',
@@ -131,9 +133,12 @@ const PlayerProfileCard = ({
 
           {/* Right Side Content */}
           <View style={styles.rightContentSection}>
-            <Text style={styles.playerName} numberOfLines={1}>
-              {playerName}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.playerName, { flexShrink: 1 }]} numberOfLines={1}>
+                {playerName}
+              </Text>
+              <VerifiedBadge isGold={isGold} size={15} />
+            </View>
             <Text style={styles.subtitle} numberOfLines={1}>
               {subtitleText}
             </Text>

@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
+import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
 import { useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, ActivityIndicator, Modal, FlatList, Dimensions, Image, ImageBackground, StatusBar, Animated as RNAnimated, Easing, Alert, RefreshControl, Share, TextInput, BackHandler, Pressable, Linking, Platform } from 'react-native';
@@ -218,6 +220,9 @@ const MatchSummaryScreen = ({ navigation, route }) => {
 
   const dispatch = useDispatch();
   const currentUser = useSelector((state) => state.auth.user);
+  const myPlayerProfile = useSelector((state) => state.player?.myProfile);
+  const isCurrentUserGold = myPlayerProfile?.career ? !!myPlayerProfile.career.isGoldVerified : !!currentUser?.isGoldVerified;
+  const isCurrentUserFanListUnlocked = myPlayerProfile?.career ? !!myPlayerProfile.career.fanSupportUnlocked : !!currentUser?.fanSupportUnlocked;
 
   const [activeAudioUrl, setActiveAudioUrl] = useState(null);
 
@@ -335,6 +340,50 @@ const MatchSummaryScreen = ({ navigation, route }) => {
   const [supportCounts, setSupportCounts] = useState({});
   const [mySupportedPlayerId, setMySupportedPlayerId] = useState(null);
   const [supportLoading, setSupportLoading] = useState(false);
+  const [hideSupportBanner, setHideSupportBanner] = useState(false);
+  const [hideTeamSupportBanner, setHideTeamSupportBanner] = useState(false);
+  const [teamPollCounts, setTeamPollCounts] = useState({ teamA: 0, teamB: 0 });
+  const [myTeamPollPick, setMyTeamPollPick] = useState(null);
+  const [teamPollLoading, setTeamPollLoading] = useState(false);
+
+  const goldPlayerIds = useMemo(() => {
+    const ids = new Set();
+    const scan = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const item of arr) {
+        const pl = item?.player || item;
+        if (pl?.career?.isGoldVerified && pl?._id) ids.add(String(pl._id));
+      }
+    };
+    scan(match?.playingXI?.teamA);
+    scan(match?.playingXI?.teamB);
+    scan(liveState?.playingXI?.teamA);
+    scan(liveState?.playingXI?.teamB);
+    for (const sc of scorecards || []) {
+      scan(sc?.batting);
+      scan(sc?.bowling);
+    }
+    return ids;
+  }, [match, liveState, scorecards]);
+
+  const isPlayerGold = (p) => {
+    if (!p) return false;
+    const pid = String(p?._id || p?.player?._id || p?.id || p);
+    return !!(p?.career?.isGoldVerified || p?.player?.career?.isGoldVerified || goldPlayerIds.has(pid));
+  };
+
+  const handleTeamPollVote = async (teamSide) => {
+    if (!teamSide || myTeamPollPick || teamPollLoading) return;
+    setTeamPollLoading(true);
+    try {
+      const res = await api.post(`/matches/${cleanMatchId}/ai/team-poll`, { teamSide });
+      const data = res.data?.data || res.data;
+      if (data?.counts) setTeamPollCounts(data.counts);
+      setMyTeamPollPick(teamSide);
+    } catch {} finally {
+      setTeamPollLoading(false);
+    }
+  };
 
   const handleSupportPlayer = async (playerId) => {
     if (!playerId || mySupportedPlayerId || supportLoading) return;
@@ -367,7 +416,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         tabs.push('AI Report');
       }
     }
-    tabs.push('Scorecard', 'AI Insights', 'Comms', 'Squads', 'Analysis', 'Partnerships', 'Leaderboard');
+    tabs.push('Fan Poll', 'Scorecard', 'AI Insights', 'Comms', 'Squads', 'Analysis', 'Partnerships', 'Leaderboard');
     return tabs;
   }, [matchData?.status, route.params?.match?.status, aiReportLoading, aiReport]);
 
@@ -436,6 +485,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               playingRole: p?.playingRole || prev.playingRole,
               battingStyle: p?.battingStyle || prev.battingStyle,
               bowlingStyle: p?.bowlingStyle || prev.bowlingStyle,
+              career: p?.career || prev.career,
             };
           });
         }
@@ -1441,6 +1491,15 @@ const MatchSummaryScreen = ({ navigation, route }) => {
       if (payload?.matchId && String(payload.matchId) !== String(cleanMatchId)) return;
       if (payload?.counts) setSupportCounts(payload.counts);
     });
+    const unsubTeamPoll = socketService.on('match_team_poll_update', (payload) => {
+      if (payload?.matchId && String(payload.matchId) !== String(cleanMatchId)) return;
+      if (payload?.counts) setTeamPollCounts(payload.counts);
+    });
+    api.get(`/matches/${cleanMatchId}/ai/team-poll`).then((res) => {
+      const tData = res.data?.data || res.data;
+      if (tData?.counts) setTeamPollCounts(tData.counts);
+      setMyTeamPollPick(tData?.myPick || null);
+    }).catch(() => {});
     api.get(`/matches/${cleanMatchId}/ai/support`).then((res) => {
       const sData = res.data?.data || res.data;
       setSupportCounts(sData?.counts || {});
@@ -2702,9 +2761,12 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               <Icon name={titleIcon} size={10} color={accentColor} />
               <Text style={{ color: accentColor, fontFamily: Typography.fontFamily.bold, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.8 }}>{title}</Text>
             </View>
-            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }} numberOfLines={1}>
-              {player?.name}{isNotOut ? ' *' : ''}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>
+                {player?.name}{isNotOut ? ' *' : ''}
+              </Text>
+              {isPlayerGold(player) && <VerifiedBadge isGold={true} size={13} />}
+            </View>
             <Text style={{ color: colors.textSecondary, fontSize: 10, marginTop: 1 }} numberOfLines={1}>{subText}</Text>
             <View style={{ height: 1, backgroundColor: `${accentColor}28`, marginVertical: 6 }} />
             <Text style={{ color: accentColor, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>{statsText}</Text>
@@ -2885,7 +2947,10 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                           style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 230, justifyContent: 'flex-end', padding: 18 }}
                           pointerEvents="box-none"
                         >
-                          <Text style={{ color: '#FFF', fontFamily: Typography.fontFamily.bold, fontSize: 28, lineHeight: 32, letterSpacing: -0.3, textShadowColor: 'rgba(0, 0, 0, 1)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 }}>{mvp.name}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={{ color: '#FFF', fontFamily: Typography.fontFamily.bold, fontSize: 28, lineHeight: 32, letterSpacing: -0.3, textShadowColor: 'rgba(0, 0, 0, 1)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6, flexShrink: 1 }} numberOfLines={1}>{mvp.name}</Text>
+                            {isPlayerGold(mvp) && <VerifiedBadge isGold={true} size={22} />}
+                          </View>
                           <Text style={{ color: 'rgba(255,255,255,0.75)', fontFamily: Typography.fontFamily.medium, fontSize: 12, marginTop: 2, marginBottom: 14, textShadowColor: 'rgba(0, 0, 0, 1)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 }}>
                             {mvp.team?.name || (mvp._id && match.playingXI?.teamA?.some(p => p._id === mvp._id) ? match.teamA?.name : match.teamB?.name) || ''}
                           </Text>
@@ -2953,7 +3018,10 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                         <Text style={{ color: '#FF4081', fontFamily: Typography.fontFamily.bold, fontSize: 9, textTransform: 'uppercase', letterSpacing: 1.2 }}>Fighter of the Match</Text>
                       </View>
                       <View>
-                        <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 18, letterSpacing: -0.2 }} numberOfLines={1}>{fighterOfTheMatch?.name}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                          <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 18, letterSpacing: -0.2, flexShrink: 1 }} numberOfLines={1}>{fighterOfTheMatch?.name}</Text>
+                          {isPlayerGold(fighterOfTheMatch) && <VerifiedBadge isGold={true} size={15} />}
+                        </View>
                         <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 1 }} numberOfLines={1}>{fighterStats?.teamName}</Text>
                       </View>
                       <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,64,129,0.10)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: 'rgba(255,64,129,0.28)' }}>
@@ -3129,31 +3197,114 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               )}
             </View>
 
-            {/* Horizontal Support Your Fav Player Strip (Live Matches) */}
-            {(match.status === 'live' || match.status === 'in_progress') && (() => {
+            {/* Support Your Fav Team (Live Matches, auto-hides after voting) */}
+            {(match.status === 'live' || match.status === 'in_progress') && !myTeamPollPick && (() => {
+              if (hideTeamSupportBanner) {
+                return (
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => setHideTeamSupportBanner(false)}
+                    style={[styles.section, { paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                  >
+                    <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 12 }}>
+                      Support Your Fav Team (Hidden)
+                    </Text>
+                    <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }}>
+                      Show
+                    </Text>
+                  </TouchableOpacity>
+                );
+              }
+              return (
+                <View style={[styles.section, { paddingVertical: 12, paddingHorizontal: 14 }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }}>
+                      Support Your Fav Team
+                    </Text>
+                    <TouchableOpacity onPress={() => setHideTeamSupportBanner(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                        Hide
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    {[
+                      { side: 'teamA', name: match?.teamA?.name || 'Team A', logo: match?.teamA?.logo },
+                      { side: 'teamB', name: match?.teamB?.name || 'Team B', logo: match?.teamB?.logo },
+                    ].map((t) => (
+                      <TouchableOpacity
+                        key={t.side}
+                        activeOpacity={0.8}
+                        disabled={teamPollLoading}
+                        onPress={() => handleTeamPollVote(t.side)}
+                        style={{
+                          flex: 1,
+                          padding: 10,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          backgroundColor: colors.surface,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <View style={{ width: 30, height: 30, borderRadius: 15, overflow: 'hidden', backgroundColor: colors.primaryAlpha20, alignItems: 'center', justifyContent: 'center' }}>
+                          {t.logo ? (
+                            <Image source={{ uri: getImageUrl(t.logo) }} style={{ width: '100%', height: '100%' }} />
+                          ) : (
+                            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 11 }}>
+                              {(t.name || 'T').slice(0, 2).toUpperCase()}
+                            </Text>
+                          )}
+                        </View>
+                        <Text style={{ flex: 1, color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }} numberOfLines={1}>
+                          {t.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              );
+            })()}
+
+            {/* Horizontal Support Your Fav Player Strip (Live Matches, auto-hides after voting) */}
+            {(match.status === 'live' || match.status === 'in_progress') && !mySupportedPlayerId && (() => {
               const bType = match?.ballType;
               const getRuns = (pl) =>
                 (bType && pl?.statsByBallType?.[bType]?.batting?.runs) ??
                 pl?.batting?.runs ??
                 0;
               const allPlayers = [...(match?.playingXI?.teamA || []), ...(match?.playingXI?.teamB || [])]
-                .sort((a, b) => {
-                  const aId = String(a?._id || a?.player?._id || a);
-                  const bId = String(b?._id || b?.player?._id || b);
-                  if (mySupportedPlayerId && aId === mySupportedPlayerId) return -1;
-                  if (mySupportedPlayerId && bId === mySupportedPlayerId) return 1;
-                  return getRuns(b) - getRuns(a);
-                });
+                .sort((a, b) => getRuns(b) - getRuns(a));
               if (!allPlayers.length) return null;
+              if (hideSupportBanner) {
+                return (
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => setHideSupportBanner(false)}
+                    style={[styles.section, { paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                  >
+                    <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 12 }}>
+                      Support Your Fav Player (Hidden)
+                    </Text>
+                    <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }}>
+                      Show
+                    </Text>
+                  </TouchableOpacity>
+                );
+              }
               return (
                 <View style={[styles.section, { paddingVertical: 12, paddingHorizontal: 14 }]}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }}>
                       Support Your Fav Player
                     </Text>
-                    <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
-                      {mySupportedPlayerId ? '1/1 Picked ✓' : 'Tap photo to support'}
-                    </Text>
+                    <TouchableOpacity onPress={() => setHideSupportBanner(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                        Hide
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
                     {allPlayers.map((p) => {
@@ -3191,12 +3342,17 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                               </Text>
                             )}
                           </View>
-                          <Text
-                            numberOfLines={1}
-                            style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.medium, fontSize: 11, marginTop: 4 }}
-                          >
-                            {pName}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                            <Text
+                              numberOfLines={1}
+                              style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.medium, fontSize: 11, flexShrink: 1 }}
+                            >
+                              {pName}
+                            </Text>
+                            {isPlayerGold(p) && (
+                              <VerifiedBadge isGold={true} size={11} style={{ marginLeft: 2 }} />
+                            )}
+                          </View>
                         </TouchableOpacity>
                       );
                     })}
@@ -3385,7 +3541,8 @@ const MatchSummaryScreen = ({ navigation, route }) => {
 
                   <TouchableOpacity style={styles.tableRow} onPress={() => striker && setSelectedPlayerPreview(striker)}>
                     <View style={{ flex: 3, flexDirection: 'row', alignItems: 'center' }}>
-                      <Text style={styles.playerNameActive}>{striker?.name || 'Striker'} {striker ? '*' : ''}</Text>
+                      <Text style={[styles.playerNameActive, { flexShrink: 1 }]} numberOfLines={1}>{striker?.name || 'Striker'} {striker ? '*' : ''}</Text>
+                      {isPlayerGold(striker) && <VerifiedBadge isGold={true} size={12} />}
                     </View>
                     <Text style={styles.tableRowText}>{strikerStats?.runs || 0}</Text>
                     <Text style={styles.tableRowText}>{strikerStats?.balls || 0}</Text>
@@ -3395,8 +3552,9 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                   </TouchableOpacity>
 
                   <TouchableOpacity style={styles.tableRow} onPress={() => nonStriker && setSelectedPlayerPreview(nonStriker)}>
-                    <View style={{ flex: 3 }}>
-                      <Text style={styles.playerNameNormal}>{nonStriker?.name || 'Non-Striker'}</Text>
+                    <View style={{ flex: 3, flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.playerNameNormal, { flexShrink: 1 }]} numberOfLines={1}>{nonStriker?.name || 'Non-Striker'}</Text>
+                      {isPlayerGold(nonStriker) && <VerifiedBadge isGold={true} size={12} />}
                     </View>
                     <Text style={styles.tableRowText}>{nonStrikerStats?.runs || 0}</Text>
                     <Text style={styles.tableRowText}>{nonStrikerStats?.balls || 0}</Text>
@@ -3423,7 +3581,8 @@ const MatchSummaryScreen = ({ navigation, route }) => {
 
                   <TouchableOpacity style={styles.tableRow} onPress={() => (bowler || previousBowler) && setSelectedPlayerPreview(bowler || previousBowler)}>
                     <View style={{ flex: 3, flexDirection: 'row', alignItems: 'center' }}>
-                      <Text style={styles.playerNameActive}>{(bowler || previousBowler)?.name || 'Bowler'}</Text>
+                      <Text style={[styles.playerNameActive, { flexShrink: 1 }]} numberOfLines={1}>{(bowler || previousBowler)?.name || 'Bowler'}</Text>
+                      {isPlayerGold(bowler || previousBowler) && <VerifiedBadge isGold={true} size={12} />}
                     </View>
                     <Text style={styles.tableRowText}>{bowlerStats ? `${bowlerStats.overs}.${bowlerStats.balls || 0}` : '0.0'}</Text>
                     <Text style={styles.tableRowText}>{bowlerStats?.maidens || 0}</Text>
@@ -4441,7 +4600,8 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     </View>
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textPrimary, fontSize: 13 }} numberOfLines={1}>{row.playerA.name}</Text>
+                        <Text style={[ { fontFamily: Typography.fontFamily.bold, color: colors.textPrimary, fontSize: 13, flexShrink: 1 } ]} numberOfLines={1}>{row.playerA.name}</Text>
+                        {isPlayerGold(row.playerA) && <VerifiedBadge isGold={true} size={12} />}
                         {isCaptainPlayerA(row.playerA) && (
                           <View style={{ backgroundColor: colors.primary, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1, marginLeft: 5 }}>
                             <Text style={{ fontSize: 9, fontFamily: Typography.fontFamily.bold, color: '#000000' }}>C</Text>
@@ -4475,7 +4635,8 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                             <Text style={{ fontSize: 9, fontFamily: Typography.fontFamily.bold, color: '#000000' }}>C</Text>
                           </View>
                         )}
-                        <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textPrimary, fontSize: 13, textAlign: 'right' }} numberOfLines={1}>{row.playerB.name}</Text>
+                        {isPlayerGold(row.playerB) && <VerifiedBadge isGold={true} size={12} style={{ marginLeft: 0, marginRight: 4 }} />}
+                        <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textPrimary, fontSize: 13, textAlign: 'right', flexShrink: 1 }} numberOfLines={1}>{row.playerB.name}</Text>
                       </View>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 2, marginTop: 2 }}>
                         {getPlayerTags(row.playerB).map((tag, tIdx) => (
@@ -4673,10 +4834,11 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                         {sc.batting.map((b, idx) => (
                           <View key={idx} style={styles.tableRow}>
                             <View style={{ flex: 3 }}>
-                              <TouchableOpacity onPress={() => b.player && setSelectedPlayerPreview(b.player)} activeOpacity={0.7}>
-                                <Text style={b.isNotOut ? styles.playerNameActive : styles.playerNameClickable} numberOfLines={1}>
+                              <TouchableOpacity onPress={() => b.player && setSelectedPlayerPreview(b.player)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <Text style={[b.isNotOut ? styles.playerNameActive : styles.playerNameClickable, { flexShrink: 1 }]} numberOfLines={1}>
                                   {b.player?.name || 'Player'}{b.isNotOut ? ' *' : ''}
                                 </Text>
+                                {isPlayerGold(b.player) && <VerifiedBadge isGold={true} size={12} />}
                               </TouchableOpacity>
                               {!b.isNotOut && b.dismissal && (
                                 <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }} numberOfLines={1}>{getDismissalText(b)}</Text>
@@ -4728,6 +4890,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                                     style={styles.dnbChip}
                                   >
                                     <Text style={styles.dnbChipText}>{p.name}</Text>
+                                    {isPlayerGold(p) && <VerifiedBadge isGold={true} size={11} style={{ marginLeft: 3 }} />}
                                     {idx < dnb.length - 1 && <Text style={styles.dnbComma}>,</Text>}
                                   </TouchableOpacity>
                                 ))}
@@ -4765,8 +4928,9 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                           return (
                             <View style={{ marginTop: 4 }}>
                               {playingXI.map((p, idx) => (
-                                <TouchableOpacity key={idx} onPress={() => setSelectedPlayerPreview(p)} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }}>
-                                  <Text style={styles.playerNameNormal}>{p.name}</Text>
+                                <TouchableOpacity key={idx} onPress={() => setSelectedPlayerPreview(p)} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)', flexDirection: 'row', alignItems: 'center' }}>
+                                  <Text style={[styles.playerNameNormal, { flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                                  {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
                                 </TouchableOpacity>
                               ))}
                             </View>
@@ -4790,8 +4954,9 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                       {sc.bowling.map((b, idx) => (
                         <View key={idx} style={styles.tableRow}>
                           <View style={{ flex: 3 }}>
-                            <TouchableOpacity onPress={() => b.player && setSelectedPlayerPreview(b.player)} activeOpacity={0.7}>
-                              <Text style={styles.playerNameClickable} numberOfLines={1}>{b.player?.name || 'Player'}</Text>
+                            <TouchableOpacity onPress={() => b.player && setSelectedPlayerPreview(b.player)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                              <Text style={[styles.playerNameClickable, { flexShrink: 1 }]} numberOfLines={1}>{b.player?.name || 'Player'}</Text>
+                              {isPlayerGold(b.player) && <VerifiedBadge isGold={true} size={12} />}
                             </TouchableOpacity>
                           </View>
                           <Text style={styles.tableRowText}>{b.overs}.{b.balls}</Text>
@@ -5451,6 +5616,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Text style={{ color: colors.textPrimary, fontSize: 13, fontFamily: Typography.fontFamily.semiBold }}>{bowler.name}</Text>
+                          {isPlayerGold(bowler) && <VerifiedBadge isGold={true} size={12} style={{ marginLeft: 0 }} />}
                           {isBest && (
                             <View style={{ backgroundColor: 'rgba(255,204,0,0.15)', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
                               <Text style={{ color: isDark ? '#FFD400' : colors.primaryDark, fontSize: 8, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.5 }}>BEST</Text>
@@ -5918,9 +6084,12 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               activeOpacity={0.7}
             >
               <Text style={styles.lbRankSm}>{String(idx + 1)}</Text>
-              <Text style={styles.lbSimpleName} numberOfLines={1}>
-                {p.name + (p.isNotOut ? ' *' : '')}
-              </Text>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[styles.lbSimpleName, { flexShrink: 1 }]} numberOfLines={1}>
+                  {p.name + (p.isNotOut ? ' *' : '')}
+                </Text>
+                {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
+              </View>
               <Text style={styles.lbSimpleStat}>{String(p.runs)}</Text>
               <Text style={styles.lbSimplePoints}>{pts}</Text>
             </TouchableOpacity>
@@ -5948,7 +6117,10 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               activeOpacity={0.7}
             >
               <Text style={styles.lbRankSm}>{String(idx + 1)}</Text>
-              <Text style={styles.lbSimpleName} numberOfLines={1}>{p.name}</Text>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[styles.lbSimpleName, { flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
+              </View>
               <Text style={[styles.lbSimpleStat, p.wickets > 0 && { color: colors.primary, fontFamily: Typography.fontFamily.bold }]}>
                 {String(p.wickets)}
               </Text>
@@ -5978,7 +6150,10 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               activeOpacity={0.7}
             >
               <Text style={styles.lbRankSm}>{String(idx + 1)}</Text>
-              <Text style={styles.lbSimpleName} numberOfLines={1}>{p.name}</Text>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[styles.lbSimpleName, { flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
+              </View>
               <Text style={styles.lbSimpleStat}>{String(p.catches)}</Text>
               <Text style={styles.lbSimplePoints}>{pts}</Text>
             </TouchableOpacity>
@@ -6319,6 +6494,295 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                   teamBPlayers={match?.playingXI?.teamB || match?.teamB?.players || []}
                 />
               )}
+              {item === 'Fan Poll' && (() => {
+                const totalTeamVotes = (teamPollCounts.teamA || 0) + (teamPollCounts.teamB || 0);
+                const pctA = totalTeamVotes > 0 ? Math.round((teamPollCounts.teamA / totalTeamVotes) * 100) : 50;
+                const pctB = totalTeamVotes > 0 ? 100 - pctA : 50;
+                const isEnded = ['completed', 'abandoned', 'no_result'].includes(match?.status);
+                const showPollResults = !!myTeamPollPick || isEnded;
+                const teamAName = match?.teamA?.name || 'Team A';
+                const teamBName = match?.teamB?.name || 'Team B';
+                const winnerId = String(match?.result?.winner?._id || match?.result?.winner || match?.winner?._id || match?.winner || '');
+                const teamAId = String(match?.teamA?._id || '');
+                const teamBId = String(match?.teamB?._id || '');
+                const calledIt =
+                  isEnded &&
+                  myTeamPollPick &&
+                  ((myTeamPollPick === 'teamA' && winnerId && winnerId === teamAId) ||
+                    (myTeamPollPick === 'teamB' && winnerId && winnerId === teamBId));
+
+                const squads = [
+                  { title: teamAName, players: match?.playingXI?.teamA || [] },
+                  { title: teamBName, players: match?.playingXI?.teamB || [] },
+                ];
+
+                return (
+                  <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 14 }} showsVerticalScrollIndicator={false}>
+                    {/* 1. Support Your Fav Team */}
+                    <View style={[styles.section, { padding: 14 }]}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }}>
+                          Support Your Fav Team
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        {[
+                          { side: 'teamA', name: teamAName, logo: match?.teamA?.logo, pct: pctA },
+                          { side: 'teamB', name: teamBName, logo: match?.teamB?.logo, pct: pctB },
+                        ].map((t) => {
+                          const isPicked = myTeamPollPick === t.side;
+                          return (
+                            <TouchableOpacity
+                              key={t.side}
+                              activeOpacity={0.8}
+                              disabled={!!myTeamPollPick || isEnded || teamPollLoading}
+                              onPress={() => handleTeamPollVote(t.side)}
+                              style={{
+                                flex: 1,
+                                padding: 12,
+                                borderRadius: 12,
+                                borderWidth: 1.5,
+                                borderColor: isPicked ? colors.primary : colors.border,
+                                backgroundColor: isPicked ? colors.primaryAlpha10 : colors.surface,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 10,
+                              }}
+                            >
+                              <View
+                                style={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: 17,
+                                  overflow: 'hidden',
+                                  backgroundColor: colors.primaryAlpha20,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                {t.logo ? (
+                                  <Image source={{ uri: getImageUrl(t.logo) }} style={{ width: '100%', height: '100%' }} />
+                                ) : (
+                                  <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }}>
+                                    {(t.name || 'T').slice(0, 2).toUpperCase()}
+                                  </Text>
+                                )}
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }} numberOfLines={1}>
+                                  {t.name}
+                                </Text>
+                                {showPollResults ? (
+                                  <Text style={{ color: isPicked ? colors.primary : colors.textSecondary, fontFamily: Typography.fontFamily.bold, fontSize: 14, marginTop: 2 }}>
+                                    {t.pct}%
+                                  </Text>
+                                ) : (
+                                  <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 11, marginTop: 2 }}>
+                                    Tap to vote
+                                  </Text>
+                                )}
+                              </View>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      {showPollResults && (
+                        <View style={{ marginTop: 12 }}>
+                          <View style={{ height: 8, borderRadius: 4, backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : '#334155', overflow: 'hidden', flexDirection: 'row' }}>
+                            <View style={{ width: `${pctA}%`, height: '100%', backgroundColor: colors.primary }} />
+                          </View>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                            <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                              {teamAName}: {pctA}%
+                            </Text>
+                            <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                              {teamBName}: {pctB}%
+                            </Text>
+                          </View>
+                        </View>
+                      )}
+                      {calledIt && (
+                        <Text style={{ color: '#22C55E', fontFamily: Typography.fontFamily.bold, fontSize: 12, marginTop: 10 }}>
+                          You called it! ✓
+                        </Text>
+                      )}
+                      {isEnded && myTeamPollPick && !calledIt && (
+                        <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 12, marginTop: 10 }}>
+                          Final Result: {winnerId === teamAId ? teamAName : winnerId === teamBId ? teamBName : 'Match Completed'}
+                        </Text>
+                      )}
+                      {isEnded && !myTeamPollPick && !mySupportedPlayerId && (
+                        <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 12, marginTop: 10 }}>
+                          You missed to support in this match. Look for other live matches to back your favourites!
+                        </Text>
+                      )}
+                    </View>
+
+                    {/* 1b. Fav Player Performance (Completed Match) */}
+                    {isEnded && mySupportedPlayerId && (() => {
+                      const allXI = [...(match?.playingXI?.teamA || []), ...(match?.playingXI?.teamB || [])];
+                      const fav = allXI.find((p) => String(p?._id || p?.player?._id || p) === mySupportedPlayerId);
+                      if (!fav) return null;
+                      const favName = fav?.name || fav?.player?.name || 'Your Player';
+                      const favPhoto = fav?.photo || fav?.player?.photo;
+                      let batStat = null;
+                      let bowlStat = null;
+                      for (const inn of (match?.innings || [])) {
+                        const b = (inn?.batting || inn?.batters || []).find((x) => String(x?.player?._id || x?.player || x?._id) === mySupportedPlayerId);
+                        if (b) batStat = `${b.runs ?? 0} (${b.balls ?? 0}b)`;
+                        const bw = (inn?.bowling || inn?.bowlers || []).find((x) => String(x?.player?._id || x?.player || x?._id) === mySupportedPlayerId);
+                        if (bw && ((bw.overs || 0) > 0 || (bw.balls || 0) > 0 || (bw.wickets || 0) > 0)) {
+                          bowlStat = `${bw.wickets ?? 0}/${bw.runs ?? 0} (${bw.overs ?? 0} ov)`;
+                        }
+                      }
+                      return (
+                        <View style={[styles.section, { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+                          <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.primary, overflow: 'hidden', backgroundColor: colors.primaryAlpha20, alignItems: 'center', justifyContent: 'center' }}>
+                            {favPhoto ? (
+                              <Image source={{ uri: getImageUrl(favPhoto) }} style={{ width: '100%', height: '100%' }} />
+                            ) : (
+                              <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
+                                {favName.slice(0, 2).toUpperCase()}
+                              </Text>
+                            )}
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                              Your Fav Player’s Performance
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                              <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
+                                {favName}
+                              </Text>
+                              {!!(fav?.career?.isGoldVerified || fav?.player?.career?.isGoldVerified) && (
+                                <VerifiedBadge isGold={true} size={14} />
+                              )}
+                            </View>
+                            <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 12, marginTop: 2 }}>
+                              {[batStat ? `Bat: ${batStat}` : null, bowlStat ? `Bowl: ${bowlStat}` : null].filter(Boolean).join('  •  ') || 'Did not bat/bowl'}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })()}
+
+                    <UpgradePromoBanner
+                      hasGold={isCurrentUserGold}
+                      hasFanList={isCurrentUserFanListUnlocked}
+                      navigation={navigation}
+                      context="fanPoll"
+                    />
+
+                    {/* 2. Support Your Fav Player (2-column Squads layout, only while match is active) */}
+                    {!isEnded && (
+                    <View style={[styles.section, { padding: 14 }]}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 15 }}>
+                          Support Your Fav Player
+                        </Text>
+                        <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 11 }}>
+                          {mySupportedPlayerId ? '1/1 Picked ✓' : 'Tap player to support'}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                        <Text style={{ flex: 1, color: colors.textSecondary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }} numberOfLines={1}>
+                          {teamAName}
+                        </Text>
+                        <Text style={{ flex: 1, textAlign: 'right', color: colors.textSecondary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }} numberOfLines={1}>
+                          {teamBName}
+                        </Text>
+                      </View>
+                      {(() => {
+                        const listA = match?.playingXI?.teamA || [];
+                        const listB = match?.playingXI?.teamB || [];
+                        const rowCount = Math.max(listA.length, listB.length);
+                        return Array.from({ length: rowCount }).map((_, idx) => {
+                          const pA = listA[idx];
+                          const pB = listB[idx];
+                          const renderCell = (p, alignRight) => {
+                            if (!p) return <View style={{ flex: 1 }} />;
+                            const pid = String(p?._id || p?.player?._id || p);
+                            const pName = p?.name || p?.player?.name || 'Player';
+                            const pPhoto = p?.photo || p?.player?.photo;
+                            const isPicked = mySupportedPlayerId === pid;
+                            return (
+                              <TouchableOpacity
+                                activeOpacity={0.75}
+                                disabled={!!mySupportedPlayerId || isEnded || supportLoading}
+                                onPress={() => handleSupportPlayer(pid)}
+                                style={{
+                                  flex: 1,
+                                  flexDirection: alignRight ? 'row-reverse' : 'row',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  opacity: mySupportedPlayerId && !isPicked ? 0.45 : 1,
+                                }}
+                              >
+                                <View
+                                  style={{
+                                    width: 34,
+                                    height: 34,
+                                    borderRadius: 17,
+                                    borderWidth: 2,
+                                    borderColor: isPicked ? colors.primary : colors.border,
+                                    overflow: 'hidden',
+                                    backgroundColor: colors.primaryAlpha20,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  {pPhoto ? (
+                                    <Image source={{ uri: getImageUrl(pPhoto) }} style={{ width: '100%', height: '100%' }} />
+                                  ) : (
+                                    <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 11 }}>
+                                      {pName.slice(0, 2).toUpperCase()}
+                                    </Text>
+                                  )}
+                                </View>
+                                <View style={{ flex: 1, flexDirection: alignRight ? 'row-reverse' : 'row', alignItems: 'center' }}>
+                                  <Text
+                                    style={{
+                                      flexShrink: 1,
+                                      textAlign: alignRight ? 'right' : 'left',
+                                      color: isPicked ? colors.primary : colors.textPrimary,
+                                      fontFamily: isPicked ? Typography.fontFamily.bold : Typography.fontFamily.medium,
+                                      fontSize: 12,
+                                    }}
+                                    numberOfLines={1}
+                                  >
+                                    {pName}
+                                  </Text>
+                                  {isPlayerGold(p) && (
+                                    <VerifiedBadge isGold={true} size={12} style={{ marginLeft: alignRight ? 0 : 4, marginRight: alignRight ? 4 : 0 }} />
+                                  )}
+                                </View>
+                              </TouchableOpacity>
+                            );
+                          };
+                          return (
+                            <View
+                              key={idx}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                paddingVertical: 8,
+                                borderBottomWidth: 1,
+                                borderBottomColor: colors.border,
+                                gap: 10,
+                              }}
+                            >
+                              {renderCell(pA, false)}
+                              <View style={{ width: 1, height: 24, backgroundColor: colors.border }} />
+                              {renderCell(pB, true)}
+                            </View>
+                          );
+                        });
+                      })()}
+                    </View>
+                    )}
+                  </ScrollView>
+                );
+              })()}
               {item === 'Comms' && renderCommentary()}
               {item === 'Squads' && renderSquads()}
               {item === 'Analysis' && renderAnalysis()}
@@ -6959,7 +7423,12 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     </View>
                   )}
                   <View style={styles.ppmProfileInfo}>
-                    <Text style={styles.ppmPlayerName} numberOfLines={1}>{previewPlayerName}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.ppmPlayerName, { flexShrink: 1 }]} numberOfLines={1}>{previewPlayerName}</Text>
+                      {!!(playerPreviewStats?.career !== undefined ? playerPreviewStats.career.isGoldVerified : isPlayerGold(selectedPlayerPreview)) && (
+                        <VerifiedBadge isGold={true} size={15} />
+                      )}
+                    </View>
                     <Text style={styles.ppmTeamRole} numberOfLines={1}>
                       {previewPlayerTeam ? `${previewPlayerTeam} • ` : ''}{selectedPlayerPreview.playingRole || selectedPlayerPreview.role || playerPreviewStats?.playingRole || 'Player'}
                     </Text>
@@ -7316,7 +7785,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         shareUrl={`https://www.scoreverse.in/match/${cleanMatchId}`}
       >
         {activePosterType === 'summary' && <MatchSummaryPoster liveState={liveState} />}
-        {activePosterType === 'motm' && <MotmPoster liveState={liveState} mvp={resolvedMvp} />}
+        {activePosterType === 'motm' && <MotmPoster liveState={liveState} mvp={resolvedMvp} isGold={isPlayerGold(resolvedMvp)} />}
         {activePosterType === 'aiReport' && <AiReportPoster liveState={liveState} aiReport={aiReport} />}
       </SharePreviewModal>
 

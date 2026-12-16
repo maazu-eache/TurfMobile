@@ -230,18 +230,21 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
       setLoading(false);
     } catch (error) {
       setLoading(false);
-      const msg =
+      const raw = String(
         error?.response?.data?.message ||
         error?.description ||
         error?.error?.description ||
-        error?.message;
-      // Razorpay user cancellation on Android uses code 0/2 with "Payment Cancelled"
+        error?.message ||
+        ''
+      );
       const isCancelled =
-        error?.code === 0 &&
-        typeof error?.description === 'string' &&
-        error.description.toLowerCase().includes('cancel');
-      if (!isCancelled) {
-        showCustomAlert('Payment Failed', msg || 'Could not open payment gateway. Please try again.');
+        error?.code === 0 ||
+        raw.includes('payment_authentication') ||
+        raw.toLowerCase().includes('cancel');
+      if (isCancelled) {
+        showCustomAlert('Payment Cancelled', 'You cancelled the payment. Please try again when ready.');
+      } else {
+        showCustomAlert('Payment Failed', error?.response?.data?.message || 'Could not complete payment. Please try again.');
       }
     }
   };

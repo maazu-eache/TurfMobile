@@ -126,7 +126,7 @@ const CustomNumberDropdown = ({ label, value, options, onChangeText, styles, col
   );
 };
 
-const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
+const EditTournamentModal = ({ visible, onClose, tournament, auctionDetails, onRefresh }) => {
   const { colors, shadows, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const safeBottom = Math.max(insets?.bottom || 0, Platform.OS === 'ios' ? 24 : 16);
@@ -136,7 +136,8 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
     tournament?.tournamentType === 'Auction' ||
     tournament?.isAuctionTournament === true ||
     tournament?.type === 'auction' ||
-    !!tournament?.auctionDetails;
+    !!tournament?.auctionDetails ||
+    !!auctionDetails;
 
   const [form, setForm] = useState({
     name: '',
@@ -160,6 +161,9 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
     startDate: '',
     endDate: '',
     registrationDeadline: '',
+    registrationStartDate: '',
+    registrationEndDate: '',
+    auctionDate: '',
     organizerName: '',
     organizerMobile: ''
   });
@@ -178,13 +182,23 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
     if (tournament && visible) {
       const formatDate = d => {
         if (!d) return '';
+        const str = String(d).trim();
+        const isoPrefix = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (isoPrefix) {
+          return `${isoPrefix[3]}/${isoPrefix[2]}/${isoPrefix[1]}`;
+        }
         const date = new Date(d);
         if (isNaN(date.getTime())) return '';
-        const day = String(date.getDate()).padStart(2, '0');
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const year = date.getFullYear();
+        const day = String(date.getUTCDate()).padStart(2, '0');
+        const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+        const year = date.getUTCFullYear();
         return `${day}/${month}/${year}`;
       };
+
+      const aucMeta = auctionDetails || tournament.auctionDetails || {};
+      const resolvedRegStart = tournament.registrationStartDate || aucMeta.registrationStartDate;
+      const resolvedRegEnd = tournament.registrationEndDate || aucMeta.registrationEndDate || tournament.registrationDeadline;
+      const resolvedAuctionDate = tournament.auctionDate || aucMeta.auctionDate;
 
       setForm({
         name: tournament.name || '',
@@ -207,7 +221,10 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
         thirdPrize: tournament.thirdPrize !== undefined && tournament.thirdPrize !== null ? tournament.thirdPrize.toString() : '',
         startDate: formatDate(tournament.startDate),
         endDate: formatDate(tournament.endDate),
-        registrationDeadline: formatDate(tournament.registrationDeadline),
+        registrationDeadline: formatDate(tournament.registrationDeadline || resolvedRegEnd),
+        registrationStartDate: formatDate(resolvedRegStart),
+        registrationEndDate: formatDate(resolvedRegEnd),
+        auctionDate: formatDate(resolvedAuctionDate),
         organizerName: tournament.organizerName || '',
         organizerMobile: tournament.organizerMobile || ''
       });
@@ -223,7 +240,7 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
         }
       }).catch(console.error);
     }
-  }, [tournament, visible]);
+  }, [tournament, auctionDetails, visible]);
 
   const handleChange = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
@@ -286,9 +303,14 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
         const day = parseInt(parts[0], 10);
         const month = parseInt(parts[1], 10) - 1;
         const year = parseInt(parts[2], 10);
-        const d = new Date(year, month, day);
+        const d = new Date(Date.UTC(year, month, day));
         if (!isNaN(d.getTime())) return d.toISOString();
       }
+    }
+    const isoMatch = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoMatch) {
+      const d = new Date(Date.UTC(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10)));
+      if (!isNaN(d.getTime())) return d.toISOString();
     }
     const d = new Date(dateStr);
     return !isNaN(d.getTime()) ? d.toISOString() : undefined;
@@ -317,6 +339,19 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
       return;
     }
 
+    if (isAuction) {
+      if (!form.registrationEndDate || !form.auctionDate) {
+        showCustomAlert('Error', 'Registration End Date and Auction Date are required for Auction tournaments.');
+        return;
+      }
+      const regEndISO = parseDateToISO(form.registrationEndDate);
+      const aucISO = parseDateToISO(form.auctionDate);
+      if (regEndISO && aucISO && new Date(aucISO) <= new Date(regEndISO)) {
+        showCustomAlert('Error', 'Auction date must be at least one day after registration closes.');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       const finalRules = [...rules];
@@ -343,7 +378,12 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
         thirdPrize: form.thirdPrize !== '' ? parseInt(form.thirdPrize, 10) : 0,
         startDate: parseDateToISO(form.startDate),
         endDate: parseDateToISO(form.endDate),
-        registrationDeadline: parseDateToISO(form.registrationDeadline),
+        registrationDeadline: parseDateToISO(isAuction ? (form.registrationEndDate || form.registrationDeadline) : form.registrationDeadline),
+        ...(isAuction ? {
+          registrationStartDate: parseDateToISO(form.registrationStartDate),
+          registrationEndDate: parseDateToISO(form.registrationEndDate),
+          auctionDate: parseDateToISO(form.auctionDate),
+        } : {}),
         organizerName: form.organizerName,
         organizerMobile: form.organizerMobile,
         rules: finalRules.join('\n')
@@ -594,15 +634,37 @@ const EditTournamentModal = ({ visible, onClose, tournament, onRefresh }) => {
             </View>
 
             {isAuction && (
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Registration Deadline</Text>
-                <TouchableOpacity style={styles.datePickerBtn} onPress={() => openDatePicker('registrationDeadline')}>
-                  <Text style={[styles.datePickerText, !form.registrationDeadline && { color: colors.textTertiary }]}>
-                    {form.registrationDeadline || 'DD/MM/YYYY'}
-                  </Text>
-                  <Icon name="calendar" size={16} color={colors.textTertiary} />
-                </TouchableOpacity>
-              </View>
+              <>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Registration Start Date</Text>
+                  <TouchableOpacity style={styles.datePickerBtn} onPress={() => openDatePicker('registrationStartDate')}>
+                    <Text style={[styles.datePickerText, !form.registrationStartDate && { color: colors.textTertiary }]}>
+                      {form.registrationStartDate || 'DD/MM/YYYY'}
+                    </Text>
+                    <Icon name="calendar" size={16} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Registration End Date</Text>
+                  <TouchableOpacity style={styles.datePickerBtn} onPress={() => openDatePicker('registrationEndDate')}>
+                    <Text style={[styles.datePickerText, !form.registrationEndDate && { color: colors.textTertiary }]}>
+                      {form.registrationEndDate || 'DD/MM/YYYY'}
+                    </Text>
+                    <Icon name="calendar" size={16} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Auction Date</Text>
+                  <TouchableOpacity style={styles.datePickerBtn} onPress={() => openDatePicker('auctionDate')}>
+                    <Text style={[styles.datePickerText, !form.auctionDate && { color: colors.textTertiary }]}>
+                      {form.auctionDate || 'DD/MM/YYYY'}
+                    </Text>
+                    <Icon name="calendar" size={16} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                </View>
+              </>
             )}
 
             {/* Entry Fee */}

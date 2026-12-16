@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ActivityIndicator, Modal, TextInput, ScrollView,
@@ -14,12 +14,36 @@ import { showCustomAlert } from '../../../components/CustomAlert';
 import moment from 'moment';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 
+const SETTLEMENT_PAGE_LIMIT = 25;
+
+const dedupeById = (prev, next) => {
+  const seen = new Set(prev.map((item) => String(item?._id || '')));
+  const merged = [...prev];
+  for (const item of next) {
+    const id = item?._id ? String(item._id) : '';
+    if (!id || !seen.has(id)) {
+      if (id) seen.add(id);
+      merged.push(item);
+    }
+  }
+  return merged;
+};
+
 const AdminSettlementsScreen = ({ navigation }) => {
   const { colors, isDark, shadows } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark, shadows), [colors, isDark, shadows]);
   const [tab, setTab] = useState('requests');
   const [requests, setRequests] = useState([]);
-  const [wallets, setWallets] = useState([]);
+  const [turfWallets, setTurfWallets] = useState([]);
+  const [orgWallets, setOrgWallets] = useState([]);
+  const [pageMeta, setPageMeta] = useState({
+    requests: { page: 1, hasNext: false, total: 0, loadingMore: false },
+    turf: { page: 1, hasNext: false, total: 0, loadingMore: false },
+    organizer: { page: 1, hasNext: false, total: 0, loadingMore: false },
+  });
+  const pageMetaRef = useRef(pageMeta);
+  pageMetaRef.current = pageMeta;
+  const inFlightRef = useRef({});
   const [loading, setLoading] = useState(true);
 
   const [selectedReq, setSelectedReq] = useState(null);
@@ -30,25 +54,71 @@ const AdminSettlementsScreen = ({ navigation }) => {
 
   useFocusEffect(
     useCallback(() => {
-      fetchData();
+      fetchData(tab, 1, false);
     }, [tab])
   );
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (targetTab = tab, pageNum = 1, append = false) => {
+    if (append && inFlightRef.current[targetTab]) return;
+    inFlightRef.current[targetTab] = true;
+    if (append) {
+      setPageMeta((prev) => ({
+        ...prev,
+        [targetTab]: { ...prev[targetTab], loadingMore: true },
+      }));
+    } else {
+      setLoading(true);
+    }
     try {
-      if (tab === 'requests') {
-        const res = await api.get('/admin/settlements');
-        setRequests(res.data?.data || []);
+      let res;
+      if (targetTab === 'requests') {
+        res = await api.get('/admin/settlements', {
+          params: { page: pageNum, limit: SETTLEMENT_PAGE_LIMIT },
+        });
       } else {
-        const res = await api.get('/admin/owner-wallets');
-        setWallets(res.data?.data || []);
+        res = await api.get('/admin/owner-wallets', {
+          params: {
+            walletType: targetTab,
+            page: pageNum,
+            limit: SETTLEMENT_PAGE_LIMIT,
+          },
+        });
       }
+      const nextItems = Array.isArray(res.data?.data) ? res.data.data : [];
+      const p = res.data?.pagination || res.data?.meta || {};
+      const setter =
+        targetTab === 'requests'
+          ? setRequests
+          : targetTab === 'turf'
+            ? setTurfWallets
+            : setOrgWallets;
+
+      setter((prev) => (append ? dedupeById(prev, nextItems) : nextItems));
+      setPageMeta((prev) => ({
+        ...prev,
+        [targetTab]: {
+          page: Number(p.page || pageNum),
+          hasNext: Boolean(p.hasNext),
+          total: Number.isFinite(Number(p.total)) ? Number(p.total) : nextItems.length,
+          loadingMore: false,
+        },
+      }));
     } catch (err) {
-      showCustomAlert('Error', 'Failed to fetch data.');
+      if (!append) showCustomAlert('Error', 'Failed to fetch data.');
+      setPageMeta((prev) => ({
+        ...prev,
+        [targetTab]: { ...prev[targetTab], loadingMore: false },
+      }));
     } finally {
+      inFlightRef.current[targetTab] = false;
       setLoading(false);
     }
+  };
+
+  const handleLoadMore = () => {
+    const m = pageMetaRef.current[tab];
+    if (!m || !m.hasNext || m.loadingMore || inFlightRef.current[tab]) return;
+    fetchData(tab, (m.page || 1) + 1, true);
   };
 
   const handleProcessAction = async () => {
@@ -274,23 +344,43 @@ const AdminSettlementsScreen = ({ navigation }) => {
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
-      ) : (
-        <FlatList
-          data={tab === 'requests' ? requests : (tab === 'turf' ? wallets.filter(w => w.businessName !== 'Tournament Organizer') : wallets.filter(w => w.businessName === 'Tournament Organizer'))}
-          keyExtractor={item => item._id}
-          renderItem={tab === 'requests' ? renderRequest : renderWallet}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={
-            <View style={styles.emptyWrap}>
-              <Icon name={tab === 'requests' ? 'bank-transfer-out' : 'wallet-outline'} size={48} color={Colors.textTertiary} />
-              <Text style={styles.emptyTitle}>Nothing here yet</Text>
-              <Text style={styles.emptySubtitle}>
-                {tab === 'requests' ? 'No withdrawal requests found.' : `No ${tab === 'turf' ? 'Turf Owner' : 'Organizer'} wallets found.`}
-              </Text>
-            </View>
-          }
-        />
-      )}
+      ) : (() => {
+        const listData = tab === 'requests' ? requests : tab === 'turf' ? turfWallets : orgWallets;
+        const m = pageMeta[tab];
+        return (
+          <FlatList
+            data={listData}
+            keyExtractor={item => item._id}
+            renderItem={tab === 'requests' ? renderRequest : renderWallet}
+            contentContainerStyle={styles.list}
+            onEndReached={handleLoadMore}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={
+              m?.loadingMore ? (
+                <View style={styles.paginationFooter}>
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <Text style={styles.paginationFooterText}>Loading more records...</Text>
+                </View>
+              ) : listData.length > 0 && m?.total > 0 ? (
+                <View style={styles.paginationFooter}>
+                  <Text style={styles.paginationFooterText}>
+                    Showing {listData.length} of {m.total} {m.hasNext ? '• Scroll for more' : '• All loaded'}
+                  </Text>
+                </View>
+              ) : null
+            }
+            ListEmptyComponent={
+              <View style={styles.emptyWrap}>
+                <Icon name={tab === 'requests' ? 'bank-transfer-out' : 'wallet-outline'} size={48} color={Colors.textTertiary} />
+                <Text style={styles.emptyTitle}>Nothing here yet</Text>
+                <Text style={styles.emptySubtitle}>
+                  {tab === 'requests' ? 'No withdrawal requests found.' : `No ${tab === 'turf' ? 'Turf Owner' : 'Organizer'} wallets found.`}
+                </Text>
+              </View>
+            }
+          />
+        );
+      })()}
 
       {/* Action Modal */}
       <Modal visible={!!selectedReq} animationType="fade" transparent>
@@ -499,6 +589,8 @@ const createStyles = (colors, isDark, shadows) => StyleSheet.create({
   cancelBtnText: { color: Colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 },
   submitBtn: { flex: 2, padding: 14, borderRadius: BorderRadius.md, justifyContent: 'center', alignItems: 'center' },
   submitBtnText: { color: '#fff', fontFamily: Typography.fontFamily.bold, fontSize: 14 },
+  paginationFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
+  paginationFooterText: { fontSize: 12, fontFamily: Typography.fontFamily.medium, color: Colors.textTertiary },
 });
 
 export default AdminSettlementsScreen;

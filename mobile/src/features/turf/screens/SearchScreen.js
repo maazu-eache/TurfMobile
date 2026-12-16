@@ -1,5 +1,6 @@
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeContext';
 import {
@@ -528,7 +529,10 @@ const SortChip = ({ label, icon, active, onPress }) => (
           )
         }
         <View style={styles.playerMeta}>
-          <Text style={styles.playerName} numberOfLines={1}>{item.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[styles.playerName, { flexShrink: 1 }]} numberOfLines={1}>{item.name}</Text>
+            <VerifiedBadge isGold={!!item?.career?.isGoldVerified} size={15} />
+          </View>
           <Text style={styles.playerRole} numberOfLines={1}>{item.playingRole || 'Cricket Player'} · {item.locationObj?.name || item.location || item.city || item.userId?.city || '—'}</Text>
           <View style={styles.playerStats}>
             <StatChip icon="account-group" label={`${item.followers?.length || 0} Followers`} />

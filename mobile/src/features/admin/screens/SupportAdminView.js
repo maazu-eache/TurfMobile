@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {  View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, TextInput, Modal, Image, ScrollView , Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -9,11 +9,20 @@ import { useTheme } from '../../../theme/ThemeContext';
 import { formatISTDateTime } from '../../../utils/dateFormatter';
 import { showCustomAlert } from '../../../components/CustomAlert';
 
+const SUPPORT_PAGE_LIMIT = 25;
+
 export default function SupportAdminView({ navigation, onStatusChanged }) {
   const { colors, isDark, shadows } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark, shadows), [colors, isDark, shadows]);
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [activeSearch, setActiveSearch] = useState('');
+  const inFlightRef = useRef(false);
+  const didMountSearchRef = useRef(false);
   const [activeTab, setActiveTab] = useState('open'); // 'open', 'in_progress', 'resolved', 'closed'
   const [search, setSearch] = useState('');
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -33,23 +42,60 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
     return `Hello ${name},\n\nWe are currently reviewing a support ticket dispute regarding your match (${matchName}).\n\nAs a key stakeholder (player, scorer, or organizer) of this match, please reply directly to this email with proof of the match. You can provide a screenshot from the app itself, written statements, or photos of physical scorecard sheets to help us verify and resolve this dispute.`;
   };
 
-  const fetchTickets = async () => {
+  const fetchTickets = async (pageNum = 1, append = false, searchTerm = search) => {
+    if (append && inFlightRef.current) return;
+    inFlightRef.current = true;
+    const trimmedSearch = String(searchTerm || '').trim();
     try {
-      setLoading(true);
-      const res = await api.get(`/admin/support?status=${activeTab}`);
-      setTickets(res.data.data || []);
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+      const res = await api.get('/admin/support', {
+        params: {
+          status: activeTab,
+          page: pageNum,
+          limit: SUPPORT_PAGE_LIMIT,
+          ...(trimmedSearch ? { search: trimmedSearch } : {}),
+        },
+      });
+      const nextItems = Array.isArray(res.data?.data) ? res.data.data : [];
+      const p = res.data?.pagination || res.data?.meta || {};
+      setTickets((prev) => {
+        if (!append) return nextItems;
+        const seen = new Set(prev.map((t) => String(t?._id || '')));
+        return [...prev, ...nextItems.filter((t) => !t?._id || !seen.has(String(t._id)))];
+      });
+      setPage(Number(p.page || pageNum));
+      setHasNext(Boolean(p.hasNext));
+      setTotal(Number.isFinite(Number(p.total)) ? Number(p.total) : nextItems.length);
+      setActiveSearch(trimmedSearch.toLowerCase());
     } catch (err) {
       console.error('Error fetching admin tickets:', err);
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
   };
 
   useFocusEffect(
     useCallback(() => {
-      fetchTickets();
+      fetchTickets(1, false, search);
     }, [activeTab])
   );
+
+  useEffect(() => {
+    if (!didMountSearchRef.current) {
+      didMountSearchRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchTickets(1, false, search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const handleUpdateStatus = (ticketId, newStatus) => {
     if (newStatus === 'resolved' || newStatus === 'closed') {
@@ -221,11 +267,14 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
     );
   };
 
-  const filteredTickets = tickets.filter(t => 
-    t.subject.toLowerCase().includes(search.toLowerCase()) || 
-    (t.email || '').toLowerCase().includes(search.toLowerCase()) ||
-    (t.creatorName || t.createdBy?.name || t.createdBy?.businessName || '').toLowerCase().includes(search.toLowerCase())
-  );
+  const q = search.toLowerCase().trim();
+  const filteredTickets = activeSearch === q
+    ? tickets
+    : tickets.filter(t =>
+        (t.subject || '').toLowerCase().includes(q) ||
+        (t.email || '').toLowerCase().includes(q) ||
+        (t.creatorName || t.createdBy?.name || t.createdBy?.businessName || '').toLowerCase().includes(q)
+      );
 
   const renderTicket = ({ item }) => {
     const rawName = item.creatorName || item.createdBy?.name || item.createdBy?.userId?.name || item.createdBy?.businessName;
@@ -342,6 +391,22 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
           keyExtractor={item => item._id}
           renderItem={renderTicket}
           contentContainerStyle={styles.list}
+          onEndReached={() => hasNext && !loadingMore && fetchTickets(page + 1, true, search)}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            loadingMore ? (
+              <View style={styles.paginationFooter}>
+                <ActivityIndicator size="small" color={Colors.primary} />
+                <Text style={styles.paginationFooterText}>Loading more tickets...</Text>
+              </View>
+            ) : filteredTickets.length > 0 && total > 0 ? (
+              <View style={styles.paginationFooter}>
+                <Text style={styles.paginationFooterText}>
+                  Showing {filteredTickets.length} of {total} {hasNext ? '• Scroll for more' : '• All loaded'}
+                </Text>
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Icon name="ticket-outline" size={60} color={Colors.textSecondary} />
@@ -873,4 +938,6 @@ const createStyles = (colors, isDark, shadows) => StyleSheet.create({
   recipientTitle: { color: isDark ? '#FFD400' : colors.primaryDark, fontFamily: Typography.fontFamily.bold, fontSize: 13, marginBottom: 4 },
   recipientDetail: { color: colors.textSecondary, fontFamily: Typography.fontFamily.regular, fontSize: 12, marginBottom: 2 },
   modalInput: { backgroundColor: colors.surfaceVariant, color: colors.textPrimary, borderRadius: 8, borderWidth: 1, borderColor: colors.border, padding: 12, fontSize: 14, textAlignVertical: 'top', height: 120 },
+  paginationFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
+  paginationFooterText: { color: colors.textTertiary, fontSize: 12, fontFamily: Typography.fontFamily.medium },
 });

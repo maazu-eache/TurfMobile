@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   ActivityIndicator, Image, Modal, FlatList, Platform, ToastAndroid, Dimensions,
@@ -691,7 +692,10 @@ const PlayerDetailScreen = ({ navigation, route }) => {
             {/* ── bottom content block ── */}
             <View style={styles.heroOverlayContent}>
               {/* Name */}
-              <Text style={styles.heroName}>{viewedPlayer.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={styles.heroName}>{viewedPlayer.name}</Text>
+                <VerifiedBadge isGold={!!viewedPlayer?.career?.isGoldVerified} size={20} />
+              </View>
 
               {/* Clean Meta Info Row (Role • Batting Style • Bowling Style) */}
               <View style={styles.heroMetaRow}>

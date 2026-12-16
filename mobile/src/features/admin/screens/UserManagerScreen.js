@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ActivityIndicator, RefreshControl, TextInput, Modal
@@ -19,11 +19,20 @@ const roleColor = (role, colors, isDark) => {
   }
 };
 
+const USER_PAGE_LIMIT = 25;
+
 const UserManagerScreen = ({ navigation }) => {
   const { colors, isDark, shadows } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark, shadows), [colors, isDark, shadows]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [activeSearch, setActiveSearch] = useState('');
+  const inFlightRef = useRef(false);
+  const didMountSearchRef = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState(null);
@@ -122,23 +131,57 @@ const UserManagerScreen = ({ navigation }) => {
     );
   };
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (pageNum = 1, append = false, searchTerm = '') => {
+    if (append && inFlightRef.current) return;
+    inFlightRef.current = true;
+    const trimmedSearch = String(searchTerm || '').trim();
+    if (append) setLoadingMore(true);
     try {
-      const res = await api.get('/admin/users?limit=200');
-      setUsers(res.data?.data?.items || res.data?.data || []);
+      const res = await api.get('/admin/users', {
+        params: {
+          page: pageNum,
+          limit: USER_PAGE_LIMIT,
+          ...(trimmedSearch ? { search: trimmedSearch } : {}),
+        },
+      });
+      const nextItems = res.data?.data?.items || res.data?.data || [];
+      const arr = Array.isArray(nextItems) ? nextItems : [];
+      const p = res.data?.pagination || res.data?.meta || {};
+      setUsers((prev) => {
+        if (!append) return arr;
+        const seen = new Set(prev.map((u) => String(u?._id || '')));
+        return [...prev, ...arr.filter((u) => !u?._id || !seen.has(String(u._id)))];
+      });
+      setPage(Number(p.page || pageNum));
+      setHasNext(Boolean(p.hasNext));
+      setTotalUsers(Number.isFinite(Number(p.total)) ? Number(p.total) : arr.length);
+      setActiveSearch(trimmedSearch.toLowerCase());
     } catch (err) {
       showCustomAlert('Error', err.response?.data?.message || 'Failed to fetch users');
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { fetchData(1, false, ''); }, [fetchData]);
+
+  useEffect(() => {
+    if (!didMountSearchRef.current) {
+      didMountSearchRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchData(1, false, searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, fetchData]);
 
   const handleRefresh = () => {
     setRefreshing(true);
-    fetchData();
+    fetchData(1, false, searchQuery);
   };
 
   const handleToggleActive = (user) => {
@@ -173,15 +216,17 @@ const UserManagerScreen = ({ navigation }) => {
     );
   };
 
-  const filtered = users.filter(u => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      (u.name  && u.name.toLowerCase().includes(q)) ||
-      (u.email && u.email.toLowerCase().includes(q)) ||
-      (u.mobile && u.mobile.toLowerCase().includes(q))
-    );
-  });
+  const q = searchQuery.toLowerCase().trim();
+  const filtered = activeSearch === q
+    ? users
+    : users.filter(u => {
+        if (!q) return true;
+        return (
+          (u.name && u.name.toLowerCase().includes(q)) ||
+          (u.email && u.email.toLowerCase().includes(q)) ||
+          (u.mobile && u.mobile.toLowerCase().includes(q))
+        );
+      });
 
   const renderUserCard = ({ item }) => {
     const isSuspended = item.isDeleted || item.isSuspended || item.isDeactivated;
@@ -277,7 +322,7 @@ const UserManagerScreen = ({ navigation }) => {
             <Text style={styles.headerSubtitle}>View and manage platform accounts</Text>
           </View>
           <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{users.length}</Text>
+            <Text style={styles.countBadgeText}>{totalUsers || users.length}</Text>
           </View>
         </View>
 
@@ -309,6 +354,22 @@ const UserManagerScreen = ({ navigation }) => {
             keyExtractor={item => item._id}
             renderItem={renderUserCard}
             contentContainerStyle={styles.listContent}
+            onEndReached={() => hasNext && !loadingMore && fetchData(page + 1, true, searchQuery)}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={
+              loadingMore ? (
+                <View style={styles.paginationFooter}>
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <Text style={styles.paginationFooterText}>Loading more users...</Text>
+                </View>
+              ) : filtered.length > 0 && totalUsers > 0 ? (
+                <View style={styles.paginationFooter}>
+                  <Text style={styles.paginationFooterText}>
+                    Showing {filtered.length} of {totalUsers} {hasNext ? '• Scroll for more' : '• All loaded'}
+                  </Text>
+                </View>
+              ) : null
+            }
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />}
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
@@ -597,6 +658,18 @@ const createStyles = (colors, isDark, shadows) => StyleSheet.create({
     fontSize: 14,
     fontFamily: Typography.fontFamily.bold,
     color: isDark ? '#000' : '#FFF',
+  },
+  paginationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  paginationFooterText: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.medium,
+    color: Colors.textTertiary,
   },
 });
 

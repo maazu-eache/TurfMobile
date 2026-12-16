@@ -8,6 +8,7 @@ import MCIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import moment from 'moment';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import LinearGradient from '../../../components/SolidGradient';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import api, { getImageUrl, BASE_URL } from '../../../api/axios';
 import { useSelector } from 'react-redux';
 import socketService from '../../../services/socketService';
@@ -1121,7 +1122,10 @@ const TournamentDetailScreen = ({ route, navigation }) => {
           <View style={styles.organizerRow}>
             <Image source={{ uri: tournament.organizer.photo ? getImageUrl(tournament.organizer.photo) : 'https://via.placeholder.com/50' }} style={styles.organizerAvatar} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.teamName}>{tournament.organizer.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[styles.teamName, { flexShrink: 1 }]} numberOfLines={1}>{tournament.organizer.name}</Text>
+                <VerifiedBadge isGold={!!tournament.organizer?.isGoldVerified} size={14} />
+              </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
                 <Icon name="phone" size={12} color={colors.textTertiary} />
                 <Text style={[styles.teamSub, { marginLeft: 4 }]}>{tournament.organizer.mobile}</Text>
@@ -2588,7 +2592,11 @@ const TournamentDetailScreen = ({ route, navigation }) => {
         visible={showEditDetailsModal}
         onClose={() => setShowEditDetailsModal(false)}
         tournament={tournament}
-        onRefresh={fetchDashboard}
+        auctionDetails={auctionDetails}
+        onRefresh={async () => {
+          await fetchDashboard();
+          await fetchAuctionData();
+        }}
       />
 
       {/* Start Match Modal */}

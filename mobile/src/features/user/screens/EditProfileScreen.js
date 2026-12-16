@@ -11,6 +11,7 @@ import { updateUser } from '../../auth/authSlice';
 import { fetchMyPlayer } from '../../player/playerSlice';
 import { showCustomAlert } from '../../../components/CustomAlert';
 import ImageCropperModal from '../../../components/ImageCropperModal';
+import { validateUserName, validateManualGmail, isUnchangedOAuthEmail } from '../../../utils/validators';
 
 const EditProfileScreen = ({ navigation }) => {
   const { user } = useSelector((state) => state.auth);
@@ -45,17 +46,28 @@ const EditProfileScreen = ({ navigation }) => {
     }
   };
 
+  const nameValidation = useMemo(() => validateUserName(name), [name]);
+  const isOAuthUnchanged = useMemo(() => isUnchangedOAuthEmail(email, user), [email, user]);
+  const emailValidation = useMemo(
+    () => (isOAuthUnchanged ? { valid: true, value: email.trim().toLowerCase() } : validateManualGmail(email)),
+    [email, isOAuthUnchanged]
+  );
+
   const handleSave = async () => {
-    if (!name.trim()) {
-      showCustomAlert('Validation Error', 'Name cannot be empty');
+    if (!nameValidation.valid) {
+      showCustomAlert('Validation Error', nameValidation.message);
+      return;
+    }
+    if (!emailValidation.valid) {
+      showCustomAlert('Validation Error', emailValidation.message);
       return;
     }
 
     setIsLoading(true);
     try {
       const formData = new FormData();
-      formData.append('name', name.trim());
-      formData.append('email', email.trim());
+      formData.append('name', nameValidation.value);
+      formData.append('email', emailValidation.value);
       
       if (photo && photo.fileName) {
         formData.append('photo', {
@@ -122,6 +134,11 @@ const EditProfileScreen = ({ navigation }) => {
               placeholderTextColor={colors.textTertiary}
             />
           </View>
+          {name.length > 0 && !nameValidation.valid && (
+            <Text style={{ color: '#EF4444', fontSize: 11, fontFamily: Typography.fontFamily.medium, marginTop: 4, marginLeft: 4 }}>
+              {nameValidation.message}
+            </Text>
+          )}
         </View>
 
         <View style={styles.formGroup}>
@@ -152,6 +169,11 @@ const EditProfileScreen = ({ navigation }) => {
               autoCapitalize="none"
             />
           </View>
+          {email.length > 0 && !emailValidation.valid && (
+            <Text style={{ color: '#EF4444', fontSize: 11, fontFamily: Typography.fontFamily.medium, marginTop: 4, marginLeft: 4 }}>
+              {emailValidation.message}
+            </Text>
+          )}
         </View>
 
         <TouchableOpacity 

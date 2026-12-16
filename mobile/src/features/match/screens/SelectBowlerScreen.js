@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, Image, BackHandler, Modal, ScrollView, RefreshControl, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -382,7 +383,10 @@ const SelectBowlerScreen = ({ route, navigation }) => {
                 {/* Info */}
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                    <Text style={styles.playerName} numberOfLines={1}>{item.name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.playerName, { flexShrink: 1 }]} numberOfLines={1}>{item.name}</Text>
+                      <VerifiedBadge isGold={!!item?.career?.isGoldVerified} size={13} />
+                    </View>
                     {bowledOvers > 0 && (
                       <View style={styles.statsBadge}>
                         <Text style={styles.statsBadgeText}>{bowledWickets}W  {bowledRuns}R</Text>

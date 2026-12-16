@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Image, ImageBackground, FlatList, BackHandler, Share, ActivityIndicator, Platform } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -3055,7 +3056,10 @@ const LiveScorerScreen = ({ navigation, route }) => {
                                 </View>
                               )}
                               <View style={{ flex: 1 }}>
-                                <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{selected ? selected.name : 'Tap to Select Fielder'}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{selected ? selected.name : 'Tap to Select Fielder'}</Text>
+                            {!!selected?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={14} />}
+                          </View>
                               </View>
                               <Icon name="chevron-down" size={20} color={colors.textTertiary} />
                             </TouchableOpacity>

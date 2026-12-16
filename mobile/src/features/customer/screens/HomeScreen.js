@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import { useTheme } from '../../../theme/ThemeContext';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -15,6 +16,7 @@ import { Colors, Typography, Spacing, BorderRadius, Shadows } from '../../../the
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 import api, { getImageUrl } from '../../../api/axios';
 import NotificationBell from '../../../components/NotificationBell';
+import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
 import PlayerProfileCard from '../../../components/PlayerProfileCard';
 import AppUpdateBanner from '../../../components/common/AppUpdateBanner';
 import { toggleUserFavourite, setUserFavouriteStatus, logout, logoutLocal } from '../../auth/authSlice';
@@ -126,6 +128,23 @@ const HomeScreen = ({ navigation }) => {
   const { turfs, isLoading } = useSelector(s => s.turf);
   const { user, isAuthenticated } = useSelector(s => s.auth);
   const { myProfile } = useSelector(s => s.player || {});
+  const [unlockFromApi, setUnlockFromApi] = useState({ gold: null, fanList: null });
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    api.get('/players/me').then((res) => {
+      const p = res.data?.data || res.data;
+      setUnlockFromApi({
+        gold: !!p?.career?.isGoldVerified,
+        fanList: !!p?.career?.fanSupportUnlocked,
+      });
+    }).catch(() => {});
+  }, [isAuthenticated, myProfile]);
+  const isGoldUser = unlockFromApi.gold !== null
+    ? unlockFromApi.gold
+    : (myProfile?.career ? !!myProfile.career.isGoldVerified : !!user?.isGoldVerified);
+  const hasFanListUser = unlockFromApi.fanList !== null
+    ? unlockFromApi.fanList
+    : (myProfile?.career ? !!myProfile.career.fanSupportUnlocked : !!user?.fanSupportUnlocked);
   const [platformSettings, setPlatformSettings] = useState(null);
   const [dashboardStats, setDashboardStats] = useState({ bookings: 0, matches: 0, turfsNear: 0 });
   const [nearPlayers, setNearPlayers] = useState([]);
@@ -156,48 +175,40 @@ const HomeScreen = ({ navigation }) => {
 
   const fetchLiveMatches = async (city, lat, lng) => {
     try {
-      if (isAuthenticated) {
-        const nearbyParams = { filterType: 'nearby', status: 'live', limit: 10 };
-        if (lat && lng) {
-          nearbyParams.lat = lat;
-          nearbyParams.lng = lng;
-        } else if (city) {
-          nearbyParams.city = city;
-        }
-
-        const [nearbyRes, networkRes] = await Promise.allSettled([
-          api.get('/matches/my-matches', { params: nearbyParams }),
-          api.get('/matches/my-matches', { params: { filterType: 'network', status: 'live', limit: 10 } }),
-        ]);
-
-        const nearbyList = nearbyRes.status === 'fulfilled' ? (nearbyRes.value?.data?.data || []) : [];
-        const networkList = networkRes.status === 'fulfilled' ? (networkRes.value?.data?.data || []) : [];
-
-        // Deduplicate matches by _id
-        const combined = [...nearbyList, ...networkList];
-        const uniqueMatches = [];
-        const seenIds = new Set();
-        combined.forEach(m => {
-          const id = m?._id || m?.id;
-          if (id && !seenIds.has(String(id))) {
-            seenIds.add(String(id));
-            uniqueMatches.push(m);
-          }
-        });
-
-        setLiveMatches(uniqueMatches);
-      } else {
-        const params = { status: 'in_progress', limit: 10 };
-        if (lat && lng) {
-          params.lat = lat;
-          params.lng = lng;
-        } else if (city) {
-          params.city = city;
-        }
-        const res = await api.get('/matches', { params });
-        const list = res.data?.data || [];
-        setLiveMatches(list);
+      if (!isAuthenticated) {
+        setLiveMatches([]);
+        return;
       }
+
+      const nearbyParams = { filterType: 'nearby', status: 'live', limit: 10 };
+      if (lat && lng) {
+        nearbyParams.lat = lat;
+        nearbyParams.lng = lng;
+      } else if (city) {
+        nearbyParams.city = city;
+      }
+
+      const [nearbyRes, networkRes] = await Promise.allSettled([
+        api.get('/matches/my-matches', { params: nearbyParams }),
+        api.get('/matches/my-matches', { params: { filterType: 'network', status: 'live', limit: 10 } }),
+      ]);
+
+      const nearbyList = nearbyRes.status === 'fulfilled' ? (nearbyRes.value?.data?.data || []) : [];
+      const networkList = networkRes.status === 'fulfilled' ? (networkRes.value?.data?.data || []) : [];
+
+      // Deduplicate matches by _id
+      const combined = [...nearbyList, ...networkList];
+      const uniqueMatches = [];
+      const seenIds = new Set();
+      combined.forEach(m => {
+        const id = m?._id || m?.id;
+        if (id && !seenIds.has(String(id))) {
+          seenIds.add(String(id));
+          uniqueMatches.push(m);
+        }
+      });
+
+      setLiveMatches(uniqueMatches);
     } catch (err) {
       console.log('Error fetching live matches for banner:', err?.message);
     }
@@ -225,13 +236,20 @@ const HomeScreen = ({ navigation }) => {
 
       if (!isAuthenticated) return;
       fetchDashboardStats();
-      if (!myProfile && user) dispatch(fetchMyPlayer());
+      if (user) dispatch(fetchMyPlayer());
+      api.get('/players/me').then((res) => {
+        const p = res.data?.data || res.data;
+        setUnlockFromApi({
+          gold: !!p?.career?.isGoldVerified,
+          fanList: !!p?.career?.fanSupportUnlocked,
+        });
+      }).catch(() => {});
       fetchNearPlayers(city, lat, lng);
       const tp = { limit: 8, sort: '-rating' };
       if (lat && lng) { tp.lat = lat; tp.lng = lng; tp.radius = 50; }
       else if (city) { tp.city = city; }
       dispatch(fetchTurfs(tp));
-    }, [dispatch, isAuthenticated, user?._id, user?.city, user?.latitude, user?.longitude, myProfile])
+    }, [dispatch, isAuthenticated, user?._id, user?.city, user?.latitude, user?.longitude, isDark])
   );
 
   const onRefresh = async () => {
@@ -247,7 +265,14 @@ const HomeScreen = ({ navigation }) => {
         dispatch(fetchTurfs({ limit: 8, sort: '-rating' }));
       } else {
         await fetchDashboardStats();
-        if (!myProfile && user) dispatch(fetchMyPlayer());
+        if (user) dispatch(fetchMyPlayer());
+        api.get('/players/me').then((res) => {
+          const p = res.data?.data || res.data;
+          setUnlockFromApi({
+            gold: !!p?.career?.isGoldVerified,
+            fanList: !!p?.career?.fanSupportUnlocked,
+          });
+        }).catch(() => {});
         await fetchNearPlayers(city, lat, lng);
         const tp = { limit: 8, sort: '-rating' };
         if (lat && lng) { tp.lat = lat; tp.lng = lng; tp.radius = 50; }
@@ -367,6 +392,7 @@ const HomeScreen = ({ navigation }) => {
       <PlayerProfileCard
         image={photo ? getImageUrl(photo) : require('../../../../SportVerse.png')}
         playerName={item.name || item.userId?.name || 'Player'}
+        isGold={!!item?.career?.isGoldVerified}
         role={item.playingRole || 'Cricketer'}
         team={item.locationObj?.name || item.location || item.city || item.userId?.city || 'India'}
         matches={matches}
@@ -390,7 +416,10 @@ const HomeScreen = ({ navigation }) => {
           </TouchableOpacity>
 
           <View style={{ flex: 1, paddingLeft: 4 }}>
-            <Text style={styles.headerGreeting} numberOfLines={1} ellipsizeMode="tail">Hey, {user?.name?.split(' ')[0] || 'Cricketer'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+              <Text style={[styles.headerGreeting, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">Hey, {user?.name?.split(' ')[0] || 'Cricketer'}</Text>
+              <VerifiedBadge isGold={isGoldUser} size={16} />
+            </View>
           </View>
 
           <View style={styles.headerActions}>
@@ -461,7 +490,7 @@ const HomeScreen = ({ navigation }) => {
         </View>
 
         {/* ── LIVE MATCHES — Compact horizontal cards ── */}
-        {liveMatches?.length > 0 && (
+        {isAuthenticated && liveMatches?.length > 0 && (
           <View style={styles.liveMatchSection}>
             <View style={styles.liveMatchHeader}>
               <View style={styles.livePill}>
@@ -548,6 +577,14 @@ const HomeScreen = ({ navigation }) => {
             />
           </View>
         )}
+
+        <UpgradePromoBanner
+          hasGold={isGoldUser}
+          hasFanList={hasFanListUser}
+          navigation={navigation}
+          variant="hero"
+          context="home"
+        />
 
         {/* ── SECTION 2: BOOK A TURF ── */}
         <View style={styles.section}>
@@ -742,7 +779,10 @@ const HomeScreen = ({ navigation }) => {
                     </LinearGradient>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sidebarName} numberOfLines={1}>{user?.name || 'Cricketer'}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={[styles.sidebarName, { flexShrink: 1 }]} numberOfLines={1}>{user?.name || 'Cricketer'}</Text>
+                      <VerifiedBadge isGold={isGoldUser} size={15} />
+                    </View>
                     <View style={styles.sidebarCityRow}>
                       <Icon name="map-marker-outline" size={11} color={Colors.primary} />
                       <Text style={styles.sidebarCityTxt} numberOfLines={1}>

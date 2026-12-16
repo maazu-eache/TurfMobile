@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
   View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
   Modal, Pressable, Dimensions, ActivityIndicator,
@@ -192,7 +193,10 @@ const TournamentLeaderboard = ({ tournament, onShare }) => {
                 </View>
               </View>
               {isFirst && <MCIcon name="crown" size={18} color={RANK_COLORS[0]} style={{ marginBottom: 4 }} />}
-              <Text style={[styles.podiumName, isFirst && { fontSize: 14 }]} numberOfLines={1}>{player.name || 'Unknown'}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%' }}>
+                <Text style={[styles.podiumName, isFirst && { fontSize: 14 }, { flexShrink: 1 }]} numberOfLines={1}>{player.name || 'Unknown'}</Text>
+                <VerifiedBadge isGold={!!player?.career?.isGoldVerified} size={isFirst ? 13 : 12} />
+              </View>
               <Text style={styles.podiumTeam} numberOfLines={1}>{team.name || '-'}</Text>
               <View style={[styles.podiumStat, { borderColor: rankColor }]}>
                 <Text style={[styles.podiumStatValue, { color: rankColor }]}>{stat.value}</Text>
@@ -241,7 +245,10 @@ const TournamentLeaderboard = ({ tournament, onShare }) => {
             </View>
           )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.listName} numberOfLines={1}>{player.name || 'Unknown'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.listName, { flexShrink: 1 }]} numberOfLines={1}>{player.name || 'Unknown'}</Text>
+              <VerifiedBadge isGold={!!player?.career?.isGoldVerified} size={13} />
+            </View>
             <Text style={styles.listTeam} numberOfLines={1}>{team.name || '-'}</Text>
             {pills.length > 0 && (
               <View style={styles.pillRow}>
@@ -356,7 +363,10 @@ const TournamentLeaderboard = ({ tournament, onShare }) => {
                 style={styles.coverGradient}
               >
                 <View style={styles.coverNameRow}>
-                  <Text style={styles.coverName}>{previewPlayer?.player?.name || 'Unknown'}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={styles.coverName}>{previewPlayer?.player?.name || 'Unknown'}</Text>
+                    <VerifiedBadge isGold={!!previewPlayer?.player?.career?.isGoldVerified} size={14} />
+                  </View>
                   {previewPlayer?.team?.name ? (
                     <Text style={styles.coverTeam}>{previewPlayer.team.name}</Text>
                   ) : null}

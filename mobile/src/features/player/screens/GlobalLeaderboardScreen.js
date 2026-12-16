@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
+import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   Image, Modal, Animated, Dimensions, ScrollView, Platform,
@@ -250,13 +252,16 @@ const PodiumColumn = ({ player, rank, tab, ballType, statFilter, navigation, flo
       </View>
 
       {/* Name */}
-      <Text style={{
-        fontFamily: Typography.fontFamily.semiBold,
-        fontSize: isFirst ? 13 : 12,
-        color: S.white,
-        textAlign: 'center',
-        marginBottom: 2,
-      }} numberOfLines={1}>{player.name}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%', marginBottom: 2 }}>
+        <Text style={{
+          fontFamily: Typography.fontFamily.semiBold,
+          fontSize: isFirst ? 13 : 12,
+          color: S.white,
+          textAlign: 'center',
+          flexShrink: 1,
+        }} numberOfLines={1}>{player.name}</Text>
+        <VerifiedBadge isGold={!!player?.career?.isGoldVerified} size={isFirst ? 13 : 12} />
+      </View>
 
       {/* Stat */}
       <Text style={{
@@ -329,7 +334,10 @@ const ListRow = ({ item, rank, tab, ballType, statFilter, navigation, entryAnim 
 
         {/* Info */}
         <View style={styles.listInfo}>
-          <Text style={styles.listName} numberOfLines={1}>{item.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[styles.listName, { flexShrink: 1 }]} numberOfLines={1}>{item.name}</Text>
+            <VerifiedBadge isGold={!!item?.career?.isGoldVerified} size={13} />
+          </View>
           <Text style={styles.listRole}>{item.playingRole || 'Cricketer'}</Text>
           <View style={styles.subStatsRow}>
             {subs.map((s, i) => (
@@ -442,8 +450,10 @@ const SkeletonRow = () => {
   const insets     = useSafeAreaInsets();
   const safeTop    = Math.max(insets?.top || 0, Platform.OS === 'ios' ? 44 : 0);
   const safeBottom = Math.max(insets?.bottom || 0, Platform.OS === 'ios' ? 34 : 0);
-  const { globalLeaderboard, isLoading } = useSelector(s => s.player);
-  const { myProfile }                    = useSelector(s => s.player);
+  const { globalLeaderboard, isLoading, myProfile } = useSelector(s => s.player);
+  const user                                        = useSelector(s => s.auth?.user);
+  const isGoldUser = myProfile?.career ? !!myProfile.career.isGoldVerified : !!user?.isGoldVerified;
+  const hasFanList = myProfile?.career ? !!myProfile.career.fanSupportUnlocked : !!user?.fanSupportUnlocked;
   const myRank = globalLeaderboard.myRank;
 
   // FlatList ref for scroll-to-my-rank
@@ -563,6 +573,17 @@ const SkeletonRow = () => {
             navigation={navigation} floatAnim={floatAnim}
           />
         </Animated.View>
+      )}
+
+      {/* Gold / Fan List Promo Banner */}
+      {rest.length > 0 && (
+        <UpgradePromoBanner
+          hasGold={isGoldUser}
+          hasFanList={hasFanList}
+          navigation={navigation}
+          context="leaderboard"
+          containerStyle={{ marginHorizontal: 16, marginTop: 16 }}
+        />
       )}
 
       {/* Divider before list */}
@@ -708,9 +729,12 @@ const SkeletonRow = () => {
 
             {/* Info */}
             <View style={{ flex: 1 }}>
-              <Text style={styles.myRankName} numberOfLines={1}>
-                {myRank.player?.name || myProfile?.name || 'You'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[styles.myRankName, { flexShrink: 1 }]} numberOfLines={1}>
+                  {myRank.player?.name || myProfile?.name || 'You'}
+                </Text>
+                <VerifiedBadge isGold={!!(myRank.player?.career?.isGoldVerified || isGoldUser)} size={14} />
+              </View>
               <Text style={styles.myRankSub}>
                 {statLabel(activeTab, statFilter)}: {getMainStat(myRank.player, activeTab, activeBallType, statFilter)}
               </Text>

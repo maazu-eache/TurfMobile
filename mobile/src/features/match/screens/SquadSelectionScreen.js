@@ -1,5 +1,6 @@
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import React, { useState, useMemo } from 'react';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
   View,
   Text,
@@ -362,7 +363,10 @@ const SquadSelectionScreen = () => {
                 )}
               </View>
               <View style={styles.playerInfo}>
-                <Text style={styles.playerName}>{p.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={styles.playerName}>{p.name}</Text>
+                  <VerifiedBadge isGold={!!p?.career?.isGoldVerified} size={13} />
+                </View>
                 <Text style={styles.playerRole}>{item.role || 'Player'}</Text>
               </View>
 
@@ -452,7 +456,10 @@ const SquadSelectionScreen = () => {
                           </View>
                         )}
                         <View>
-                          <Text style={{ color: colors.textPrimary, fontSize: 14, fontFamily: Typography.fontFamily.medium }}>{p.name}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={{ color: colors.textPrimary, fontSize: 14, fontFamily: Typography.fontFamily.medium }}>{p.name}</Text>
+                            <VerifiedBadge isGold={!!p?.career?.isGoldVerified} size={13} />
+                          </View>
                           <Text style={{ color: colors.textTertiary, fontSize: 12 }}>{p.mobile}</Text>
                         </View>
                       </View>

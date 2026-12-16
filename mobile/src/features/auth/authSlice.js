@@ -304,7 +304,22 @@ const authSlice = createSlice({
       // resetPassword
       .addCase(resetPassword.pending, (state) => { state.isLoading = true; state.error = null; })
       .addCase(resetPassword.fulfilled, (state) => { state.isLoading = false; })
-      .addCase(resetPassword.rejected, (state, action) => { state.isLoading = false; state.error = action.payload; });
+      .addCase(resetPassword.rejected, (state, action) => { state.isLoading = false; state.error = action.payload; })
+      // keep Gold & Fan Support unlock flags synced from player profile fetches
+      .addCase('player/fetchMe/fulfilled', (state, action) => {
+        if (state.user && action.payload?.career) {
+          state.user.isGoldVerified = !!action.payload.career.isGoldVerified;
+          state.user.fanSupportUnlocked = !!action.payload.career.fanSupportUnlocked;
+        }
+      })
+      .addCase('player/update/fulfilled', (state, action) => {
+        if (state.user && action.payload) {
+          if (action.payload.name) state.user.name = action.payload.name;
+          const nextEmail = action.payload.email || action.payload.userId?.email;
+          if (nextEmail) state.user.email = nextEmail;
+          if (action.payload.photo) state.user.photo = action.payload.photo;
+        }
+      });
   },
 });
 

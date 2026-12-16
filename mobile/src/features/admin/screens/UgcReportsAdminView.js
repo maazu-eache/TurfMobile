@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Image, ScrollView, RefreshControl, TextInput, Modal } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -8,11 +8,18 @@ import { useTheme } from '../../../theme/ThemeContext';
 import { formatISTDateTime } from '../../../utils/dateFormatter';
 import { showCustomAlert } from '../../../components/CustomAlert';
 
+const UGC_PAGE_LIMIT = 25;
+
 export default function UgcReportsAdminView() {
   const { colors, isDark, shadows } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark, shadows), [colors, isDark, shadows]);
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
+  const [total, setTotal] = useState(0);
+  const inFlightRef = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('pending'); // 'pending', 'resolved'
   const [warningModalVisible, setWarningModalVisible] = useState(false);
@@ -60,31 +67,54 @@ export default function UgcReportsAdminView() {
     setWarningModalVisible(true);
   };
 
-  const fetchReports = async () => {
+  const fetchReports = async (pageNum = 1, append = false) => {
+    if (append && inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
-      if (!refreshing) setLoading(true);
-      const res = await api.get('/admin/ugc-reports');
+      if (append) {
+        setLoadingMore(true);
+      } else if (!refreshing) {
+        setLoading(true);
+      }
+      const res = await api.get('/admin/ugc-reports', {
+        params: {
+          status: activeTab,
+          page: pageNum,
+          limit: UGC_PAGE_LIMIT,
+        },
+      });
       if (res.data && res.data.success) {
-        setReports(res.data.data || []);
+        const nextItems = Array.isArray(res.data.data) ? res.data.data : [];
+        const p = res.data?.pagination || res.data?.meta || {};
+        setReports((prev) => {
+          if (!append) return nextItems;
+          const seen = new Set(prev.map((r) => String(r?._id || '')));
+          return [...prev, ...nextItems.filter((r) => !r?._id || !seen.has(String(r._id)))];
+        });
+        setPage(Number(p.page || pageNum));
+        setHasNext(Boolean(p.hasNext));
+        setTotal(Number.isFinite(Number(p.total)) ? Number(p.total) : nextItems.length);
       }
     } catch (err) {
       console.error('Error fetching UGC reports:', err);
       showCustomAlert('Error', 'Failed to fetch UGC reports.');
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
+      setLoadingMore(false);
       setRefreshing(false);
     }
   };
 
   useFocusEffect(
     useCallback(() => {
-      fetchReports();
+      fetchReports(1, false);
     }, [activeTab])
   );
 
   const handleRefresh = () => {
     setRefreshing(true);
-    fetchReports();
+    fetchReports(1, false);
   };
 
   const handleExecuteAction = (reportId, action, actionLabel) => {
@@ -286,6 +316,22 @@ export default function UgcReportsAdminView() {
           keyExtractor={item => item._id}
           renderItem={renderReport}
           contentContainerStyle={styles.list}
+          onEndReached={() => hasNext && !loadingMore && fetchReports(page + 1, true)}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            loadingMore ? (
+              <View style={styles.paginationFooter}>
+                <ActivityIndicator size="small" color={Colors.primary} />
+                <Text style={styles.paginationFooterText}>Loading more reports...</Text>
+              </View>
+            ) : filteredReports.length > 0 && total > 0 ? (
+              <View style={styles.paginationFooter}>
+                <Text style={styles.paginationFooterText}>
+                  Showing {filteredReports.length} of {total} {hasNext ? '• Scroll for more' : '• All loaded'}
+                </Text>
+              </View>
+            ) : null
+          }
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
           }
@@ -431,6 +477,18 @@ const createStyles = (colors, isDark, shadows) => StyleSheet.create({
   },
   resolvedActionText: {
     color: colors.textSecondary,
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 12,
+  },
+  paginationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  paginationFooterText: {
+    color: colors.textTertiary,
     fontFamily: Typography.fontFamily.medium,
     fontSize: 12,
   },

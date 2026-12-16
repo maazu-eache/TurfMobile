@@ -17,6 +17,7 @@ import { showCustomAlert } from '../../../components/CustomAlert';
 import LocationAutocomplete from '../../../components/LocationAutocomplete';
 import NotificationService from '../../../services/NotificationService';
 import { reset } from '../../../navigation/navigationRef';
+import { validateUserName, validateManualGmail } from '../../../utils/validators';
 
 const GoogleIcon = ({ size = 20 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -38,6 +39,24 @@ const GoogleIcon = ({ size = 20 }) => (
     />
   </Svg>
 );
+
+const TECHNICAL_AUTH_ERROR_RE = /\b(token|id[\s_-]?token|identity[\s_-]?token|access[\s_-]?token|refresh[\s_-]?token|jwt|nonce|kid|audience|client[\s_-]?id|developer_error|statuscodes?|econn\w*|syntaxerror|typeerror|axios|getaddrinfo|api error)\b|\bcode[:\s]*\d+\b/i;
+
+const getSafeAuthErrorMessage = (rawError, fallback = 'Unable to sign in right now. Please try again.') => {
+  const msg = typeof rawError === 'string' ? rawError : rawError?.message;
+  if (!msg || !msg.trim()) return fallback;
+  const trimmed = msg.trim();
+  if (/network|econn|timeout/i.test(trimmed)) {
+    return 'Network connection error. Please check your internet and try again.';
+  }
+  if (/play services/i.test(trimmed)) {
+    return 'Google Play Services is temporarily unavailable on this device.';
+  }
+  if (TECHNICAL_AUTH_ERROR_RE.test(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+};
 
 const LoginScreen = ({ navigation }) => {
   const { colors, shadows, isDark } = useTheme();
@@ -182,6 +201,23 @@ const LoginScreen = ({ navigation }) => {
     }
   }, [error, dispatch]);
 
+  const showAuthCancelledAlert = (provider) => {
+    showCustomAlert(
+      isLogin ? 'Sign-In Cancelled' : 'Sign-Up Cancelled',
+      isLogin
+        ? `${provider} sign-in was cancelled. You can try again anytime.`
+        : `${provider} sign-up was cancelled. You can try again anytime.`
+    );
+  };
+
+  const handleDismissOAuthSignup = (provider, closeModal) => {
+    closeModal(false);
+    showCustomAlert(
+      'Sign-Up Cancelled',
+      `${provider} sign-up was cancelled. Complete your profile whenever you're ready to continue.`
+    );
+  };
+
   const handleGoogleSignIn = async () => {
     if (!isLogin && !termsAccepted) {
       showCustomAlert('Terms & Conditions', 'Please accept the Terms of Service and Privacy Policy to register.');
@@ -199,10 +235,18 @@ const LoginScreen = ({ navigation }) => {
         // Ignore errors if already signed out
       }
       const userInfo = await GoogleSignin.signIn();
-      const idToken = userInfo.data?.idToken || userInfo.idToken;
+      if (userInfo?.type === 'cancelled') {
+        setGoogleLoading(false);
+        showAuthCancelledAlert('Google');
+        return;
+      }
+      const idToken = userInfo?.data?.idToken || userInfo?.idToken;
 
       if (!idToken) {
-        showCustomAlert('Error', 'Google ID token not found');
+        showCustomAlert(
+          'Sign-In Unavailable',
+          'Unable to complete Google sign-in right now. Please try again or use your email and password.'
+        );
         setGoogleLoading(false);
         return;
       }
@@ -233,20 +277,20 @@ const LoginScreen = ({ navigation }) => {
         if (errPayload.toLowerCase().includes('suspended') || errPayload.toLowerCase().includes('deactivated')) {
           handleSuspendedUser();
         } else {
-          showCustomAlert('Error', result.payload || 'Google Login failed');
+          showCustomAlert('Sign-In Failed', getSafeAuthErrorMessage(result.payload, 'Google sign-in could not be completed. Please try again.'));
         }
       }
     } catch (err) {
       if (err.code === statusCodes.SIGN_IN_CANCELLED) {
-        // User cancelled flow
+        showAuthCancelledAlert('Google');
       } else if (err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        showCustomAlert('Error', 'Google Play services not available');
+        showCustomAlert('Sign-In Unavailable', 'Google Play Services is required to sign in with Google.');
       } else {
         const errMsg = String(err.message || '');
         if (errMsg.toLowerCase().includes('suspended') || errMsg.toLowerCase().includes('deactivated')) {
           handleSuspendedUser();
         } else {
-          showCustomAlert('Error', err.message || 'Google Login failed');
+          showCustomAlert('Sign-In Failed', getSafeAuthErrorMessage(err, 'Google sign-in could not be completed. Please try again.'));
         }
       }
     } finally {
@@ -291,7 +335,7 @@ const LoginScreen = ({ navigation }) => {
         setShowGoogleSignupModal(false);
         handleSuspendedUser();
       } else {
-        showCustomAlert('Error', result.payload || 'Google Registration failed');
+        showCustomAlert('Sign-Up Failed', getSafeAuthErrorMessage(result.payload, 'Unable to complete registration. Please try again.'));
       }
     }
   };
@@ -322,7 +366,7 @@ const LoginScreen = ({ navigation }) => {
 
       if (!identityToken) {
         console.error('❌ 🍎 [RN AppleAuth] No identityToken returned in response');
-        showCustomAlert('Error', 'Apple Identity Token could not be retrieved.');
+        showCustomAlert('Sign-In Unavailable', 'Unable to complete Apple sign-in right now. Please try again.');
         setAppleLoading(false);
         return;
       }
@@ -363,7 +407,7 @@ const LoginScreen = ({ navigation }) => {
         if (errPayload.toLowerCase().includes('suspended') || errPayload.toLowerCase().includes('deactivated')) {
           handleSuspendedUser();
         } else {
-          showCustomAlert('Error', result.payload || 'Apple Login failed');
+          showCustomAlert('Sign-In Failed', getSafeAuthErrorMessage(result.payload, 'Apple sign-in could not be completed. Please try again.'));
         }
       }
     } catch (err) {
@@ -379,10 +423,10 @@ const LoginScreen = ({ navigation }) => {
         errMsg.toLowerCase().includes('cancelled');
 
       if (isCanceled) {
-        console.log('ℹ️ [AppleAuth] User cancelled or dismissed Apple Sign-In prompt.');
+        showAuthCancelledAlert('Apple');
       } else {
         console.warn('⚠️ [AppleAuth] Sign-In error:', err);
-        showCustomAlert('Error', err?.message || 'Sign in with Apple failed');
+        showCustomAlert('Sign-In Failed', getSafeAuthErrorMessage(err, 'Unable to sign in with Apple right now. Please try again.'));
       }
     } finally {
       setAppleLoading(false);
@@ -429,7 +473,7 @@ const LoginScreen = ({ navigation }) => {
         setShowAppleSignupModal(false);
         handleSuspendedUser();
       } else {
-        showCustomAlert('Error', result.payload || 'Apple Registration failed');
+        showCustomAlert('Sign-Up Failed', getSafeAuthErrorMessage(result.payload, 'Unable to complete registration. Please try again.'));
       }
     }
   };
@@ -462,13 +506,15 @@ const LoginScreen = ({ navigation }) => {
         if (errPayload.toLowerCase().includes('suspended') || errPayload.toLowerCase().includes('deactivated')) {
           handleSuspendedUser();
         } else {
-          showCustomAlert('Error', result.payload || 'Login failed');
+          showCustomAlert('Sign-In Failed', getSafeAuthErrorMessage(result.payload, 'Unable to sign in. Please check your credentials and try again.'));
         }
       }
     } else {
       if (!termsAccepted) return showCustomAlert('Terms & Conditions', 'Please accept the Terms of Service and Privacy Policy to register.');
-      if (!name.trim()) return showCustomAlert('Error', 'Please enter your full name');
-      if (!email.trim()) return showCustomAlert('Error', 'Please enter your email');
+      const nameCheck = validateUserName(name);
+      if (!nameCheck.valid) return showCustomAlert('Validation Error', nameCheck.message);
+      const emailCheck = validateManualGmail(email);
+      if (!emailCheck.valid) return showCustomAlert('Validation Error', emailCheck.message);
       if (!mobile.trim() || mobile.trim().length !== 10 || !/^\d+$/.test(mobile.trim())) {
         return showCustomAlert('Error', 'Please enter a valid 10-digit phone number');
       }
@@ -477,8 +523,8 @@ const LoginScreen = ({ navigation }) => {
       if (password.trim() !== confirmPassword.trim()) return showCustomAlert('Error', 'Passwords do not match');
 
       const result = await dispatch(registerWithPassword({
-        email: email.trim().toLowerCase(),
-        name: name.trim(),
+        email: emailCheck.value,
+        name: nameCheck.value,
         mobile: mobile.trim(),
         password: password.trim(),
         role: registerRole,
@@ -494,7 +540,7 @@ const LoginScreen = ({ navigation }) => {
           navigateByRole(payload.user);
         }
       } else if (registerWithPassword.rejected.match(result)) {
-        showCustomAlert('Error', result.payload || 'Registration failed');
+        showCustomAlert('Sign-Up Failed', getSafeAuthErrorMessage(result.payload, 'Unable to complete registration. Please try again.'));
       }
     }
   };
@@ -720,8 +766,18 @@ const LoginScreen = ({ navigation }) => {
             ) : (
               <>
                 {renderInput('name', 'account-outline', 'Full Name', name, setName, { autoCapitalize: 'words' })}
+                {name.length > 0 && !validateUserName(name).valid && (
+                  <Text style={{ color: '#EF4444', fontSize: 11, fontFamily: Typography.fontFamily.medium, marginTop: 4, marginLeft: 4 }}>
+                    {validateUserName(name).message}
+                  </Text>
+                )}
                 <View style={{ height: 8 }} />
-                {renderInput('email', 'email-outline', 'Email Address', email, setEmail, { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false })}
+                {renderInput('email', 'email-outline', 'Gmail Address (e.g. name@gmail.com)', email, setEmail, { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false })}
+                {email.length > 0 && !validateManualGmail(email).valid && (
+                  <Text style={{ color: '#EF4444', fontSize: 11, fontFamily: Typography.fontFamily.medium, marginTop: 4, marginLeft: 4 }}>
+                    {validateManualGmail(email).message}
+                  </Text>
+                )}
                 <View style={{ height: 8 }} />
                 {renderInput('phone', 'phone-outline', 'Phone Number', mobile, setMobile, { keyboardType: 'phone-pad', maxLength: 10 })}
                 <View style={{ height: 8 }} />
@@ -1038,7 +1094,7 @@ const LoginScreen = ({ navigation }) => {
       </Modal>
 
       {/* Google Complete Profile Modal */}
-      <Modal visible={showGoogleSignupModal} animationType="slide" transparent={true} onRequestClose={() => setShowGoogleSignupModal(false)}>
+      <Modal visible={showGoogleSignupModal} animationType="slide" transparent={true} onRequestClose={() => handleDismissOAuthSignup('Google', setShowGoogleSignupModal)}>
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
@@ -1046,7 +1102,7 @@ const LoginScreen = ({ navigation }) => {
           <View style={[styles.modalContainer, { maxHeight: '90%' }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Complete Profile</Text>
-              <TouchableOpacity onPress={() => setShowGoogleSignupModal(false)} style={styles.modalCloseBtn}>
+              <TouchableOpacity onPress={() => handleDismissOAuthSignup('Google', setShowGoogleSignupModal)} style={styles.modalCloseBtn}>
                 <Icon name="close" size={24} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
@@ -1167,7 +1223,7 @@ const LoginScreen = ({ navigation }) => {
       </Modal>
 
       {/* Apple Complete Profile Modal */}
-      <Modal visible={showAppleSignupModal} animationType="slide" transparent={true} onRequestClose={() => setShowAppleSignupModal(false)}>
+      <Modal visible={showAppleSignupModal} animationType="slide" transparent={true} onRequestClose={() => handleDismissOAuthSignup('Apple', setShowAppleSignupModal)}>
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
@@ -1175,7 +1231,7 @@ const LoginScreen = ({ navigation }) => {
           <View style={[styles.modalContainer, { maxHeight: '90%' }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Complete Profile</Text>
-              <TouchableOpacity onPress={() => setShowAppleSignupModal(false)} style={styles.modalCloseBtn}>
+              <TouchableOpacity onPress={() => handleDismissOAuthSignup('Apple', setShowAppleSignupModal)} style={styles.modalCloseBtn}>
                 <Icon name="close" size={24} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>

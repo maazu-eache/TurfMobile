@@ -5,6 +5,7 @@ import { Typography, Spacing } from "../../../theme/theme";
 import { getImageUrl } from "../../../api/axios";
 import LinearGradient from "react-native-linear-gradient";
 import QRCode from "react-native-qrcode-svg";
+import VerifiedBadge from "../../../components/VerifiedBadge";
 
 const SPORTVERSE_LOGO = require("../../../../SportVerse.png");
 const TOURNAMENT_FALLBACK = require("../../../assets/images/TournamentFallBack.png");
@@ -874,7 +875,10 @@ export const LeaderboardPoster = ({ type, data, tournamentName, theme, startInde
                   <Image source={{ uri: getImageUrl(photoUrl) }} style={{ width: 26, height: 26, borderRadius: 13, marginRight: 8 }} />
                 ) : null}
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: t.textColor, fontFamily: Typography.fontFamily.bold, fontSize: 12 }}>{player.player?.name || "Player"}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <Text style={{ color: t.textColor, fontFamily: Typography.fontFamily.bold, fontSize: 12, flexShrink: 1 }} numberOfLines={1}>{player.player?.name || "Player"}</Text>
+                    <VerifiedBadge isGold={!!player.player?.career?.isGoldVerified} size={12} />
+                  </View>
                   <Text style={{ color: t.secTextColor, fontFamily: Typography.fontFamily.medium, fontSize: 9, marginTop: 1 }}>{player.team?.name || player.teamName || "—"}</Text>
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
@@ -1122,10 +1126,17 @@ export const AiReportPoster = ({ liveState, aiReport, theme }) => {
   );
 };
 
-export const MotmPoster = ({ liveState, mvp, theme }) => {
+export const MotmPoster = ({ liveState, mvp, theme, isGold }) => {
   const t = getThemeStyles(theme);
   const { match } = liveState || {};
   const motm = mvp || match?.playerOfMatch;
+  const motmId = String(motm?._id || motm?.id || motm || "");
+  const allXI = [...(match?.playingXI?.teamA || []), ...(match?.playingXI?.teamB || [])];
+  const isMotmGold = !!(
+    isGold ||
+    motm?.career?.isGoldVerified ||
+    allXI.find((p) => String(p?._id || p) === motmId)?.career?.isGoldVerified
+  );
   const motmPhoto = motm?.photo || motm?.userId?.photo || null;
   return (
     <ImageBackground source={STADIUM_BG} style={getContainerStyle(t, 358)}>
@@ -1136,9 +1147,12 @@ export const MotmPoster = ({ liveState, mvp, theme }) => {
           <View style={{ alignItems: "center", marginVertical: 14, shadowColor: t.accentColor, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 24, elevation: 10 }}>
             <RingAvatar source={motmPhoto ? { uri: getImageUrl(motmPhoto) } : SPORTVERSE_LOGO} isDefault={!motmPhoto} size={108} colors={t.gradientBar} />
           </View>
-          <Text style={{ color: t.textColor, fontSize: 24, fontFamily: Typography.fontFamily.bold, marginBottom: 4, textAlign: "center", letterSpacing: 0.5 }}>
-            {motm?.name || "N/A"}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginBottom: 4, maxWidth: "100%" }}>
+            <Text style={{ color: t.textColor, fontSize: 24, fontFamily: Typography.fontFamily.bold, textAlign: "center", letterSpacing: 0.5, flexShrink: 1 }} numberOfLines={1}>
+              {motm?.name || "N/A"}
+            </Text>
+            <VerifiedBadge isGold={isMotmGold} size={19} />
+          </View>
           <Text style={{ color: t.secTextColor, fontSize: 13, fontFamily: Typography.fontFamily.medium, textAlign: "center" }}>
             {match?.teamA?.name} vs {match?.teamB?.name}
           </Text>
@@ -1158,6 +1172,7 @@ export const MotmPoster = ({ liveState, mvp, theme }) => {
 
 export const PlayerProfilePoster = ({ player, career, batting, bowling, theme }) => {
   const t = getThemeStyles(theme);
+  const isPlayerGold = !!(player?.career?.isGoldVerified || career?.isGoldVerified);
   const photoUrl = player?.photo || player?.userId?.photo || null;
   const city = player?.city || player?.userId?.city || player?.location || "";
   const state = player?.state || player?.userId?.state || "";
@@ -1177,9 +1192,12 @@ export const PlayerProfilePoster = ({ player, career, batting, bowling, theme })
               <RingAvatar source={photoUrl ? { uri: getImageUrl(photoUrl) } : SPORTVERSE_LOGO} isDefault={!photoUrl} size={88} colors={t.gradientBar} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: t.textColor, fontSize: 20, fontFamily: Typography.fontFamily.bold, marginBottom: 6, letterSpacing: 0.3 }} numberOfLines={1}>
-                {player?.name || "N/A"}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
+                <Text style={{ color: t.textColor, fontSize: 20, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.3, flexShrink: 1 }} numberOfLines={1}>
+                  {player?.name || "N/A"}
+                </Text>
+                <VerifiedBadge isGold={isPlayerGold} size={17} />
+              </View>
               <LinearGradient
                 colors={[t.accentColor + "22", t.accentColor + "08"]}
                 style={{ borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, alignSelf: "flex-start", borderWidth: 1, borderColor: t.accentColor + "55", marginBottom: 6 }}

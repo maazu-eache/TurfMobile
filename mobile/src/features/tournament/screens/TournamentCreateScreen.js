@@ -1,5 +1,6 @@
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useMemo, useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Image, Modal, Platform } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -147,13 +148,16 @@ const TournamentCreateScreen = ({ navigation }) => {
   const [datePickerMode, setDatePickerMode] = useState('date'); // 'date' or 'time'
   const [platformFeePercent, setPlatformFeePercent] = useState(10);
 
-  useEffect(() => {
-    api.get('/admin/public-settings').then(res => {
-      if (res.data?.data?.auctionPlatformFeePercent !== undefined) {
-        setPlatformFeePercent(res.data.data.auctionPlatformFeePercent);
-      }
-    }).catch(console.error);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      api.get('/admin/public-settings').then(res => {
+        const fee = res.data?.data?.auctionPlatformFeePercent;
+        if (fee !== undefined && fee !== null) {
+          setPlatformFeePercent(Number(fee));
+        }
+      }).catch(console.error);
+    }, [])
+  );
 
   const handleBannerSelect = () => {
     launchImageLibrary({ mediaType: 'photo', quality: 0.8 }, (response) => {
@@ -575,7 +579,11 @@ const TournamentCreateScreen = ({ navigation }) => {
                 <TextInput style={styles.input} keyboardType="numeric" placeholderTextColor={offWhite} value={form.entryFee} onChangeText={(t) => setForm({ ...form, entryFee: t.replace(/[^0-9]/g, '') })} placeholder="₹ 0" />
                 {form.tournamentType === 'Auction' && (
                   <Text style={{ color: colors.primary, fontSize: 12, marginTop: 6, fontFamily: Typography.fontFamily.medium }}>
-                    Note: A {platformFeePercent}% platform fee will be deducted for each registration made through the platform.
+                    {Number(platformFeePercent) === 0
+                      ? 'Note: A 0% platform fee applies (no fee will be deducted) for registrations made through the platform.'
+                      : (!form.entryFee || Number(form.entryFee) === 0)
+                        ? `Note: Free registration (₹0) — no platform fee will be deducted. (${platformFeePercent}% applies to paid registrations.)`
+                        : `Note: A ${platformFeePercent}% platform fee will be deducted for each registration made through the platform.`}
                   </Text>
                 )}
               </View>
