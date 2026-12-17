@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { useTheme } from '../../../theme/ThemeContext';
+import {
+  useTheme } from '../../../theme/ThemeContext';
 import {
   View,
   Text,
@@ -7,13 +8,13 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Image,
   Animated,
   StatusBar,
   Dimensions,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
@@ -396,7 +397,7 @@ const BookingConfirmScreen = ({ route, navigation }) => {
             end={{ x: 1, y: 0 }}
           >
             {isProcessing ? (
-              <ActivityIndicator color="#000" size="small" />
+              <AppLoader color="#000" size="small" />
             ) : (
               <>
                 <Icon name="lock" size={16} color="#000" style={{ marginRight: 6 }} />

@@ -1,5 +1,9 @@
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useState, useEffect, useMemo } from 'react';
+import {
+  KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import React,
+  { useState,
+  useEffect,
+  useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,15 +11,15 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Modal,
   FlatList,
   Image,
   Platform,
   Dimensions,
   Switch,
-  Alert,
+  Alert
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import CustomDateTimePicker from '../../../components/common/CustomDateTimePicker';
@@ -744,7 +748,7 @@ const MatchSetupScreen = ({ navigation, route }) => {
         )}
         <TouchableOpacity style={styles.nextBtn} onPress={handleStartMatch} disabled={isMatchLoading}>
           {isMatchLoading ? (
-            <ActivityIndicator color={colors.background} size="small" />
+            <AppLoader color={colors.background} size="small" />
           ) : (
             <Text style={styles.nextBtnText}>{(existingMatchId && isEditing) ? 'Update Match Details' : 'Next (Toss)'}</Text>
           )}
@@ -869,7 +873,7 @@ const MatchSetupScreen = ({ navigation, route }) => {
                 </View>
 
                 <TouchableOpacity style={styles.sendOtpBtn} onPress={sendOTP} disabled={otpLoading}>
-                  {otpLoading ? <ActivityIndicator color="#000" /> : <Text style={styles.sendOtpBtnText}>Send OTP</Text>}
+                  {otpLoading ? <AppLoader color="#000" /> : <Text style={styles.sendOtpBtnText}>Send OTP</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.cancelBtn} onPress={() => { setOtpModalVisible(false); setVerificationPlayerId(null); }}>
                   <Text style={styles.cancelBtnText}>Cancel</Text>
@@ -890,7 +894,7 @@ const MatchSetupScreen = ({ navigation, route }) => {
                 />
 
                 <TouchableOpacity style={styles.sendOtpBtn} onPress={verifyOTP} disabled={otpLoading}>
-                  {otpLoading ? <ActivityIndicator color="#000" /> : <Text style={styles.sendOtpBtnText}>Verify Match</Text>}
+                  {otpLoading ? <AppLoader color="#000" /> : <Text style={styles.sendOtpBtnText}>Verify Match</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.cancelBtn} onPress={() => { setOtpModalVisible(false); setOtpSent(false); setOtpCode(''); setVerificationPlayerId(null); }}>
                   <Text style={styles.cancelBtnText}>Cancel</Text>

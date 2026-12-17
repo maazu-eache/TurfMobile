@@ -17,6 +17,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Colors, Spacing, Typography, useTheme } from '../../../theme/theme';
 import auctionService from '../../../services/auctionService';
 import { getImageUrl } from '../../../api/axios';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 
 const { width } = Dimensions.get('window');
 
@@ -355,7 +356,12 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                 </View>
               </View>
             </View>
-            <Text style={styles.soldPlayerName} numberOfLines={1}>{lastSold.player?.fullName}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
+              <Text style={[styles.soldPlayerName, { marginBottom: 0, flexShrink: 1 }]} numberOfLines={1}>{lastSold.player?.fullName}</Text>
+              {!!(lastSold.player?.isGoldVerified || allPlayers.find(p => p._id === lastSold.player?._id || p.fullName === lastSold.player?.fullName)?.isGoldVerified) && (
+                <VerifiedBadge isGold={true} size={15} />
+              )}
+            </View>
             <View style={styles.soldRolePill}>
               <Icon name="cricket" size={12} color={colors.primary} />
               <Text style={styles.soldRoleText}>{lastSold.player?.role}</Text>
@@ -370,9 +376,9 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                     <Icon name="shield-crown" size={20} color={colors.primary} />
                   </View>
                 )}
-                <View style={{ marginLeft: 8 }}>
+                <View style={{ marginLeft: 10, flex: 1 }}>
                   <Text style={styles.soldTeamLabel}>SOLD TO</Text>
-                  <Text style={styles.soldTeamName} numberOfLines={1}>{lastSold.team?.name || lastSold.team?.shortName || 'Unknown'}</Text>
+                  <Text style={styles.soldTeamName} numberOfLines={2}>{lastSold.team?.name || lastSold.team?.shortName || 'Unknown'}</Text>
                 </View>
               </View>
               <View style={styles.soldPriceBox}>
@@ -409,25 +415,16 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
             {/* Player Details & Bid Row */}
             <View style={styles.playerHeroInfoRow}>
               <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={styles.playerHeroName} numberOfLines={1}>
-                  {currentPlayer?.fullName || 'Waiting for next player...'}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[styles.playerHeroName, { flexShrink: 1 }]} numberOfLines={1}>
+                    {currentPlayer?.fullName || 'Waiting for next player...'}
+                  </Text>
+                  {!!currentPlayer?.isGoldVerified && <VerifiedBadge isGold={true} size={15} />}
+                </View>
                 {currentPlayer ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                    <Text style={styles.playerHeroBasePrice}>
-                      Base: <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold }}>{currentPlayer.basePrice || 0} Pts</Text>
-                    </Text>
-                    {currentHighestTeam ? (
-                      <View style={styles.compactLeadingRow}>
-                        <Icon name="trophy" size={12} color="#FFD700" />
-                        <Text style={styles.compactLeadingText} numberOfLines={1}>
-                          Leading: {currentHighestTeam.shortName || currentHighestTeam.name}
-                        </Text>
-                      </View>
-                    ) : (
-                      <Text style={styles.compactNoBidsText}>No bids placed yet</Text>
-                    )}
-                  </View>
+                  <Text style={[styles.playerHeroBasePrice, { marginTop: 4 }]}>
+                    Base: <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold }}>{currentPlayer.basePrice || 0} Pts</Text>
+                  </Text>
                 ) : (
                   <Text style={styles.compactNoBidsText}>Auction in progress</Text>
                 )}
@@ -442,6 +439,37 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                 <Text style={styles.compactBidUnit}>Points</Text>
               </View>
             </View>
+
+            {/* Leading Team Strip */}
+            {currentPlayer && (
+              <View style={styles.leadingTeamStrip}>
+                {currentHighestTeam ? (
+                  <>
+                    <View style={styles.leadingTeamLeft}>
+                      {currentHighestTeam.logo ? (
+                        <Image source={{ uri: getImageUrl(currentHighestTeam.logo) }} style={styles.leadingTeamLogo} />
+                      ) : (
+                        <View style={styles.leadingTeamLogoPlaceholder}>
+                          <Icon name="shield-crown" size={16} color="#FFD700" />
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.leadingTeamTag}>CURRENT BID TEAM</Text>
+                        <Text style={styles.leadingTeamName} numberOfLines={1}>
+                          {currentHighestTeam.name || currentHighestTeam.shortName}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.leadingBadgePill}>
+                      <Icon name="trophy" size={11} color="#FFD700" />
+                      <Text style={styles.leadingBadgePillText}>LEADING</Text>
+                    </View>
+                  </>
+                ) : (
+                  <Text style={styles.compactNoBidsText}>No bids placed yet</Text>
+                )}
+              </View>
+            )}
           </Animated.View>
         )}
 
@@ -580,7 +608,10 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                 </View>
               )}
               <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.starName}>{starPlayer.fullName}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[styles.starName, { flexShrink: 1 }]} numberOfLines={1}>{starPlayer.fullName}</Text>
+                  {!!starPlayer?.isGoldVerified && <VerifiedBadge isGold={true} size={14} />}
+                </View>
                 <Text style={styles.starTeam}>{starTeamName}</Text>
                 <Text style={styles.starRole}>{starPlayer.role}</Text>
               </View>
@@ -668,7 +699,8 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                     )}
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={styles.squadName}>{item.fullName || 'Unknown'}</Text>
+                        <Text style={[styles.squadName, { flexShrink: 1 }]} numberOfLines={1}>{item.fullName || 'Unknown'}</Text>
+                        {!!item?.isGoldVerified && <VerifiedBadge isGold={true} size={13} />}
                         {isTop && (
                           <View style={{ marginLeft: 6, backgroundColor: 'rgba(255, 215, 0, 0.15)', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
                             <Text style={{ fontSize: 8.5, color: '#FFD700', fontFamily: Typography.fontFamily.bold }}>TOP BUY</Text>
@@ -802,7 +834,8 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                     )}
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={styles.auctionPlayerName} numberOfLines={1}>{item.fullName || 'Unknown'}</Text>
+                        <Text style={[styles.auctionPlayerName, { flexShrink: 1 }]} numberOfLines={1}>{item.fullName || 'Unknown'}</Text>
+                        {!!item?.isGoldVerified && <VerifiedBadge isGold={true} size={13} />}
                         {isLive && (
                           <View style={styles.livePillSmall}>
                             <View style={styles.liveDotSmall} />
@@ -1152,6 +1185,72 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
     fontFamily: Typography.fontFamily.medium,
     marginTop: 2,
   },
+  leadingTeamStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 12,
+    marginBottom: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 215, 0, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.25)',
+    gap: 10,
+  },
+  leadingTeamLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  leadingTeamLogo: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: '#FFD700',
+  },
+  leadingTeamLogoPlaceholder: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255, 215, 0, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 215, 0, 0.45)',
+  },
+  leadingTeamTag: {
+    color: colors.textTertiary,
+    fontSize: 9,
+    fontFamily: Typography.fontFamily.bold,
+    letterSpacing: 0.7,
+  },
+  leadingTeamName: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontFamily: Typography.fontFamily.extraBold || Typography.fontFamily.bold,
+    marginTop: 1,
+  },
+  leadingBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 215, 0, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.4)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  leadingBadgePillText: {
+    color: '#FFD700',
+    fontSize: 9.5,
+    fontFamily: Typography.fontFamily.bold,
+    letterSpacing: 0.5,
+  },
   compactBidBox: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -1212,28 +1311,28 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
   soldStampCard: {
     backgroundColor: colors.surface,
     borderRadius: 20, padding: 16, alignItems: 'center', marginBottom: 16,
-    borderWidth: 1.5, borderColor: '#16a34a',
-    shadowColor: '#16a34a', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35, shadowRadius: 12, elevation: 8,
+    borderWidth: 1.5, borderColor: 'rgba(255, 215, 0, 0.55)',
+    shadowColor: '#FFD700', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2, shadowRadius: 12, elevation: 8,
   },
   soldPhotoWrap: {
-    width: 120, height: 120, borderRadius: 60, overflow: 'hidden',
+    width: 140, height: 140, borderRadius: 70, overflow: 'hidden',
     backgroundColor: '#0a0f1d',
-    marginBottom: 10, borderWidth: 3, borderColor: '#16a34a', position: 'relative',
+    marginBottom: 10, borderWidth: 3, borderColor: '#FFD700', position: 'relative',
   },
-  soldPlayerPhoto: { width: '100%', height: '100%', resizeMode: 'contain', backgroundColor: '#0a0f1d' },
+  soldPlayerPhoto: { width: '100%', height: '100%', resizeMode: 'cover', backgroundColor: '#0a0f1d' },
   stampWrap: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     justifyContent: 'center', alignItems: 'center',
     transform: [{ rotate: '-25deg' }],
   },
   stampInner: {
-    borderWidth: 4, borderColor: '#16a34a', borderRadius: 6,
-    paddingHorizontal: 8, paddingVertical: 3,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderWidth: 3.5, borderColor: '#FFD700', borderRadius: 8,
+    paddingHorizontal: 10, paddingVertical: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
   },
   stampText: {
-    color: '#22c55e', fontSize: 24, fontFamily: Typography.fontFamily.bold,
+    color: '#FFD700', fontSize: 24, fontFamily: Typography.fontFamily.bold,
     letterSpacing: 4,
     textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 4,
   },
@@ -1253,20 +1352,20 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', width: '100%', paddingHorizontal: 4,
   },
-  soldTeamBox: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  soldTeamLogo: { width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: colors.primary },
+  soldTeamBox: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 },
+  soldTeamLogo: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: '#FFD700' },
   soldTeamLabel: {
-    color: colors.textTertiary, fontSize: 9, fontFamily: Typography.fontFamily.bold, letterSpacing: 1, marginBottom: 2,
+    color: colors.textTertiary, fontSize: 10, fontFamily: Typography.fontFamily.bold, letterSpacing: 1, marginBottom: 2,
   },
-  soldTeamName: { color: colors.textPrimary, fontSize: 14, fontFamily: Typography.fontFamily.bold, maxWidth: 110 },
+  soldTeamName: { color: '#FFD700', fontSize: 19, fontFamily: Typography.fontFamily.extraBold || Typography.fontFamily.bold },
   soldPriceBox: {
-    alignItems: 'flex-end', backgroundColor: 'rgba(22,163,74,0.12)',
-    borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8,
-    borderWidth: 1, borderColor: '#16a34a',
+    alignItems: 'flex-end', backgroundColor: 'rgba(255, 215, 0, 0.12)',
+    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8,
+    borderWidth: 1, borderColor: 'rgba(255, 215, 0, 0.45)',
   },
-  soldPriceLabel: { color: '#16a34a', fontSize: 8, fontFamily: Typography.fontFamily.bold, letterSpacing: 1 },
-  soldPriceValue: { color: '#22c55e', fontSize: 24, fontFamily: Typography.fontFamily.bold, lineHeight: 26 },
-  soldPriceUnit: { color: '#16a34a', fontSize: 10, fontFamily: Typography.fontFamily.bold },
+  soldPriceLabel: { color: 'rgba(255, 215, 0, 0.8)', fontSize: 8.5, fontFamily: Typography.fontFamily.bold, letterSpacing: 1 },
+  soldPriceValue: { color: '#FFD700', fontSize: 24, fontFamily: Typography.fontFamily.bold, lineHeight: 26 },
+  soldPriceUnit: { color: 'rgba(255, 215, 0, 0.8)', fontSize: 10, fontFamily: Typography.fontFamily.bold },
 
   purseCard: {
     backgroundColor: colors.surface, borderRadius: 18, padding: Spacing.lg,

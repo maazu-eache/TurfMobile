@@ -5,12 +5,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Switch,
   Image,
   Dimensions,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -299,7 +299,7 @@ const MatchEditScreen = ({ navigation, route }) => {
       <View style={styles.stickyBottomBar}>
         <TouchableOpacity style={styles.nextBtn} onPress={handleUpdate} disabled={isSaving}>
           {isSaving ? (
-            <ActivityIndicator color={colors.background} size="small" />
+            <AppLoader color={colors.background} size="small" />
           ) : (
             <Text style={styles.nextBtnText}>Update Match Details</Text>
           )}

@@ -1,20 +1,26 @@
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import React,
+  { useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   Modal,
   TextInput,
   Image,
   Alert,
   FlatList,
   RefreshControl,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -24,6 +30,7 @@ import socketService from '../../../services/socketService';
 import api, { getImageUrl } from '../../../api/axios';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import { showCustomAlert } from '../../../components/CustomAlert';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 
 const MatchPlayerSelectionScreen = () => {
   const { colors, shadows, isDark } = useTheme();
@@ -597,7 +604,7 @@ const MatchPlayerSelectionScreen = () => {
     }
     return (
       <View style={[styles.centerContainer, { paddingTop: safeTop }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <AppLoader size="large" color={colors.primary} />
       </View>
     );
   }
@@ -648,9 +655,12 @@ const MatchPlayerSelectionScreen = () => {
           {/* Role badge */}
         </TouchableOpacity>
         <Text style={[styles.selectionCardTitle, { color: accentColor }]}>{title}</Text>
-        <Text style={styles.selectionPlayerName} numberOfLines={1}>
-          {selectedPlayer ? selectedPlayer.name : 'Tap to pick'}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%', paddingHorizontal: 4, marginTop: 4 }}>
+          <Text style={[styles.selectionPlayerName, { width: undefined, flex: 0, flexShrink: 1, marginTop: 0, includeFontPadding: false }]} numberOfLines={1}>
+            {selectedPlayer ? selectedPlayer.name : 'Tap to pick'}
+          </Text>
+          {!!selectedPlayer?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={12} style={{ marginLeft: 4 }} />}
+        </View>
         {selectedPlayer && (
           <View style={[styles.changeHint, { borderColor: accentColor + '40' }]}>
             <Text style={[styles.changeHintText, { color: accentColor }]}>Change</Text>
@@ -670,7 +680,7 @@ const MatchPlayerSelectionScreen = () => {
     <View style={[styles.safe, { paddingTop: safeTop }]}>
       {submitting && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 9999, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', alignItems: 'center' }]}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       )}
 
@@ -952,7 +962,10 @@ const MatchPlayerSelectionScreen = () => {
                           )}
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.modalListText}>{p.name}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={[styles.modalListText, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                            {!!p?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={13} />}
+                          </View>
                           {!!playerStatsStr && (
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
                               {playerStatsStr}
@@ -1022,7 +1035,10 @@ const MatchPlayerSelectionScreen = () => {
                       <View style={styles.avatarPlaceholderSm}>
                         <Text style={styles.avatarTextSm}>{p.name.charAt(0).toUpperCase()}</Text>
                       </View>
-                      <Text style={styles.modalListText}>{p.name}</Text>
+                      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={[styles.modalListText, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                        {!!p?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={13} />}
+                      </View>
                     </TouchableOpacity>
                   )
                 })}
@@ -1114,7 +1130,7 @@ const MatchPlayerSelectionScreen = () => {
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.saveBtn} onPress={saveSquads} disabled={isSavingSquad}>
-                  {isSavingSquad ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Save Squad</Text>}
+                  {isSavingSquad ? <AppLoader color="#fff" /> : <Text style={styles.saveBtnText}>Save Squad</Text>}
                 </TouchableOpacity>
               </View>
             </View>
@@ -1314,7 +1330,7 @@ const MatchPlayerSelectionScreen = () => {
                       }}
                       maxLength={10}
                     />
-                    {isScorerSearching && <ActivityIndicator color={colors.primary} size="small" />}
+                    {isScorerSearching && <AppLoader color={colors.primary} size="small" />}
                   </View>
 
                   {scorerSearchResult && scorerSearchResult.exists && (

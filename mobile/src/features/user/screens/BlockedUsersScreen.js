@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity, Image,
-  ActivityIndicator, RefreshControl, StatusBar
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Image,
+  RefreshControl,
+  StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useTheme, Typography, BorderRadius, Spacing } from '../../../theme/theme';
@@ -196,7 +203,7 @@ const BlockedUsersScreen = ({ navigation }) => {
           <Text style={styles.headerTitle}>Blocked Users</Text>
         </View>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       </View>
     );

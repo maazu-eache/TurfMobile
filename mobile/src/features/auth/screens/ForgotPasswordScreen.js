@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Keyboard, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Keyboard, StatusBar } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -177,7 +178,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
               {error ? <Text style={styles.error}>{error}</Text> : null}
               
               <TouchableOpacity style={styles.actionBtn} onPress={handleSendOTP} disabled={isSubmitting} activeOpacity={0.85}>
-                {isSubmitting ? <ActivityIndicator size="small" color="#000000" /> : <Text style={styles.actionBtnText}>Send OTP</Text>}
+                {isSubmitting ? <AppLoader size="small" color="#000000" /> : <Text style={styles.actionBtnText}>Send OTP</Text>}
               </TouchableOpacity>
             </>
           )}
@@ -188,7 +189,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
               {error ? <Text style={styles.error}>{error}</Text> : null}
               
               <TouchableOpacity style={styles.actionBtn} onPress={handleVerifyOTP} disabled={isSubmitting} activeOpacity={0.85}>
-                {isSubmitting ? <ActivityIndicator size="small" color="#000000" /> : <Text style={styles.actionBtnText}>Verify OTP</Text>}
+                {isSubmitting ? <AppLoader size="small" color="#000000" /> : <Text style={styles.actionBtnText}>Verify OTP</Text>}
               </TouchableOpacity>
             </>
           )}
@@ -202,7 +203,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
               {error ? <Text style={styles.error}>{error}</Text> : null}
               
               <TouchableOpacity style={styles.actionBtn} onPress={handleResetPassword} disabled={isSubmitting} activeOpacity={0.85}>
-                {isSubmitting ? <ActivityIndicator size="small" color="#000000" /> : <Text style={styles.actionBtnText}>Reset Password</Text>}
+                {isSubmitting ? <AppLoader size="small" color="#000000" /> : <Text style={styles.actionBtnText}>Reset Password</Text>}
               </TouchableOpacity>
             </>
           )}

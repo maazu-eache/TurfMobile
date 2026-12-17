@@ -1,9 +1,33 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
-import { useIsFocused } from '@react-navigation/native';
+import {
+  useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, ActivityIndicator, Modal, FlatList, Dimensions, Image, ImageBackground, StatusBar, Animated as RNAnimated, Easing, Alert, RefreshControl, Share, TextInput, BackHandler, Pressable, Linking, Platform } from 'react-native';
+import { View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  SafeAreaView,
+  Modal,
+  FlatList,
+  Dimensions,
+  Image,
+  ImageBackground,
+  StatusBar,
+  Animated as RNAnimated,
+  Easing,
+  Alert,
+  RefreshControl,
+  Share,
+  TextInput,
+  BackHandler,
+  Pressable,
+  Linking,
+  Platform
+} from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -184,9 +208,12 @@ const AnalysisDropdown = ({ value, options, onSelect, placeholder }) => {
         style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight, borderRadius: 8, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
         onPress={() => setVisible(true)}
       >
-        <Text style={{ color: selectedOpt ? colors.textPrimary : colors.textSecondary, fontFamily: Typography.fontFamily.regular, fontSize: 13 }} numberOfLines={1}>
-          {selectedOpt ? selectedOpt.label : placeholder}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 6 }}>
+          <Text style={{ color: selectedOpt ? colors.textPrimary : colors.textSecondary, fontFamily: Typography.fontFamily.regular, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>
+            {selectedOpt ? selectedOpt.label : placeholder}
+          </Text>
+          {!!selectedOpt?.isGold && <VerifiedBadge isGold={true} size={12} />}
+        </View>
         <Icon name="chevron-down" size={20} color={colors.textSecondary} />
       </TouchableOpacity>
       <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
@@ -196,10 +223,11 @@ const AnalysisDropdown = ({ value, options, onSelect, placeholder }) => {
               {options.map((opt, idx) => {
                 const isSelected = value === opt.value || (value?._id && opt.value?._id && value._id === opt.value._id);
                 return (
-                  <TouchableOpacity key={idx} style={{ paddingVertical: 12, borderBottomWidth: idx < options.length - 1 ? 1 : 0, borderBottomColor: colors.borderLight }} onPress={() => { onSelect(opt.value); setVisible(false); }}>
+                  <TouchableOpacity key={idx} style={{ paddingVertical: 12, borderBottomWidth: idx < options.length - 1 ? 1 : 0, borderBottomColor: colors.borderLight, flexDirection: 'row', alignItems: 'center' }} onPress={() => { onSelect(opt.value); setVisible(false); }}>
                     <Text style={{ color: isSelected ? colors.primary : colors.textPrimary, fontFamily: isSelected ? Typography.fontFamily.bold : Typography.fontFamily.regular, fontSize: 16 }}>
                       {opt.label}
                     </Text>
+                    {!!opt.isGold && <VerifiedBadge isGold={true} size={14} />}
                   </TouchableOpacity>
                 );
               })}
@@ -357,14 +385,19 @@ const MatchSummaryScreen = ({ navigation, route }) => {
     };
     scan(match?.playingXI?.teamA);
     scan(match?.playingXI?.teamB);
+    scan(match?.teamA?.players);
+    scan(match?.teamB?.players);
     scan(liveState?.playingXI?.teamA);
     scan(liveState?.playingXI?.teamB);
+    if (myPlayerProfile?._id && myPlayerProfile?.career?.isGoldVerified) {
+      ids.add(String(myPlayerProfile._id));
+    }
     for (const sc of scorecards || []) {
       scan(sc?.batting);
       scan(sc?.bowling);
     }
     return ids;
-  }, [match, liveState, scorecards]);
+  }, [match, liveState, scorecards, myPlayerProfile]);
 
   const isPlayerGold = (p) => {
     if (!p) return false;
@@ -1613,7 +1646,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
     socketService.remoteLog('MatchSummaryScreen', `Loading condition met: isCurrentMatchLoaded=${isCurrentMatchLoaded}, cleanMatchId=${cleanMatchId}, liveStateMatchId=${liveState?.match?._id || liveState?.matchId}`);
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, paddingTop: safeTop }]}>
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginBottom: 16 }} />
+        <AppLoader size="large" color={colors.primary} style={{ marginBottom: 16 }} />
         <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.semiBold, fontSize: 18 }}>
           Loading Match Summary...
         </Text>
@@ -1806,7 +1839,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
           >
             {renderSubTabs()}
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 200, padding: 32 }}>
-              <ActivityIndicator size="small" color={colors.primary} style={{ marginBottom: 12 }} />
+              <AppLoader size="small" color={colors.primary} style={{ marginBottom: 12 }} />
               <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: Typography.fontSize.sm }}>
                 Analyzing your match performance...
               </Text>
@@ -1860,9 +1893,12 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                 My Coaching Analysis
               </Text>
             </View>
-            <Text style={{ color: colors.textPrimary, fontSize: Typography.fontSize['3xl'], fontFamily: Typography.fontFamily.bold, marginBottom: 4 }}>
-              {currentUser.name}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <Text style={{ color: colors.textPrimary, fontSize: Typography.fontSize['3xl'], fontFamily: Typography.fontFamily.bold, includeFontPadding: false, flexShrink: 1 }} numberOfLines={1}>
+                {currentUser.name}
+              </Text>
+              {isCurrentUserGold && <VerifiedBadge isGold={true} size={20} style={{ transform: [{ translateY: 2 }] }} />}
+            </View>
           </View>
 
           <View style={{ padding: 18, backgroundColor: colors.surface, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.border, marginBottom: 24 }}>
@@ -2006,7 +2042,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         >
           {renderSubTabs()}
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 200, padding: 32 }}>
-            <ActivityIndicator size="small" color={colors.primary} style={{ marginBottom: 16 }} />
+            <AppLoader size="small" color={colors.primary} style={{ marginBottom: 16 }} />
             <Text style={{ color: colors.textPrimary, fontSize: Typography.fontSize.lg, fontFamily: Typography.fontFamily.semiBold, marginBottom: 8, textAlign: 'center' }}>
               Analyzing Match Data
             </Text>
@@ -3725,7 +3761,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
 
   const renderCommentary = () => {
     if (loadingCommentary) {
-      return <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 50 }} />;
+      return <AppLoader size="large" color={colors.primary} style={{ marginTop: 50 }} />;
     }
 
     if (match.status === 'scheduled' || match.status === 'toss_done') {
@@ -3803,6 +3839,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
           bStats.maidens += 1;
         }
         bowlerSnapshot = {
+          id: bId,
           name: bStats.name,
           overs: `${Math.floor(bStats.balls / 6)}.${bStats.balls % 6}`,
           maidens: bStats.maidens,
@@ -3814,6 +3851,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
       const battersSnapshot = [];
       if (lastStrikerId && runningBatsmenStats[lastStrikerId]) {
         battersSnapshot.push({
+          id: lastStrikerId,
           name: runningBatsmenStats[lastStrikerId].name,
           runs: runningBatsmenStats[lastStrikerId].runs,
           balls: runningBatsmenStats[lastStrikerId].balls
@@ -3821,6 +3859,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
       }
       if (lastNonStrikerId && runningBatsmenStats[lastNonStrikerId] && lastNonStrikerId !== lastStrikerId) {
         battersSnapshot.push({
+          id: lastNonStrikerId,
           name: runningBatsmenStats[lastNonStrikerId].name,
           runs: runningBatsmenStats[lastNonStrikerId].runs,
           balls: runningBatsmenStats[lastNonStrikerId].balls
@@ -4395,10 +4434,13 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                   <View style={{ flex: 1.1, paddingRight: 8 }}>
                     <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textTertiary, fontSize: 9, letterSpacing: 0.5, marginBottom: 6 }}>BATTING</Text>
                     {summary.battersSnapshot.map((bat, idx) => (
-                      <View key={idx} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                        <Text style={{ fontFamily: Typography.fontFamily.medium, color: colors.textPrimary, fontSize: 12, flex: 1, marginRight: 4 }} numberOfLines={1}>
-                          {bat.name}
-                        </Text>
+                      <View key={idx} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 4 }}>
+                          <Text style={{ fontFamily: Typography.fontFamily.medium, color: colors.textPrimary, fontSize: 12, flexShrink: 1 }} numberOfLines={1}>
+                            {bat.name}
+                          </Text>
+                          {isPlayerGold(bat) && <VerifiedBadge isGold={true} size={11} />}
+                        </View>
                         <Text style={{ fontFamily: Typography.fontFamily.semiBold, color: colors.textSecondary, fontSize: 12 }}>
                           {bat.runs} <Text style={{ fontFamily: Typography.fontFamily.regular, fontSize: 10 }}>({bat.balls})</Text>
                         </Text>
@@ -4413,9 +4455,12 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textTertiary, fontSize: 9, letterSpacing: 0.5, marginBottom: 6 }}>BOWLING</Text>
                     {summary.bowlerSnapshot ? (
                       <View>
-                        <Text style={{ fontFamily: Typography.fontFamily.medium, color: colors.textPrimary, fontSize: 12, marginBottom: 2 }} numberOfLines={1}>
-                          {summary.bowlerSnapshot.name}
-                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+                          <Text style={{ fontFamily: Typography.fontFamily.medium, color: colors.textPrimary, fontSize: 12, flexShrink: 1 }} numberOfLines={1}>
+                            {summary.bowlerSnapshot.name}
+                          </Text>
+                          {isPlayerGold(summary.bowlerSnapshot || summary.bowler) && <VerifiedBadge isGold={true} size={11} />}
+                        </View>
                         <Text style={{ fontFamily: Typography.fontFamily.semiBold, color: colors.textSecondary, fontSize: 12 }}>
                           {summary.bowlerSnapshot.wickets}-{summary.bowlerSnapshot.runs} <Text style={{ fontFamily: Typography.fontFamily.regular, fontSize: 10 }}>({summary.bowlerSnapshot.overs} ov, {summary.bowlerSnapshot.maidens}m)</Text>
                         </Text>
@@ -4699,7 +4744,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
 
   const renderScorecard = () => {
     if (loadingScorecards) {
-      return <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 50 }} />;
+      return <AppLoader size="large" color={colors.primary} style={{ marginTop: 50 }} />;
     }
     let displayScorecards = [...(normalizedScorecards || [])];
 
@@ -4982,6 +5027,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         match={match}
         scorecards={normalizedScorecards}
         commentary={commentary}
+        goldPlayerIds={goldPlayerIds}
         refreshControl={getRefreshControl()}
       />
     );
@@ -4989,7 +5035,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
 
   const renderAnalysis = () => {
     if (loadingCommentary || loadingScorecards) {
-      return <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 50 }} />;
+      return <AppLoader size="large" color={colors.primary} style={{ marginTop: 50 }} />;
     }
     if (!commentary || commentary.length === 0) {
       return <Text style={styles.emptyText}>Not enough data for analysis yet.</Text>;
@@ -5316,7 +5362,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
             value={selectedAnalysisBatter}
             options={[
               { label: 'All Batters', value: null },
-              ...battersList.map(b => ({ label: b.name, value: b }))
+              ...battersList.map(b => ({ label: b.name, value: b, isGold: isPlayerGold(b) }))
             ]}
             onSelect={(val) => setSelectedAnalysisBatter(val)}
             placeholder="Select Batter"
@@ -5833,9 +5879,12 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                           )}
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ color: colors.textPrimary, fontSize: 14, fontFamily: Typography.fontFamily.bold }} numberOfLines={1}>
-                            {activeBatter.name}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={{ color: colors.textPrimary, fontSize: 14, fontFamily: Typography.fontFamily.bold, flexShrink: 1 }} numberOfLines={1}>
+                              {activeBatter.name}
+                            </Text>
+                            {isPlayerGold(activeBatter) && <VerifiedBadge isGold={true} size={13} />}
+                          </View>
                           <Text style={{ color: colors.textSecondary, fontSize: 11, fontFamily: Typography.fontFamily.regular }}>
                             Batting Performance
                           </Text>
@@ -5903,6 +5952,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                           }}>
                             {b.name.split(' ')[0]} · {b.runs}({b.balls})
                           </Text>
+                          {isPlayerGold(b) && <VerifiedBadge isGold={true} size={11} style={{ marginLeft: 1 }} />}
                         </TouchableOpacity>
                       );
                     })}
@@ -5924,7 +5974,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
 
   const renderLeaderboard = () => {
     if (loadingScorecards) {
-      return <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 50 }} />;
+      return <AppLoader size="large" color={colors.primary} style={{ marginTop: 50 }} />;
     }
     if (!scorecards || scorecards.length === 0) {
       return <Text style={styles.emptyText}>No scorecard data yet.</Text>;
@@ -6042,7 +6092,10 @@ const MatchSummaryScreen = ({ navigation, route }) => {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.awardLabel}>{label}</Text>
-            <Text style={styles.awardPlayerName} numberOfLines={1}>{player.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.awardPlayerName, { flexShrink: 1 }]} numberOfLines={1}>{player.name}</Text>
+              {isPlayerGold(player) && <VerifiedBadge isGold={true} size={13} />}
+            </View>
             <Text style={styles.awardTeam} numberOfLines={1}>{player.teamName}</Text>
           </View>
           <View style={styles.awardStatBox}>
@@ -6085,7 +6138,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
             >
               <Text style={styles.lbRankSm}>{String(idx + 1)}</Text>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={[styles.lbSimpleName, { flexShrink: 1 }]} numberOfLines={1}>
+                <Text style={[styles.lbSimpleName, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>
                   {p.name + (p.isNotOut ? ' *' : '')}
                 </Text>
                 {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
@@ -6118,7 +6171,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
             >
               <Text style={styles.lbRankSm}>{String(idx + 1)}</Text>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={[styles.lbSimpleName, { flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                <Text style={[styles.lbSimpleName, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
                 {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
               </View>
               <Text style={[styles.lbSimpleStat, p.wickets > 0 && { color: colors.primary, fontFamily: Typography.fontFamily.bold }]}>
@@ -6151,7 +6204,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
             >
               <Text style={styles.lbRankSm}>{String(idx + 1)}</Text>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={[styles.lbSimpleName, { flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                <Text style={[styles.lbSimpleName, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
                 {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
               </View>
               <Text style={styles.lbSimpleStat}>{String(p.catches)}</Text>
@@ -6183,7 +6236,10 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               { flex: 0.4 },
               idx < 3 && { color: ['#FFD700', '#C0C0C0', '#CD7F32'][idx], fontFamily: Typography.fontFamily.bold },
             ]}>{String(idx + 1)}</Text>
-            <Text style={[styles.lbSimpleName, { flex: 3 }]} numberOfLines={1}>{p.name}</Text>
+            <View style={{ flex: 3, flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.lbSimpleName, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+              {isPlayerGold(p) && <VerifiedBadge isGold={true} size={12} />}
+            </View>
             <Text style={styles.lbSimplePoints}>{p.points}</Text>
           </TouchableOpacity>
         ))}
@@ -7140,7 +7196,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                 value={newScorerMobile}
                 onChangeText={setNewScorerMobile}
               />
-              {isScorerSearching && <ActivityIndicator color={colors.primary} size="small" style={{ marginLeft: 10 }} />}
+              {isScorerSearching && <AppLoader color={colors.primary} size="small" style={{ marginLeft: 10 }} />}
               {newScorerMobile.length === 10 && !isScorerSearching && scorerSearchResult?.exists && (
                 <Icon name="check-circle" size={18} color="#4CAF50" style={{ marginLeft: 10 }} />
               )}
@@ -7673,7 +7729,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                   /* ── CAREER PROFILE TAB ── */
                   <View>
                     {playerPreviewLoading ? (
-                      <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 30 }} />
+                      <AppLoader size="large" color={colors.primary} style={{ marginVertical: 30 }} />
                     ) : playerPreviewStats ? (
                       <>
                         <View style={styles.ppmSectionCard}>

@@ -1,5 +1,6 @@
 import React, { useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { captureRef } from 'react-native-view-shot';
 import Share from 'react-native-share';
 import Icon from 'react-native-vector-icons/Feather';
@@ -257,7 +258,7 @@ const SharePreviewModal = ({ visible, onClose, title, shareUrl, children }) => {
               <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.actionBtn, styles.shareBtn]} onPress={handleShare} disabled={isCapturing} activeOpacity={0.85}>
-              {isCapturing ? <ActivityIndicator color={colors.textOnPrimary} /> : (
+              {isCapturing ? <AppLoader color={colors.textOnPrimary} /> : (
                 <>
                   <Icon name="share-2" size={18} color={colors.textOnPrimary} style={{ marginRight: 8 }} />
                   <Text style={styles.actionBtnText}>Share Poster</Text>

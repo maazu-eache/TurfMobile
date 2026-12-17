@@ -43,9 +43,11 @@ const PartnershipCard = ({ partnership }) => {
           player1Name={player1.name}
           player1Runs={player1.runs}
           player1Balls={player1.balls}
+          player1IsGold={!!player1.isGoldVerified}
           player2Name={player2.name}
           player2Runs={player2.runs}
           player2Balls={player2.balls}
+          player2IsGold={!!player2.isGoldVerified}
           totalRuns={totalRuns}
         />
       </View>

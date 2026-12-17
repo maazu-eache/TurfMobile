@@ -1,9 +1,18 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Animated, Dimensions, TextInput,
-  StatusBar, FlatList, Platform,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Animated,
+  Dimensions,
+  TextInput,
+  StatusBar,
+  FlatList,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import MCIcon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -634,7 +643,7 @@ const QualificationCalculatorScreen = ({ route, navigation }) => {
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color={colors.background} />
+              <AppLoader color={colors.background} />
             ) : (
               <>
                 <MCIcon name="calculator-variant" size={18} color={colors.background} />

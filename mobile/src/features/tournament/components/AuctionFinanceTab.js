@@ -4,8 +4,6 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  ActivityIndicator,
-  Alert,
   TouchableOpacity,
   ScrollView,
   RefreshControl,

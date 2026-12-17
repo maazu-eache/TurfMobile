@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndicator, StatusBar, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, StatusBar, Platform } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -232,7 +233,7 @@ const FavouritesScreen = ({ navigation }) => {
             showsVerticalScrollIndicator={false}
             onEndReached={handleLoadMore}
             onEndReachedThreshold={0.5}
-            ListFooterComponent={isPaginating && <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 20 }} />}
+            ListFooterComponent={isPaginating && <AppLoader size="small" color={colors.primary} style={{ marginVertical: 20 }} />}
           />
         )}
       </View>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useTheme } from '../../../theme/ThemeContext';
+import {
+  useTheme } from '../../../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   View,
@@ -7,14 +8,14 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   Modal,
   TextInput,
   Animated,
   StatusBar,
   Dimensions,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import CustomDateTimePicker from '../../../components/common/CustomDateTimePicker';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Svg, { Circle } from 'react-native-svg';
@@ -1069,7 +1070,7 @@ const SlotPickerScreen = ({ route, navigation }) => {
                 </ScrollView>
 
                 <TouchableOpacity style={styles.searchBtn} onPress={handleBulkSearch} disabled={isBulkLoading}>
-                  {isBulkLoading ? <ActivityIndicator color="#000" size="small" /> : <Text style={styles.searchBtnText}>Search & Preview Cost</Text>}
+                  {isBulkLoading ? <AppLoader color="#000" size="small" /> : <Text style={styles.searchBtnText}>Search & Preview Cost</Text>}
                 </TouchableOpacity>
               </>
             )}

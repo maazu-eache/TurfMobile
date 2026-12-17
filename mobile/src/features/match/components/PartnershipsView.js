@@ -4,7 +4,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import PartnershipCard from './PartnershipCard';
 import { useTheme, Colors, Typography } from '../../../theme/theme';
 
-const PartnershipsView = ({ match, scorecards = [], commentary = [], refreshControl }) => {
+const PartnershipsView = ({ match, scorecards = [], commentary = [], goldPlayerIds, refreshControl }) => {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [partnershipFilter, setPartnershipFilter] = useState('ALL');
@@ -80,13 +80,22 @@ const PartnershipsView = ({ match, scorecards = [], commentary = [], refreshCont
         const p1Id = (p.batsman1?._id || p.batsman1)?.toString();
         const p2Id = (p.batsman2?._id || p.batsman2)?.toString();
 
-        const p1Name = p.batsman1?.name ||
-          sc.batting?.find(b => (b.player?._id || b.player)?.toString() === p1Id)?.player?.name ||
-          'Batter 1';
+        const p1Entry = sc.batting?.find(b => (b.player?._id || b.player)?.toString() === p1Id);
+        const p2Entry = sc.batting?.find(b => (b.player?._id || b.player)?.toString() === p2Id);
 
-        const p2Name = p.batsman2?.name ||
-          sc.batting?.find(b => (b.player?._id || b.player)?.toString() === p2Id)?.player?.name ||
-          'Batter 2';
+        const p1Name = p.batsman1?.name || p1Entry?.player?.name || 'Batter 1';
+        const p2Name = p.batsman2?.name || p2Entry?.player?.name || 'Batter 2';
+
+        const p1Gold = Boolean(
+          p.batsman1?.career?.isGoldVerified ||
+          p1Entry?.player?.career?.isGoldVerified ||
+          (p1Id && goldPlayerIds?.has(p1Id))
+        );
+        const p2Gold = Boolean(
+          p.batsman2?.career?.isGoldVerified ||
+          p2Entry?.player?.career?.isGoldVerified ||
+          (p2Id && goldPlayerIds?.has(p2Id))
+        );
 
         const wicketNum = p.wicket || (idx + 1);
         let totalRuns = p.runs || 0;
@@ -171,11 +180,13 @@ const PartnershipsView = ({ match, scorecards = [], commentary = [], refreshCont
             name: p1Name,
             runs: p1Runs,
             balls: p1Balls,
+            isGoldVerified: p1Gold,
           },
           player2: {
             name: p2Name,
             runs: p2Runs,
             balls: p2Balls,
+            isGoldVerified: p2Gold,
           },
           extras,
         };
@@ -191,7 +202,7 @@ const PartnershipsView = ({ match, scorecards = [], commentary = [], refreshCont
     });
 
     return result;
-  }, [match, scorecards, commentary, partnershipFilter]);
+  }, [match, scorecards, commentary, partnershipFilter, goldPlayerIds]);
 
   const tabs = [
     { key: 'ALL', label: 'All' },

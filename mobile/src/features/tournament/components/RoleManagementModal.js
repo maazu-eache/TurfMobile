@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, Image } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -102,7 +103,7 @@ const RoleManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
                     maxLength={10}
                   />
                   <TouchableOpacity style={styles.searchBtn} onPress={handleSearch} disabled={searching}>
-                    {searching ? <ActivityIndicator size="small" color={colors.white} /> : <Icon name="search" size={20} color={colors.white} />}
+                    {searching ? <AppLoader size="small" color={colors.white} /> : <Icon name="search" size={20} color={colors.white} />}
                   </TouchableOpacity>
                 </View>
 
@@ -152,7 +153,7 @@ const RoleManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
               <Text style={[styles.saveBtnText, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={loading}>
-              {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveBtnText}>Save</Text>}
+              {loading ? <AppLoader color={colors.white} /> : <Text style={styles.saveBtnText}>Save</Text>}
             </TouchableOpacity>
           </View>
         </View>

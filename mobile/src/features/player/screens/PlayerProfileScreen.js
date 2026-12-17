@@ -1,5 +1,10 @@
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import {
+  KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import React,
+  { useEffect,
+  useState,
+  useCallback,
+  useMemo } from 'react';
 import RazorpayCheckout from 'react-native-razorpay';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import VerifiedBadge from '../../../components/VerifiedBadge';
@@ -8,10 +13,22 @@ import GoldPlanCheckoutCard from '../../../components/GoldPlanCheckoutCard';
 import { useFocusEffect } from '@react-navigation/native';
 import LocationAutocomplete from '../../../components/LocationAutocomplete';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
-  ActivityIndicator, Modal, Platform, StatusBar,
-  FlatList, Image, Dimensions, Alert, Pressable,
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  Modal,
+  Platform,
+  StatusBar,
+  FlatList,
+  Image,
+  Dimensions,
+  Alert,
+  Pressable
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchMyPlayer, updatePlayerProfile, fetchMatchHistory } from '../playerSlice';
@@ -150,6 +167,7 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
     color: '#fff',
     letterSpacing: 0.3,
     textAlign: 'left',
+    includeFontPadding: false,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
@@ -788,7 +806,7 @@ const RealWagonWheel = ({ shots, groundType, loading }) => {
 
         {loading ? (
           <View style={styles.wwLoadingWrap}>
-            <ActivityIndicator color={colors.primary} size="large" />
+            <AppLoader color={colors.primary} size="large" />
             <Text style={[styles.wwLoadingText, { color: colors.textSecondary }]}>Loading shots...</Text>
           </View>
         ) : filteredShots.length === 0 ? (
@@ -1380,7 +1398,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
 
     // ── MATCHES ─────────────────────────────────────────────────────────────
     if (activeStatTab === 'Matches') {
-      if (isLoading) return <View style={styles.tabCenteredEmpty}><ActivityIndicator color={colors.primary} size="large" /></View>;
+      if (isLoading) return <View style={styles.tabCenteredEmpty}><AppLoader color={colors.primary} size="large" /></View>;
       if (!matchHistory || matchHistory.length === 0) return (
         <View style={styles.tabCenteredEmpty}>
           <MCIcon name="baseball" size={52} color={colors.textTertiary} />
@@ -1823,7 +1841,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
               {/* Name */}
               <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                 <Text style={styles.heroName}>{form.name}</Text>
-                <VerifiedBadge isGold={!!myProfile?.career?.isGoldVerified} size={20} style={{ marginLeft: 0 }} />
+                <VerifiedBadge isGold={!!myProfile?.career?.isGoldVerified} size={20} style={{ marginLeft: 0, transform: [{ translateY: 0.5 }] }} />
                 {!hasGold && (
                   <TouchableOpacity
                     activeOpacity={0.8}
@@ -2079,7 +2097,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
                       </TouchableOpacity>
                     </View>
                     {supportersLoading ? (
-                      <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 20 }} />
+                      <AppLoader size="small" color={colors.primary} style={{ marginVertical: 20 }} />
                     ) : !supportersUnlocked ? (
                       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
                         {supportersList.length > 0 && (
@@ -2135,7 +2153,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
                         }
                         ListFooterComponent={
                           supportersLoadingMore ? (
-                            <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 14 }} />
+                            <AppLoader size="small" color={colors.primary} style={{ marginVertical: 14 }} />
                           ) : null
                         }
                         renderItem={({ item }) => (
@@ -2322,7 +2340,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
               activeOpacity={0.8}
             >
               {isSaving ? (
-                <ActivityIndicator color={colors.textOnPrimary} size="small" />
+                <AppLoader color={colors.textOnPrimary} size="small" />
               ) : (
                 <Text style={styles.modalSaveBtnText}>Save</Text>
               )}
@@ -2465,7 +2483,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
               </TouchableOpacity>
             </View>
             {socialLoading ? (
-              <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 40 }} />
+              <AppLoader size="large" color={colors.primary} style={{ marginVertical: 40 }} />
             ) : socialList.length === 0 ? (
               <View style={styles.socialEmptyList}>
                 <Icon name="people-outline" size={48} color={colors.textTertiary} />

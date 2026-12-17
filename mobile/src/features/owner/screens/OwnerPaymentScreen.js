@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useDispatch, useSelector } from 'react-redux';
@@ -70,7 +71,7 @@ const OwnerPaymentScreen = () => {
           activeOpacity={0.85}
         >
           {isProcessing ? (
-            <ActivityIndicator color="#000" />
+            <AppLoader color="#000" />
           ) : (
             <>
               <Icon name="lock" size={20} color="#000" />

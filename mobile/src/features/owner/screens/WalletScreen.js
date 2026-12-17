@@ -1,7 +1,20 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import {
+  useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import { View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  StatusBar
+} from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import Svg, { Circle } from 'react-native-svg';
@@ -365,7 +378,7 @@ const WalletScreen = ({ navigation }) => {
         </View>
 
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 20 }} />
+          <AppLoader size="large" color={colors.primary} style={{ marginTop: 20 }} />
         ) : filteredTransactions.length === 0 ? (
           <Text style={styles.emptyText}>No {activeTab.toLowerCase()} transactions found.</Text>
         ) : (
@@ -406,7 +419,7 @@ const WalletScreen = ({ navigation }) => {
                 activeOpacity={0.85}
               >
                 {submittingWithdraw ? (
-                  <ActivityIndicator color="#000" />
+                  <AppLoader color="#000" />
                 ) : (
                   <Text style={styles.submitBtnText}>Confirm Withdrawal</Text>
                 )}
@@ -499,7 +512,7 @@ const WalletScreen = ({ navigation }) => {
                   activeOpacity={0.85}
                 >
                   {submittingBank ? (
-                    <ActivityIndicator color="#000" />
+                    <AppLoader color="#000" />
                   ) : (
                     <Text style={styles.submitBtnText}>Save Details</Text>
                   )}

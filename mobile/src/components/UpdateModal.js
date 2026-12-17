@@ -6,11 +6,11 @@ import {
   Modal,
   TouchableOpacity,
   BackHandler,
-  ActivityIndicator,
   Linking,
   Platform,
   Dimensions
 } from 'react-native';
+import AppLoader from './AppLoader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../theme/theme';
 
@@ -288,7 +288,7 @@ const UpdateModal = forwardRef((props, ref) => {
           {/* Progress / Updating State */}
           {updating && (
             <View style={styles.progressContainer}>
-              <ActivityIndicator size="small" color={colors.primary} />
+              <AppLoader size="small" color={colors.primary} />
               <Text style={styles.progressText}>{statusMessage || 'Updating application...'}</Text>
             </View>
           )}
@@ -302,7 +302,7 @@ const UpdateModal = forwardRef((props, ref) => {
               disabled={updating}
             >
               {updating ? (
-                <ActivityIndicator size="small" color="#000" />
+                <AppLoader size="small" color="#000" />
               ) : (
                 <>
                   <Icon name="download" size={18} color="#000" />

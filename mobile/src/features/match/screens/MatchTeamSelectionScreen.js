@@ -5,11 +5,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   FlatList,
   Image,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -241,7 +241,7 @@ const MatchTeamSelectionScreen = ({ navigation, route }) => {
               </TouchableOpacity>
             )}
             {activeTeamTab === 'Search' && searchLoading ? (
-              <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+              <AppLoader color={colors.primary} style={{ marginTop: 20 }} />
             ) : (
               <FlatList
                 data={filteredTeams}

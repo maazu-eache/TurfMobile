@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ActivityIndicator, Platform, StatusBar, Image, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, Platform, StatusBar, Image, RefreshControl } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api, { getImageUrl } from '../../../api/axios';
 import { Typography, Spacing } from '../../../theme/theme';
@@ -129,7 +130,7 @@ const OwnerCustomersScreen = ({ navigation }) => {
       {/* Content */}
       {loading ? (
         <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       ) : (
         <FlatList

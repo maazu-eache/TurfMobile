@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { useTheme } from '../../../theme/ThemeContext';
+import {
+  useTheme } from '../../../theme/ThemeContext';
 import {
   View,
   Text,
@@ -7,7 +8,6 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
-  ActivityIndicator,
   Dimensions,
   Modal,
   TextInput,
@@ -15,8 +15,9 @@ import {
   StatusBar,
   Share,
   Linking,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -197,7 +198,7 @@ const TurfDetailScreen = ({ route, navigation }) => {
   if (isLoading || !selectedTurf) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <AppLoader size="large" color={Colors.primary} />
         <Text style={styles.loadingText}>Loading turf details...</Text>
       </View>
     );
@@ -835,7 +836,7 @@ const TurfDetailScreen = ({ route, navigation }) => {
                 end={{ x: 1, y: 0 }}
               >
                 {submittingRating ? (
-                  <ActivityIndicator color="#000" size="small" />
+                  <AppLoader color="#000" size="small" />
                 ) : (
                   <>
                     <Icon name="send" size={16} color="#000" />

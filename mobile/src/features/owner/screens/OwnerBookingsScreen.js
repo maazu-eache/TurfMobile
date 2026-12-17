@@ -1,19 +1,20 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  ActivityIndicator,
   Image,
   Modal,
   TextInput,
   ScrollView,
   Dimensions,
-  StatusBar,
+  StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSelector, useDispatch } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Typography } from '../../../theme/theme';
@@ -370,7 +371,7 @@ const OwnerBookingsScreen = ({ navigation, route }) => {
                 activeOpacity={0.8}
               >
                 {approvingBookingId === item._id ? (
-                  <ActivityIndicator color="#FFF" size="small" />
+                  <AppLoader color="#FFF" size="small" />
                 ) : (
                   <Text style={[styles.actionBtnText, { color: '#FFF' }]}>Approve Refund</Text>
                 )}
@@ -501,7 +502,7 @@ const OwnerBookingsScreen = ({ navigation, route }) => {
       {/* ── Bookings List ───────────────────────────────────────────────── */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       ) : (
         <FlatList
@@ -520,7 +521,7 @@ const OwnerBookingsScreen = ({ navigation, route }) => {
           ListFooterComponent={() => (
             loadingMore ? (
               <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color={colors.primary} />
+                <AppLoader size="small" color={colors.primary} />
               </View>
             ) : null
           )}
@@ -624,7 +625,7 @@ const OwnerBookingsScreen = ({ navigation, route }) => {
                 disabled={verifying}
               >
                 {verifying ? (
-                  <ActivityIndicator color="#000" size="small" />
+                  <AppLoader color="#000" size="small" />
                 ) : (
                   <Text style={styles.approveBtnText}>Approve & Confirm</Text>
                 )}
@@ -671,7 +672,7 @@ const OwnerBookingsScreen = ({ navigation, route }) => {
                 disabled={cancelRejecting}
               >
                 {cancelRejecting ? (
-                  <ActivityIndicator color="#FFF" size="small" />
+                  <AppLoader color="#FFF" size="small" />
                 ) : (
                   <Text style={{ color: '#FFF', fontFamily: Typography.fontFamily.bold }}>Reject Cancellation</Text>
                 )}

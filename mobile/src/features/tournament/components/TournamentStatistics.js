@@ -4,6 +4,7 @@ import Svg, { Line } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import { getImageUrl } from '../../../api/axios';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 
 const TournamentStatistics = ({ tournament }) => {
   const { colors, shadows, isDark } = useTheme();
@@ -324,9 +325,12 @@ const TournamentStatistics = ({ tournament }) => {
                     </Text>
                   </View>
                 )}
-                <Text style={styles.recordTeam}>
-                  {highestIndividualScore.player?.name || 'Player'} {highestIndividualScore.team?.name ? `(${highestIndividualScore.team.name})` : ''}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <Text style={[styles.recordTeam, { flexShrink: 1 }]} numberOfLines={1}>
+                    {highestIndividualScore.player?.name || 'Player'} {highestIndividualScore.team?.name ? `(${highestIndividualScore.team.name})` : ''}
+                  </Text>
+                  {!!highestIndividualScore.player?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={12} />}
+                </View>
               </View>
             </View>
           </View>
@@ -353,9 +357,12 @@ const TournamentStatistics = ({ tournament }) => {
                     </Text>
                   </View>
                 )}
-                <Text style={styles.recordTeam}>
-                  {bestBowlingFigures.player?.name || 'Player'} {bestBowlingFigures.team?.name ? `(${bestBowlingFigures.team.name})` : ''}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <Text style={[styles.recordTeam, { flexShrink: 1 }]} numberOfLines={1}>
+                    {bestBowlingFigures.player?.name || 'Player'} {bestBowlingFigures.team?.name ? `(${bestBowlingFigures.team.name})` : ''}
+                  </Text>
+                  {!!bestBowlingFigures.player?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={12} />}
+                </View>
               </View>
             </View>
           </View>

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Image, ScrollView, RefreshControl, TextInput, Modal } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ScrollView, RefreshControl, TextInput, Modal } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api, { getImageUrl } from '../../../api/axios';
@@ -309,7 +310,7 @@ export default function UgcReportsAdminView() {
       </View>
 
       {loading && !refreshing ? (
-        <ActivityIndicator size="large" color={Colors.primary} style={styles.loader} />
+        <AppLoader size="large" color={Colors.primary} style={styles.loader} />
       ) : (
         <FlatList
           data={filteredReports}
@@ -321,7 +322,7 @@ export default function UgcReportsAdminView() {
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.paginationFooter}>
-                <ActivityIndicator size="small" color={Colors.primary} />
+                <AppLoader size="small" color={Colors.primary} />
                 <Text style={styles.paginationFooterText}>Loading more reports...</Text>
               </View>
             ) : filteredReports.length > 0 && total > 0 ? (

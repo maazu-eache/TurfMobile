@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Platform, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, TextInput, Platform, PanResponder } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -643,7 +644,7 @@ const FixtureWizardModal = ({ visible, onClose, tournament, onRefresh }) => {
                   <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.actionBtn, { flex: 1 }]} onPress={handleGenerate} disabled={loading}>
-                  {loading ? <ActivityIndicator color="#000000" /> : <Text style={styles.actionBtnText}>Generate</Text>}
+                  {loading ? <AppLoader color="#000000" /> : <Text style={styles.actionBtnText}>Generate</Text>}
                 </TouchableOpacity>
               </>
             ) : (
@@ -660,7 +661,7 @@ const FixtureWizardModal = ({ visible, onClose, tournament, onRefresh }) => {
                   disabled={loading}
                 >
                   {loading ? (
-                    <ActivityIndicator color={colors.primary} size="small" />
+                    <AppLoader color={colors.primary} size="small" />
                   ) : (
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <MCIcon name="shuffle-variant" size={16} color={isDark ? colors.primary : '#8B6E00'} style={{ marginRight: 4 }} />
@@ -670,7 +671,7 @@ const FixtureWizardModal = ({ visible, onClose, tournament, onRefresh }) => {
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.actionBtn, { flex: 1.2 }]} onPress={handleConfirm} disabled={loading}>
                   {loading ? (
-                    <ActivityIndicator color="#000000" size="small" />
+                    <AppLoader color="#000000" size="small" />
                   ) : (
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <Icon name="check" size={16} color="#000000" style={{ marginRight: 6 }} />

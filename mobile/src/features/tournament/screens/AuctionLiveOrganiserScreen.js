@@ -6,19 +6,20 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  ActivityIndicator,
   Alert,
   TextInput,
   Animated,
   Modal,
   Platform,
-  Share,
+  Share
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Colors, Spacing, Typography, useTheme } from '../../../theme/theme';
 import auctionService from '../../../services/auctionService';
 import api, { getImageUrl } from '../../../api/axios';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { launchImageLibrary } from 'react-native-image-picker';
 
@@ -53,6 +54,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
   const [soldPopup, setSoldPopup] = useState(false);
   const [soldData, setSoldData] = useState(null);
   const [manualBid, setManualBid] = useState('');
+  const [manualBidMode, setManualBidMode] = useState('exact'); // 'exact' | 'jump'
   const [activeTab, setActiveTab] = useState('auction');
   const [expandedTeams, setExpandedTeams] = useState({});
 
@@ -711,7 +713,20 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
       return;
     }
     const currentBid = liveState?.auction?.currentHighestBid || 0;
-    const newBid = currentBid + bidVal;
+    const basePrice = currentPlayer?.basePrice || liveState?.auction?.defaultBasePrice || 0;
+    const hasExistingBid = !!currentHighestTeam;
+    const newBid = manualBidMode === 'exact' ? bidVal : currentBid + bidVal;
+
+    if (manualBidMode === 'exact') {
+      if (hasExistingBid && newBid <= currentBid) {
+        showCustomAlert('Invalid Amount', `Exact bid must be greater than current bid (${currentBid} Pts).`);
+        return;
+      }
+      if (!hasExistingBid && newBid < basePrice) {
+        showCustomAlert('Invalid Amount', `Opening bid must be at least base price (${basePrice} Pts).`);
+        return;
+      }
+    }
 
     isBiddingRef.current = true;
     setIsBidding(true);
@@ -792,7 +807,18 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
         <View style={styles.alertOverlay}>
           <View style={styles.alertBox}>
             <View style={styles.alertHeader}>
-              <Icon name="help-circle" size={24} color={confirmAlert.isDestructive ? '#dc2626' : colors.primary} />
+              <Icon
+                name={
+                  confirmAlert.icon ||
+                  (confirmAlert.isDestructive
+                    ? 'alert-circle-outline'
+                    : confirmAlert.title?.toLowerCase().includes('sold')
+                      ? 'gavel'
+                      : 'information-outline')
+                }
+                size={24}
+                color={confirmAlert.isDestructive ? '#dc2626' : colors.primary}
+              />
               <Text style={styles.alertTitle}>{confirmAlert.title}</Text>
             </View>
             <Text style={styles.alertMessage}>{confirmAlert.message}</Text>
@@ -993,7 +1019,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
             {/* Players List */}
             {loadingUnsoldList ? (
               <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 40 }}>
-                <ActivityIndicator size="large" color={colors.primary} />
+                <AppLoader size="large" color={colors.primary} />
                 <Text style={{ color: colors.textSecondary, marginTop: 12, fontSize: 13 }}>
                   Fetching unsold players...
                 </Text>
@@ -1097,7 +1123,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                 onPress={handleCreateSelectedUnsoldSet}
               >
                 {loading ? (
-                  <ActivityIndicator color={colors.background} size="small" />
+                  <AppLoader color={colors.background} size="small" />
                 ) : (
                   <>
                     <Icon name="play-circle" size={20} color={colors.background} style={{ marginRight: 8 }} />
@@ -1163,7 +1189,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                 />
                 <View style={styles.phoneLookupIndicator}>
                   {lookingUpNewPlayer ? (
-                    <ActivityIndicator color={colors.primary} size="small" />
+                    <AppLoader color={colors.primary} size="small" />
                   ) : lookupSuccess ? (
                     <Icon name="check-circle" color={colors.primary} size={22} />
                   ) : newPlayerForm.mobileNumber?.length === 10 ? (
@@ -1288,7 +1314,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                 onPress={handleSaveNewPlayer}
               >
                 {submittingNewPlayer ? (
-                  <ActivityIndicator color={colors.background} size="small" />
+                  <AppLoader color={colors.background} size="small" />
                 ) : (
                   <>
                     <Icon name="check-bold" size={18} color={colors.background} style={{ marginRight: 6 }} />
@@ -1470,7 +1496,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                   </View>
 
                   <TouchableOpacity style={styles.primaryBtn} onPress={handleNextPlayer}>
-                    {loading ? <ActivityIndicator color={colors.background} /> : (
+                    {loading ? <AppLoader color={colors.background} /> : (
                       <><Icon name="skip-next" size={18} color={colors.background} />
                         <Text style={styles.primaryBtnText}>NEXT PLAYER</Text></>
                     )}
@@ -1496,7 +1522,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                     </View>
                     <View style={styles.setCardRight}>
                       {isStarting ? (
-                        <ActivityIndicator size="small" color={colors.primary} />
+                        <AppLoader size="small" color={colors.primary} />
                       ) : (
                         <Icon name="play-circle-outline" size={32} color={colors.primary} />
                       )}
@@ -1523,7 +1549,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                       onPress={handleOpenUnsoldModal}
                       disabled={loading}
                     >
-                      {loading ? <ActivityIndicator color={colors.background} size="small" /> : (
+                      {loading ? <AppLoader color={colors.background} size="small" /> : (
                         <>
                           <Icon name="account-reactivate" size={18} color={colors.background} style={{ marginRight: 8 }} />
                           <Text style={styles.unsoldSetBtnText}>
@@ -1540,7 +1566,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                       onPress={handleCloseAuction}
                       disabled={loading}
                     >
-                      {loading ? <ActivityIndicator color="#EF4444" size="small" /> : (
+                      {loading ? <AppLoader color="#EF4444" size="small" /> : (
                         <>
                           <Icon name="gavel" size={16} color="#EF4444" style={{ marginRight: 8 }} />
                           <Text style={styles.closeAuctionBtnText}>CLOSE AUCTION</Text>
@@ -1557,7 +1583,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
               {loading ? (
                 <>
-                  <ActivityIndicator size="large" color={colors.primary} style={{ marginBottom: 16 }} />
+                  <AppLoader size="large" color={colors.primary} style={{ marginBottom: 16 }} />
                   <Text style={{ fontFamily: Typography.fontFamily.bold, fontSize: 20, color: colors.textPrimary, marginBottom: 8, textAlign: 'center' }}>Loading Next Player...</Text>
                   <Text style={{ fontFamily: Typography.fontFamily.regular, fontSize: 14, color: colors.textSecondary, marginBottom: 24, textAlign: 'center' }}>
                     Please wait while we fetch the player details.
@@ -1601,9 +1627,12 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
 
                 {/* Player Info (Name, Role, Base, Leading) */}
                 <View style={styles.compactPlayerInfo}>
-                  <Text style={styles.compactPlayerName} numberOfLines={1}>
-                    {currentPlayer?.fullName}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={[styles.compactPlayerName, { flexShrink: 1 }]} numberOfLines={1}>
+                      {currentPlayer?.fullName}
+                    </Text>
+                    {!!currentPlayer?.isGoldVerified && <VerifiedBadge isGold={true} size={15} />}
+                  </View>
                   <View style={styles.compactMetaRow}>
                     <View style={styles.compactRolePill}>
                       <Text style={styles.compactRolePillText} numberOfLines={1}>
@@ -1614,16 +1643,6 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                       Base: {currentPlayer?.basePrice || liveState?.auction?.defaultBasePrice || 0} Pts
                     </Text>
                   </View>
-                  {currentHighestTeam ? (
-                    <View style={styles.compactLeadingRow}>
-                      <Icon name="crown" size={12} color="#FFD700" />
-                      <Text style={styles.compactLeadingText} numberOfLines={1}>
-                        {currentHighestTeam.shortName || currentHighestTeam.name} ({liveState?.auction?.currentHighestBid || 0} Pts)
-                      </Text>
-                    </View>
-                  ) : (
-                    <Text style={styles.compactNoBidsText}>No bids yet · Tap team to open</Text>
-                  )}
                 </View>
 
                 {/* Current Bid Display */}
@@ -1634,6 +1653,35 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                   </Text>
                   <Text style={styles.compactBidUnit}>Points</Text>
                 </View>
+              </View>
+
+              {/* Leading Team Strip */}
+              <View style={styles.leadingTeamStrip}>
+                {currentHighestTeam ? (
+                  <>
+                    <View style={styles.leadingTeamLeft}>
+                      {currentHighestTeam.logo ? (
+                        <Image source={{ uri: getImageUrl(currentHighestTeam.logo) }} style={styles.leadingTeamLogo} />
+                      ) : (
+                        <View style={styles.leadingTeamLogoPlaceholder}>
+                          <Icon name="crown" size={16} color="#FFD700" />
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.leadingTeamTag}>CURRENT BID TEAM</Text>
+                        <Text style={styles.leadingTeamName} numberOfLines={1}>
+                          {currentHighestTeam.name || currentHighestTeam.shortName}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.leadingBadgePill}>
+                      <Icon name="trophy" size={11} color="#FFD700" />
+                      <Text style={styles.leadingBadgePillText}>LEADING</Text>
+                    </View>
+                  </>
+                ) : (
+                  <Text style={styles.compactNoBidsText}>No bids yet · Tap team to open</Text>
+                )}
               </View>
 
               {/* ── COMPACT STATS & SET STRIP (Tap to expand full stats) ── */}
@@ -1973,40 +2021,157 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
               </View>
 
               {/* Collapsible Manual Jump Bid Bar */}
-              <View style={styles.manualBidMiniBar}>
+              <View style={[styles.manualBidMiniBar, showManualBidRow && styles.manualBidMiniBarOpen]}>
                 <TouchableOpacity
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
+                  style={styles.jumpToggleHeader}
                   onPress={() => setShowManualBidRow(!showManualBidRow)}
+                  activeOpacity={0.75}
                 >
-                  <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.medium, color: colors.textTertiary }}>
-                    {showManualBidRow ? '▼ Hide Manual Jump Bid' : '▶ Direct Jump / Custom Bid Amount'}
-                  </Text>
-                  {selectedTeamId && (
-                    <Text style={{ fontSize: 11, color: colors.primary }}>
-                      Selected: {teams.find(t => t._id === selectedTeamId)?.shortName || 'None'}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                    <Icon name="lightning-bolt" size={16} color={colors.primary} />
+                    <Text style={styles.jumpToggleTitle} numberOfLines={1}>
+                      {showManualBidRow ? 'Manual Jump Bid' : 'Direct Jump / Custom Bid'}
                     </Text>
-                  )}
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={styles.jumpSelectedPill}>
+                      <Text style={[styles.jumpSelectedText, !selectedTeamId && { color: colors.textTertiary }]} numberOfLines={1}>
+                        {teams.find(t => t._id === selectedTeamId)?.shortName || teams.find(t => t._id === selectedTeamId)?.name || 'No Team'}
+                      </Text>
+                    </View>
+                    <Icon
+                      name={showManualBidRow ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                  </View>
                 </TouchableOpacity>
 
                 {showManualBidRow && (
-                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
-                    <TextInput
-                      style={styles.manualInput}
-                      placeholder="Jump amount (e.g. 5000)"
-                      placeholderTextColor={colors.textTertiary}
-                      keyboardType="numeric"
-                      value={manualBid}
-                      onChangeText={setManualBid}
-                      returnKeyType="done"
-                      onSubmitEditing={handleManualBid}
-                    />
-                    <TouchableOpacity
-                      style={[styles.bidBtn, { paddingHorizontal: 16 }, isBidding && { opacity: 0.6 }]}
-                      onPress={handleManualBid}
-                      disabled={isBidding}
-                    >
-                      <Text style={styles.bidBtnText}>PLACE JUMP BID</Text>
-                    </TouchableOpacity>
+                  <View style={{ marginTop: 10, gap: 8 }}>
+                    {/* Dynamic Team Selector Strip (fits full width for <= 4 teams, scrolls cleanly for 5+) */}
+                    {teams.length <= 4 ? (
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {teams.map((t) => {
+                          const isSelected = selectedTeamId === t._id;
+                          const isLeading = currentHighestTeam?._id === t._id;
+                          return (
+                            <TouchableOpacity
+                              key={t._id}
+                              onPress={() => {
+                                if (!isLeading) setSelectedTeamId(t._id);
+                              }}
+                              disabled={isLeading}
+                              style={[
+                                styles.jumpTeamChip,
+                                { flex: 1, justifyContent: 'center' },
+                                isSelected && styles.jumpTeamChipActive,
+                                isLeading && styles.jumpTeamChipLeading,
+                              ]}
+                            >
+                              {t.logo ? (
+                                <Image source={{ uri: getImageUrl(t.logo) }} style={styles.jumpTeamChipLogo} />
+                              ) : (
+                                <Icon name={isLeading ? 'crown' : 'shield-outline'} size={13} color={isSelected ? '#111111' : (isLeading ? '#FFD700' : colors.textTertiary)} />
+                              )}
+                              <Text
+                                style={[
+                                  styles.jumpTeamChipText,
+                                  isSelected && { color: '#111111' },
+                                  isLeading && { color: '#FFD700' },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {t.shortName || t.name}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    ) : (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+                        {teams.map((t) => {
+                          const isSelected = selectedTeamId === t._id;
+                          const isLeading = currentHighestTeam?._id === t._id;
+                          return (
+                            <TouchableOpacity
+                              key={t._id}
+                              onPress={() => {
+                                if (!isLeading) setSelectedTeamId(t._id);
+                              }}
+                              disabled={isLeading}
+                              style={[
+                                styles.jumpTeamChip,
+                                { minWidth: 88, justifyContent: 'center' },
+                                isSelected && styles.jumpTeamChipActive,
+                                isLeading && styles.jumpTeamChipLeading,
+                              ]}
+                            >
+                              {t.logo ? (
+                                <Image source={{ uri: getImageUrl(t.logo) }} style={styles.jumpTeamChipLogo} />
+                              ) : (
+                                <Icon name={isLeading ? 'crown' : 'shield-outline'} size={13} color={isSelected ? '#111111' : (isLeading ? '#FFD700' : colors.textTertiary)} />
+                              )}
+                              <Text
+                                style={[
+                                  styles.jumpTeamChipText,
+                                  isSelected && { color: '#111111' },
+                                  isLeading && { color: '#FFD700' },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {t.shortName || t.name}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+
+                    {/* Mode Toggle: Equal Fixed-Size 50/50 Buttons */}
+                    <View style={styles.jumpModeToggle}>
+                      <TouchableOpacity
+                        style={[styles.jumpModeBtn, manualBidMode === 'exact' && styles.jumpModeBtnActive]}
+                        onPress={() => setManualBidMode('exact')}
+                      >
+                        <Text style={[styles.jumpModeBtnText, manualBidMode === 'exact' && styles.jumpModeBtnTextActive]}>Exact Total</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.jumpModeBtn, manualBidMode === 'jump' && styles.jumpModeBtnActive]}
+                        onPress={() => setManualBidMode('jump')}
+                      >
+                        <Text style={[styles.jumpModeBtnText, manualBidMode === 'jump' && styles.jumpModeBtnTextActive]}>+ Add Jump</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {Number(manualBid) > 0 && (
+                      <Text style={{ fontSize: 11, color: colors.primary, fontFamily: Typography.fontFamily.bold, textAlign: 'right' }}>
+                        New Bid: {manualBidMode === 'exact' ? Number(manualBid) : (liveState?.auction?.currentHighestBid || 0) + Number(manualBid)} Pts
+                      </Text>
+                    )}
+
+                    {/* Amount Input & Fixed-Width Submit Button */}
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <TextInput
+                        style={styles.manualInput}
+                        placeholder={manualBidMode === 'exact' ? 'Exact bid (e.g. 800)' : 'Add amount (e.g. 200)'}
+                        placeholderTextColor={colors.textTertiary}
+                        keyboardType="numeric"
+                        value={manualBid}
+                        onChangeText={setManualBid}
+                        returnKeyType="done"
+                        onSubmitEditing={handleManualBid}
+                      />
+                      <TouchableOpacity
+                        style={[styles.bidBtn, { width: 136, alignItems: 'center', justifyContent: 'center' }, isBidding && { opacity: 0.6 }]}
+                        onPress={handleManualBid}
+                        disabled={isBidding}
+                      >
+                        <Text style={styles.bidBtnText} numberOfLines={1}>
+                          {manualBidMode === 'exact' ? 'PLACE BID' : 'PLACE JUMP BID'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 )}
               </View>
@@ -2054,7 +2219,10 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                   </View>
                 )}
                 <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.starName}>{starPlayer.fullName}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={[styles.starName, { flexShrink: 1 }]} numberOfLines={1}>{starPlayer.fullName}</Text>
+                    {!!starPlayer?.isGoldVerified && <VerifiedBadge isGold={true} size={14} />}
+                  </View>
                   <Text style={styles.starTeam}>{starTeamName}</Text>
                   <Text style={styles.starRole}>{starPlayer.role}</Text>
                 </View>
@@ -2143,7 +2311,10 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                                 </View>
                               )}
                               <View style={{ flex: 1, marginLeft: 8 }}>
-                                <Text style={styles.squadPlayerName}>{p.fullName || 'Unknown'}</Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                  <Text style={[styles.squadPlayerName, { flexShrink: 1 }]} numberOfLines={1}>{p.fullName || 'Unknown'}</Text>
+                                  {!!p?.isGoldVerified && <VerifiedBadge isGold={true} size={12} />}
+                                </View>
                                 <Text style={styles.squadPlayerRole}>{p.role || 'Player'}</Text>
                               </View>
                               <View style={[styles.squadPricePill, isRetained && styles.squadPricePillRetained]}>
@@ -2720,6 +2891,72 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
     fontSize: 9.5,
     fontFamily: Typography.fontFamily.medium,
     marginTop: 2,
+  },
+  leadingTeamStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    marginBottom: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 215, 0, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.25)',
+    gap: 10,
+  },
+  leadingTeamLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  leadingTeamLogo: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#FFD700',
+  },
+  leadingTeamLogoPlaceholder: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 215, 0, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 215, 0, 0.45)',
+  },
+  leadingTeamTag: {
+    color: colors.textTertiary,
+    fontSize: 9,
+    fontFamily: Typography.fontFamily.bold,
+    letterSpacing: 0.7,
+  },
+  leadingTeamName: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontFamily: Typography.fontFamily.extraBold || Typography.fontFamily.bold,
+    marginTop: 1,
+  },
+  leadingBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 215, 0, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.4)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  leadingBadgePillText: {
+    color: '#FFD700',
+    fontSize: 9.5,
+    fontFamily: Typography.fontFamily.bold,
+    letterSpacing: 0.5,
   },
   compactBidBox: {
     alignItems: 'center',
@@ -3494,8 +3731,102 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
     textAlign: 'center',
   },
   manualBidMiniBar: {
-    marginTop: 3,
-    paddingHorizontal: 2,
+    marginTop: 6,
+    marginBottom: 8,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  manualBidMiniBarOpen: {
+    borderColor: isDark ? 'rgba(255,212,0,0.35)' : 'rgba(217,119,6,0.35)',
+    backgroundColor: isDark ? 'rgba(255,212,0,0.04)' : 'rgba(255,212,0,0.06)',
+  },
+  jumpToggleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  jumpToggleTitle: {
+    fontSize: 13,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textPrimary,
+  },
+  jumpSelectedPill: {
+    backgroundColor: isDark ? 'rgba(255,212,0,0.12)' : 'rgba(255,212,0,0.18)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255,212,0,0.3)' : 'rgba(217,119,6,0.3)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    maxWidth: 110,
+  },
+  jumpSelectedText: {
+    fontSize: 11,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.primary,
+  },
+  jumpTeamChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  jumpTeamChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  jumpTeamChipLeading: {
+    backgroundColor: 'rgba(255,215,0,0.08)',
+    borderColor: 'rgba(255,215,0,0.4)',
+  },
+  jumpTeamChipLogo: {
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+  },
+  jumpTeamChipText: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textSecondary,
+    flexShrink: 1,
+  },
+  jumpModeToggle: {
+    flexDirection: 'row',
+    width: '100%',
+    backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)',
+    borderRadius: 8,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 4,
+  },
+  jumpModeBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    borderRadius: 6,
+  },
+  jumpModeBtnActive: {
+    backgroundColor: colors.primary,
+  },
+  jumpModeBtnText: {
+    fontSize: 11.5,
+    fontFamily: Typography.fontFamily.semiBold,
+    color: colors.textTertiary,
+  },
+  jumpModeBtnTextActive: {
+    color: '#111111',
+    fontFamily: Typography.fontFamily.bold,
   },
 
   // Legacy teamChip preserved for safety

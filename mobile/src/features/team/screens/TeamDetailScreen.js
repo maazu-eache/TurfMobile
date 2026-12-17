@@ -1,12 +1,31 @@
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import {
+  KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import React,
+  { useEffect,
+  useState,
+  useRef,
+  useCallback,
+  useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
-  View, Text, StyleSheet, TouchableOpacity, FlatList,
-  Image, ScrollView, ActivityIndicator, Animated,
-  Dimensions, Modal, TextInput, ToastAndroid, Platform, RefreshControl,
-  KeyboardAvoidingView, StatusBar
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  Image,
+  ScrollView,
+  Animated,
+  Dimensions,
+  Modal,
+  TextInput,
+  ToastAndroid,
+  Platform,
+  RefreshControl,
+  KeyboardAvoidingView,
+  StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import QRCode from 'react-native-qrcode-svg';
 import { captureRef } from 'react-native-view-shot';
 import Share from 'react-native-share';
@@ -1128,7 +1147,7 @@ const LoadingState = () => {
   const { styles, colors } = useTeamStyles();
   return (
     <View style={styles.loadingTab}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <AppLoader size="large" color={colors.primary} />
     </View>
   );
 };
@@ -2076,7 +2095,10 @@ const TeamDetailScreen = ({ navigation, route }) => {
                         }
                       </View>
                       <View style={stS.perfInfo}>
-                        <Text style={stS.perfName} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                          <Text style={[stS.perfName, { flexShrink: 1 }]} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                          <VerifiedBadge isGold={isTeamPlayerGold(team, p.player)} size={13} />
+                        </View>
                         <Text style={stS.perfMeta}>Avg {p.average} · SR {p.strikeRate}</Text>
                       </View>
                       <View style={stS.perfPrimary}>
@@ -2114,7 +2136,10 @@ const TeamDetailScreen = ({ navigation, route }) => {
                         }
                       </View>
                       <View style={stS.perfInfo}>
-                        <Text style={stS.perfName} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                          <Text style={[stS.perfName, { flexShrink: 1 }]} numberOfLines={1}>{p.player?.name || 'Unknown'}</Text>
+                          <VerifiedBadge isGold={isTeamPlayerGold(team, p.player)} size={13} />
+                        </View>
                         <Text style={stS.perfMeta}>Econ {p.economy} · Avg {p.bowlingAvg}</Text>
                       </View>
                       <View style={stS.perfPrimary}>
@@ -2758,7 +2783,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
     return (
       <View style={[styles.safe, { paddingTop: safeTop }]}>
         <View style={styles.loadingFull}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       </View>
     );
@@ -2953,7 +2978,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                       <Icon name="close-circle" size={16} color={colors.textTertiary} />
                     </TouchableOpacity>
                   )}
-                  {lookupLoading && <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 6 }} />}
+                  {lookupLoading && <AppLoader size="small" color={colors.primary} style={{ marginLeft: 6 }} />}
                 </View>
               </View>
 
@@ -3026,7 +3051,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                 <LinearGradient colors={colors.primaryGradient} style={styles.modalSubmitBtn}>
                   {adding ? (
                     <>
-                      <ActivityIndicator size="small" color={colors.textOnPrimary} />
+                      <AppLoader size="small" color={colors.textOnPrimary} />
                       <Text style={[styles.modalSubmitText, { marginLeft: 8 }]}>Adding...</Text>
                     </>
                   ) : (
@@ -3115,7 +3140,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
 
             <TouchableOpacity onPress={handleUpdateTeam} disabled={updatingTeam} activeOpacity={0.8}>
               <LinearGradient colors={colors.primaryGradient} style={styles.modalSubmitBtn}>
-                {updatingTeam ? <ActivityIndicator size="small" color={colors.textOnPrimary} />
+                {updatingTeam ? <AppLoader size="small" color={colors.textOnPrimary} />
                   : <><Icon name="check" size={16} color={colors.textOnPrimary} /><Text style={styles.modalSubmitText}>Save Changes</Text></>}
               </LinearGradient>
             </TouchableOpacity>
@@ -3203,7 +3228,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                 disabled={reportLoading}
               >
                 {reportLoading ? (
-                  <ActivityIndicator color={colors.textOnPrimary} size="small" />
+                  <AppLoader color={colors.textOnPrimary} size="small" />
                 ) : (
                   <Text style={{ color: colors.textOnPrimary, fontSize: 16, fontFamily: Typography.fontFamily.bold }}>Submit Report</Text>
                 )}
@@ -3278,7 +3303,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                 activeOpacity={0.8}
               >
                 {isCapturingQr ? (
-                  <ActivityIndicator color={colors.primary} size="small" />
+                  <AppLoader color={colors.primary} size="small" />
                 ) : (
                   <>
                     <Icon name="qrcode-scan" size={18} color={colors.primary} style={{ marginRight: 8 }} />

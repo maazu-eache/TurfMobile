@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator, Modal, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Modal, Platform, StatusBar } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -75,7 +76,7 @@ const ProfileScreen = ({ navigation }) => {
         isSub && styles.subIconBox
       ]}>
         {isLoading ? (
-          <ActivityIndicator size="small" color={destructive ? colors.error : colors.primary} />
+          <AppLoader size="small" color={destructive ? colors.error : colors.primary} />
         ) : (
           <Icon name={icon} size={isSub ? 19 : 22} color={destructive ? colors.error : colors.primary} />
         )}
@@ -361,7 +362,7 @@ const ProfileScreen = ({ navigation }) => {
               activeOpacity={0.8}
             >
               {deletingAccount ? (
-                <ActivityIndicator size="small" color={colors.error} />
+                <AppLoader size="small" color={colors.error} />
               ) : (
                 <>
                   <Icon name="delete-forever" size={22} color={colors.error} style={{ marginRight: 8 }} />

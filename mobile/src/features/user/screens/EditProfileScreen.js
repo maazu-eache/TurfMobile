@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Image, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Image, Platform } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -183,7 +184,7 @@ const EditProfileScreen = ({ navigation }) => {
           activeOpacity={0.8}
         >
           {isLoading ? (
-            <ActivityIndicator color={colors.textOnPrimary} />
+            <AppLoader color={colors.textOnPrimary} />
           ) : (
             <Text style={styles.saveBtnText}>Save Changes</Text>
           )}

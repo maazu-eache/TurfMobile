@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, TextInput, Image } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -293,7 +294,7 @@ const GroupManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
               onPress={handleSave} 
               disabled={loading || !canSubmit}
             >
-              {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveBtnText}>Save Groups</Text>}
+              {loading ? <AppLoader color={colors.white} /> : <Text style={styles.saveBtnText}>Save Groups</Text>}
             </TouchableOpacity>
           </View>
         </View>

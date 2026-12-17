@@ -1,5 +1,6 @@
 import React, { useMemo, useEffect } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { Colors, useTheme } from '../../../theme/theme';
 import api from '../../../api/axios';
 
@@ -35,7 +36,7 @@ const SpectatorScreen = ({ navigation, route }) => {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <AppLoader size="large" color={colors.primary} />
     </View>
   );
 };

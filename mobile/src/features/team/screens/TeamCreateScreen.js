@@ -1,10 +1,23 @@
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useState, useMemo } from 'react';
+import {
+  KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import React,
+  { useState,
+  useMemo } from 'react';
 import LocationAutocomplete from '../../../components/LocationAutocomplete';
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, Switch, ScrollView, Image, KeyboardAvoidingView, Platform, StatusBar,
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  Switch,
+  ScrollView,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useDispatch } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -873,7 +886,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
                   disabled={adminMobile.length < 10 || lookupLoading}
                 >
                   {lookupLoading
-                    ? <ActivityIndicator size="small" color={colors.textOnPrimary} />
+                    ? <AppLoader size="small" color={colors.textOnPrimary} />
                     : <Text style={styles.lookupBtnText}>Search</Text>}
                 </TouchableOpacity>
               </View>
@@ -972,7 +985,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
               maxLength={10}
             />
             {playerLookupLoading && (
-              <ActivityIndicator size="small" color={colors.primary} style={{ marginRight: 12 }} />
+              <AppLoader size="small" color={colors.primary} style={{ marginRight: 12 }} />
             )}
             {!playerLookupLoading && playerMobile.length === 10 && (
               <Icon name="checkmark-circle" size={18} color={colors.success} style={{ marginRight: 12 }} />
@@ -1110,7 +1123,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
         >
           {loading ? (
             <>
-              <ActivityIndicator color={colors.textOnPrimary} />
+              <AppLoader color={colors.textOnPrimary} />
               <Text style={[styles.createBtnText, { marginLeft: 8 }]}>Creating...</Text>
             </>
           ) : (

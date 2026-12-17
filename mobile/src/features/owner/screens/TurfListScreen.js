@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndicator, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, Platform, StatusBar } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSelector, useDispatch } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -112,7 +113,7 @@ const TurfListScreen = ({ navigation }) => {
             activeOpacity={0.8}
           >
             {deletingTurf === item._id ? (
-              <ActivityIndicator size="small" color={colors.error} />
+              <AppLoader size="small" color={colors.error} />
             ) : (
               <Icon name="trash-can-outline" size={18} color={colors.error} />
             )}
@@ -138,7 +139,7 @@ const TurfListScreen = ({ navigation }) => {
 
       {isLoading && !turfs.length ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       ) : turfs.length === 0 ? (
         <View style={styles.centerContainer}>

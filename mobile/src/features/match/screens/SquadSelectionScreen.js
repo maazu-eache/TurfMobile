@@ -1,5 +1,8 @@
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useState, useMemo } from 'react';
+import {
+  KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import React,
+  { useState,
+  useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
   View,
@@ -12,10 +15,10 @@ import {
   TextInput,
   Modal,
   Platform,
-  ActivityIndicator,
   RefreshControl,
   ScrollView
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
@@ -93,6 +96,7 @@ const SquadSelectionScreen = () => {
                 mobile: mobileNumber.trim(),
                 name: result.player.name,
                 photo: result.player.photo,
+                career: result.player.career,
                 isRegistered: true
               }];
             });
@@ -319,7 +323,7 @@ const SquadSelectionScreen = () => {
 
         <TouchableOpacity style={styles.actionButton} onPress={handleSameSquad} disabled={isFetchingLastSquad}>
           {isFetchingLastSquad ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <AppLoader size="small" color={colors.primary} />
           ) : (
             <>
               <Icon name="users" size={16} color={colors.primary} />
@@ -419,7 +423,7 @@ const SquadSelectionScreen = () => {
 
             {isLookingUp ? (
               <View style={styles.lookupContainer}>
-                <ActivityIndicator size="small" color={colors.primary} />
+                <AppLoader size="small" color={colors.primary} />
                 <Text style={styles.lookupText}>Finding player...</Text>
               </View>
             ) : mobileNumber.trim().length === 10 ? (
@@ -491,7 +495,7 @@ const SquadSelectionScreen = () => {
                 disabled={isBulkAdding || pendingPlayers.length === 0}
               >
                 {isBulkAdding ? (
-                  <ActivityIndicator color={colors.background} size="small" />
+                  <AppLoader color={colors.background} size="small" />
                 ) : (
                   <Text style={styles.modalAddText}>
                     Submit to Team

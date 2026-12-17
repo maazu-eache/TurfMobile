@@ -5,13 +5,13 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Modal,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   Image
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -767,7 +767,7 @@ const EditTournamentModal = ({ visible, onClose, tournament, auctionDetails, onR
               activeOpacity={0.8}
             >
               {loading ? (
-                <ActivityIndicator color={colors.white} />
+                <AppLoader color={colors.white} />
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Icon name="check" size={18} color={colors.white} style={{ marginRight: 6 }} />

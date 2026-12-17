@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image, FlatList, Share, Modal, TextInput, RefreshControl, StatusBar, ToastAndroid, Platform, Alert, Animated, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, FlatList, Share, Modal, TextInput, RefreshControl, StatusBar, ToastAndroid, Platform, Alert, Animated, Linking } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -892,7 +893,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', paddingTop: safeTop }]}>
         <MCIcon name="cricket" size={48} color={colors.primary} style={{ marginBottom: 16, opacity: 0.6 }} />
-        <ActivityIndicator size="large" color={colors.primary} />
+        <AppLoader size="large" color={colors.primary} />
         <Text style={{ color: colors.textSecondary, marginTop: 12, fontFamily: Typography.fontFamily.medium, fontSize: 14 }}>Loading tournament...</Text>
       </View>
     );
@@ -1962,64 +1963,157 @@ const TournamentDetailScreen = ({ route, navigation }) => {
           />
         }
       >
-        {/* Hero Header */}
+        {/* Hero Header & Schedule */}
         <View style={auctionStyles.heroCard}>
           <View style={auctionStyles.heroIconRow}>
             <View style={auctionStyles.heroIconBg}>
-              <MCIcon name="gavel" size={28} color={colors.primary} />
+              <MCIcon name="gavel" size={22} color={colors.primary} />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={auctionStyles.heroTitle}>{tournament.name}</Text>
               <Text style={auctionStyles.heroSubtitle}>
                 {isOrganizer
-                  ? 'Organiser Control Hub'
+                  ? 'ORGANISER CONTROL HUB'
                   : isTeamCaptainOrOwner
-                    ? `Team Captain / Owner`
-                    : 'Player & Spectator Hub'}
+                    ? 'TEAM OWNER & CAPTAIN'
+                    : 'AUCTION HUB'}
               </Text>
+              <Text style={auctionStyles.heroTitle} numberOfLines={1}>{tournament.name}</Text>
             </View>
             <View style={[
               auctionStyles.statusBadge,
-              { backgroundColor: auctionDetails?.status === 'completed' ? 'rgba(74,222,128,0.15)' : auctionDateReached ? 'rgba(234,179,8,0.15)' : 'rgba(99,102,241,0.15)' }
+              auctionDetails?.status === 'completed'
+                ? auctionStyles.statusBadgeCompleted
+                : auctionDateReached
+                  ? auctionStyles.statusBadgeLive
+                  : auctionStyles.statusBadgeUpcoming
             ]}>
+              <View style={[
+                auctionStyles.statusDot,
+                {
+                  backgroundColor: auctionDetails?.status === 'completed'
+                    ? '#22C55E'
+                    : auctionDateReached
+                      ? '#EF4444'
+                      : '#818CF8'
+                }
+              ]} />
               <Text style={[
                 auctionStyles.statusBadgeText,
-                { color: auctionDetails?.status === 'completed' ? '#4ADE80' : auctionDateReached ? colors.warning : '#818CF8' }
+                {
+                  color: auctionDetails?.status === 'completed'
+                    ? '#22C55E'
+                    : auctionDateReached
+                      ? (isDark ? '#FDE047' : '#B45309')
+                      : '#818CF8'
+                }
               ]}>
-                {auctionDetails?.status === 'completed' ? '✓ COMPLETED' : auctionDateReached ? '🔴 LIVE READY' : '⏳ UPCOMING'}
+                {auctionDetails?.status === 'completed' ? 'COMPLETED' : auctionDateReached ? 'LIVE READY' : 'UPCOMING'}
               </Text>
             </View>
           </View>
-        </View>
 
-        {/* Live Broadcast / Replay / Start Telecast section removed */}
+          <View style={auctionStyles.scheduleDivider} />
 
-        {/* Date Info Cards */}
-        <View style={auctionStyles.dateRow}>
-          <View style={auctionStyles.dateCard}>
-            <MCIcon name="calendar-clock" size={18} color={regEndPassed ? '#4ADE80' : colors.warning} />
-            <Text style={auctionStyles.dateLabel}>Reg. Closes</Text>
-            <Text style={auctionStyles.dateValue}>{formatDate(regEndDate)}</Text>
-            {regCountdown && <Text style={auctionStyles.dateSub}>{regCountdown}</Text>}
-            {regEndPassed && <Text style={[auctionStyles.dateSub, { color: '#4ADE80' }]}>✓ Closed</Text>}
-          </View>
-          <View style={auctionStyles.dateCard}>
-            <MCIcon name="gavel" size={18} color={auctionDateReached ? colors.warning : colors.primary} />
-            <Text style={auctionStyles.dateLabel}>Auction Day</Text>
-            <Text style={auctionStyles.dateValue}>{formatDate(auctionDate)}</Text>
-            {auctionCountdown && <Text style={auctionStyles.dateSub}>{auctionCountdown}</Text>}
-            {!auctionCountdown && auctionDateReached && auctionDate && (
-              <Text style={[auctionStyles.dateSub, { color: auctionDetails?.status === 'completed' ? '#4ADE80' : colors.warning }]}>
-                {auctionDetails?.status === 'completed' ? '✓ Completed' : (moment.utc(auctionDate).isSame(moment.utc(), 'day') ? 'Today!' : 'Not Started Yet')}
-              </Text>
-            )}
+          {/* Integrated 2-Column Schedule Strip */}
+          <View style={auctionStyles.dateRow}>
+            <View style={auctionStyles.dateCol}>
+              <Text style={auctionStyles.dateLabel}>REGISTRATION CLOSES</Text>
+              <Text style={auctionStyles.dateValue}>{formatDate(regEndDate)}</Text>
+              {regCountdown ? (
+                <Text style={auctionStyles.dateSub}>{regCountdown}</Text>
+              ) : regEndPassed ? (
+                <Text style={[auctionStyles.dateSub, { color: '#22C55E' }]}>Closed</Text>
+              ) : null}
+            </View>
+            <View style={auctionStyles.dateVerticalDivider} />
+            <View style={auctionStyles.dateCol}>
+              <Text style={auctionStyles.dateLabel}>AUCTION DAY</Text>
+              <Text style={auctionStyles.dateValue}>{formatDate(auctionDate)}</Text>
+              {auctionCountdown ? (
+                <Text style={auctionStyles.dateSub}>{auctionCountdown}</Text>
+              ) : auctionDateReached && auctionDate ? (
+                <Text style={[
+                  auctionStyles.dateSub,
+                  { color: auctionDetails?.status === 'completed' ? '#22C55E' : colors.primary }
+                ]}>
+                  {auctionDetails?.status === 'completed'
+                    ? 'Completed'
+                    : (moment.utc(auctionDate).isSame(moment.utc(), 'day') ? 'Scheduled Today' : 'Pending Start')}
+                </Text>
+              ) : null}
+            </View>
           </View>
         </View>
 
         {/* Organiser Section */}
         {isOrganizer && auctionDetails?.status !== 'completed' && (
-          <View style={auctionStyles.sectionCard}>
-            <Text style={auctionStyles.sectionTitle}>Organiser Controls</Text>
+          <>
+            {/* Compact Organiser Workflow Guide */}
+            <View style={auctionStyles.guideCard}>
+              <View style={auctionStyles.guideHeader}>
+                <MCIcon name="information-outline" size={14} color={colors.primary} />
+                <Text style={auctionStyles.guideTitle}>AUCTION SETUP FLOW</Text>
+              </View>
+              <View style={auctionStyles.guideGrid}>
+                {(() => {
+                  const steps = [
+                    { num: '1', label: 'Manage Registrations', sub: 'Players & entries', done: canCreateSets },
+                    { num: '2', label: 'Create Sets', sub: 'Base pts & team purse', done: !!auctionDetails?.hasSets, active: canCreateSets && !auctionDetails?.hasSets },
+                    { num: '3', label: 'Launch Auction', sub: 'Select bidding points', done: auctionDetails?.status === 'in_progress', active: !!auctionDetails?.hasSets && auctionDetails?.status !== 'in_progress' },
+                    { num: '4', label: 'Start Auction', sub: 'Run live bidding', active: auctionDetails?.status === 'in_progress' },
+                  ];
+                  const renderStep = (step) => (
+                    <View
+                      key={step.num}
+                      style={[
+                        auctionStyles.guideStepPill,
+                        step.active && auctionStyles.guideStepPillActive,
+                        step.done && auctionStyles.guideStepPillDone,
+                      ]}
+                    >
+                      <View style={[
+                        auctionStyles.guideStepNum,
+                        step.active && { backgroundColor: colors.primary },
+                        step.done && { backgroundColor: '#22C55E' },
+                      ]}>
+                        {step.done ? (
+                          <MCIcon name="check" size={10} color="#111111" />
+                        ) : (
+                          <Text style={[
+                            auctionStyles.guideStepNumText,
+                            step.active && { color: '#111111' }
+                          ]}>{step.num}</Text>
+                        )}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[
+                          auctionStyles.guideStepLabel,
+                          step.active && { color: colors.textPrimary }
+                        ]} numberOfLines={1}>{step.label}</Text>
+                        <Text style={auctionStyles.guideStepSub} numberOfLines={1}>{step.sub}</Text>
+                      </View>
+                    </View>
+                  );
+                  return (
+                    <>
+                      <View style={auctionStyles.guideRow}>
+                        {renderStep(steps[0])}
+                        <MCIcon name="arrow-right" size={13} color={colors.textTertiary} />
+                        {renderStep(steps[1])}
+                      </View>
+                      <View style={auctionStyles.guideRow}>
+                        {renderStep(steps[2])}
+                        <MCIcon name="arrow-right" size={13} color={colors.textTertiary} />
+                        {renderStep(steps[3])}
+                      </View>
+                    </>
+                  );
+                })()}
+              </View>
+            </View>
+
+            <View style={auctionStyles.sectionCard}>
+              <Text style={auctionStyles.sectionTitle}>Organiser Controls</Text>
 
             <TouchableOpacity
               style={auctionStyles.actionRow}
@@ -2107,7 +2201,8 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               </>
             )}
-          </View>
+            </View>
+          </>
         )}
 
         {isOrganizer && auctionDetails?.status === 'completed' && (
@@ -2213,107 +2308,111 @@ const TournamentDetailScreen = ({ route, navigation }) => {
 
         {/* Viewer / Player Section */}
         {!(isOrganizer && auctionDetails?.status === 'completed') && (
-          <View style={auctionStyles.sectionCard}>
-            <Text style={auctionStyles.sectionTitle}>{auctionDetails?.status === 'completed' ? 'Auction Status' : 'Player'}</Text>
-
-            {auctionDetails?.status === 'completed' && myRegistrationData ? (
-              <View style={{ marginBottom: 16 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, backgroundColor: 'rgba(255,255,255,0.03)', padding: 16, borderRadius: 8, borderWidth: 1, borderColor: myRegistrationData.soldStatus === 'sold' ? 'rgba(74,222,128,0.3)' : 'rgba(239,68,68,0.3)' }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.textTertiary, fontSize: 13 }}>Auction Result</Text>
-                    <Text style={{
-                      color: myRegistrationData.soldStatus === 'sold' ? '#4ADE80' : (myRegistrationData.soldStatus === 'unsold' ? '#EF4444' : colors.textPrimary),
-                      fontSize: 20,
-                      fontFamily: Typography.fontFamily.bold,
-                      marginTop: 4
-                    }}>
-                      {myRegistrationData.soldStatus === 'sold' ? 'SOLD' : (myRegistrationData.soldStatus === 'unsold' ? 'UNSOLD' : 'UNSOLD')}
-                    </Text>
-                  </View>
-                  {myRegistrationData.soldStatus === 'sold' && (
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ color: colors.textTertiary, fontSize: 13 }}>Sold to</Text>
-                      <Text style={{ color: colors.textPrimary, fontSize: 16, fontFamily: Typography.fontFamily.semiBold, marginTop: 4 }}>{myRegistrationData.soldToTeam?.name || 'A Team'}</Text>
-                      <Text style={{ color: colors.warning, fontSize: 14, marginTop: 2 }}>{myRegistrationData.soldPrice} points</Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-            ) : null}
-
-            {auctionDetails?.status === 'completed' ? (
-              <View style={auctionStyles.actionRow}>
-                <View style={[auctionStyles.actionIcon, { backgroundColor: 'rgba(74,222,128,0.12)' }]}>
-                  <MCIcon name="check-decagram" size={20} color="#4ADE80" />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={auctionStyles.actionTitle}>Auction is Over</Text>
-                  <Text style={auctionStyles.actionSub}>The bidding process has concluded.</Text>
-                </View>
-              </View>
-            ) : (
+          <>
+            {!isOrganizer && auctionDateReached && (
               <TouchableOpacity
-                style={auctionStyles.actionRow}
-                onPress={() => navigation.navigate('AuctionRegistration', { tournamentId: tournament._id })}
+                style={auctionStyles.liveCtaCard}
+                onPress={() => navigation.navigate('AuctionLivePublic', { auctionId: auctionDetails?._id })}
+                activeOpacity={0.85}
               >
-                <View style={[
-                  auctionStyles.actionIcon,
-                  { backgroundColor: isAuctionRegistered ? 'rgba(74,222,128,0.12)' : (!isAuctionRegistered && regEndPassed ? 'rgba(239,68,68,0.12)' : 'rgba(99,102,241,0.12)') }
-                ]}>
-                  <MCIcon
-                    name={isAuctionRegistered ? 'check-circle' : (!isAuctionRegistered && regEndPassed ? 'lock' : 'account-plus')}
-                    size={20}
-                    color={isAuctionRegistered ? '#4ADE80' : (!isAuctionRegistered && regEndPassed ? '#EF4444' : '#818CF8')}
-                  />
+                <View style={auctionStyles.liveCtaIcon}>
+                  <MCIcon name="broadcast" size={22} color="#111111" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={auctionStyles.actionTitle}>
-                    {isAuctionRegistered ? 'You Are Registered' : (regEndPassed ? 'Registration Closed' : 'Register for Auction')}
-                  </Text>
-                  <Text style={auctionStyles.actionSub}>
-                    {isAuctionRegistered ? 'Tap to view your registration' : (regEndPassed ? 'Registration ended. Tap for details.' : 'Join the player pool')}
-                  </Text>
+                  <Text style={auctionStyles.liveCtaTitle}>Watch Live Auction</Text>
+                  <Text style={auctionStyles.liveCtaSub}>Follow real-time bids, squads & purse updates</Text>
                 </View>
-                <MCIcon name="chevron-right" size={22} color={colors.textTertiary} />
+                <View style={auctionStyles.liveCtaArrow}>
+                  <MCIcon name="arrow-right" size={18} color={colors.primary} />
+                </View>
               </TouchableOpacity>
             )}
 
-            {!isOrganizer && auctionDateReached && (
-              <>
-                <View style={auctionStyles.divider} />
-                <TouchableOpacity
-                  style={auctionStyles.actionRow}
-                  onPress={() => navigation.navigate('AuctionLivePublic', { auctionId: auctionDetails?._id })}
-                >
-                  <View style={[auctionStyles.actionIcon, { backgroundColor: 'rgba(234,179,8,0.1)' }]}>
-                    <MCIcon name="eye" size={20} color={colors.warning} />
+            <View style={auctionStyles.sectionCard}>
+              <Text style={auctionStyles.sectionTitle}>{auctionDetails?.status === 'completed' ? 'Auction Status' : 'Player Actions'}</Text>
+
+              {auctionDetails?.status === 'completed' && myRegistrationData ? (
+                <View style={{ marginBottom: 16, paddingHorizontal: Spacing.md }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)', padding: 14, borderRadius: 10, borderWidth: 1, borderColor: myRegistrationData.soldStatus === 'sold' ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.textTertiary, fontSize: 11, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.6, textTransform: 'uppercase' }}>Auction Result</Text>
+                      <Text style={{
+                        color: myRegistrationData.soldStatus === 'sold' ? '#22C55E' : '#EF4444',
+                        fontSize: 19,
+                        fontFamily: Typography.fontFamily.bold,
+                        marginTop: 4
+                      }}>
+                        {myRegistrationData.soldStatus === 'sold' ? 'SOLD' : 'UNSOLD'}
+                      </Text>
+                    </View>
+                    {myRegistrationData.soldStatus === 'sold' && (
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ color: colors.textTertiary, fontSize: 11 }}>Sold to</Text>
+                        <Text style={{ color: colors.textPrimary, fontSize: 15, fontFamily: Typography.fontFamily.semiBold, marginTop: 2 }}>{myRegistrationData.soldToTeam?.name || 'A Team'}</Text>
+                        <Text style={{ color: colors.primary, fontSize: 13, fontFamily: Typography.fontFamily.bold, marginTop: 2 }}>{myRegistrationData.soldPrice} Pts</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              ) : null}
+
+              {auctionDetails?.status === 'completed' ? (
+                <View style={auctionStyles.actionRow}>
+                  <View style={auctionStyles.actionIcon}>
+                    <MCIcon name="check-decagram" size={19} color="#22C55E" />
                   </View>
                   <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={auctionStyles.actionTitle}>Watch Live Auction</Text>
-                    <Text style={auctionStyles.actionSub}>View bids in real-time</Text>
+                    <Text style={auctionStyles.actionTitle}>Auction Concluded</Text>
+                    <Text style={auctionStyles.actionSub}>All bidding rounds have finished.</Text>
                   </View>
-                  <MCIcon name="chevron-right" size={22} color={colors.textTertiary} />
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={auctionStyles.actionRow}
+                  onPress={() => navigation.navigate('AuctionRegistration', { tournamentId: tournament._id })}
+                >
+                  <View style={auctionStyles.actionIcon}>
+                    <MCIcon
+                      name={isAuctionRegistered ? 'account-check-outline' : (!isAuctionRegistered && regEndPassed ? 'lock-outline' : 'account-plus-outline')}
+                      size={19}
+                      color={isAuctionRegistered ? '#22C55E' : (!isAuctionRegistered && regEndPassed ? '#EF4444' : colors.primary)}
+                    />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={auctionStyles.actionTitle}>
+                      {isAuctionRegistered ? 'Player Registration' : (regEndPassed ? 'Registration Closed' : 'Register for Auction')}
+                    </Text>
+                    <Text style={auctionStyles.actionSub}>
+                      {isAuctionRegistered ? 'View your submitted profile & receipt' : (regEndPassed ? 'Registration window has ended' : 'Join the official auction pool')}
+                    </Text>
+                  </View>
+                  {isAuctionRegistered ? (
+                    <View style={auctionStyles.registeredPill}>
+                      <Text style={auctionStyles.registeredPillText}>Registered</Text>
+                    </View>
+                  ) : null}
+                  <MCIcon name="chevron-right" size={20} color={colors.textTertiary} />
                 </TouchableOpacity>
-              </>
-            )}
+              )}
 
-            <View style={auctionStyles.divider} />
-            <TouchableOpacity
-              style={auctionStyles.actionRow}
-              onPress={() => {
-                setShareData({ type: 'registration', data: tournament });
-              }}
-            >
-              <View style={[auctionStyles.actionIcon, { backgroundColor: 'rgba(56,189,248,0.12)' }]}>
-                <MCIcon name="share-variant" size={20} color="#38BDF8" />
-              </View>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={auctionStyles.actionTitle}>Share Registration Link</Text>
-                <Text style={auctionStyles.actionSub}>Invite players to register</Text>
-              </View>
-              <MCIcon name="chevron-right" size={22} color={colors.textTertiary} />
-            </TouchableOpacity>
-          </View>
+              <View style={auctionStyles.divider} />
+              <TouchableOpacity
+                style={auctionStyles.actionRow}
+                onPress={() => {
+                  setShareData({ type: 'registration', data: tournament });
+                }}
+              >
+                <View style={auctionStyles.actionIcon}>
+                  <MCIcon name="share-variant-outline" size={19} color={colors.textSecondary} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={auctionStyles.actionTitle}>Share Registration Link</Text>
+                  <Text style={auctionStyles.actionSub}>Invite players to join the auction</Text>
+                </View>
+                <MCIcon name="chevron-right" size={20} color={colors.textTertiary} />
+              </TouchableOpacity>
+            </View>
+          </>
         )}
       </ScrollView>
     );
@@ -2555,7 +2654,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             />
 
             <TouchableOpacity style={styles.actionBtn} onPress={handleCalculateScenario} disabled={scenarioLoading}>
-              {scenarioLoading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.actionBtnText}>Calculate Margin</Text>}
+              {scenarioLoading ? <AppLoader color={colors.white} /> : <Text style={styles.actionBtnText}>Calculate Margin</Text>}
             </TouchableOpacity>
 
             {scenarioResult && (
@@ -2640,7 +2739,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 marginTop: 12,
                 marginBottom: 4,
               }}>
-                <ActivityIndicator size="small" color={colors.primary} />
+                <AppLoader size="small" color={colors.primary} />
                 <Text style={{
                   fontFamily: Typography.fontFamily.bold,
                   fontSize: 13,
@@ -2698,7 +2797,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                     {/* Action or Loading State */}
                     {isCurrentlyRegistering ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6 }}>
-                        <ActivityIndicator size="small" color={colors.primary} />
+                        <AppLoader size="small" color={colors.primary} />
                         <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }}>
                           Registering...
                         </Text>
@@ -2927,7 +3026,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 disabled={completeLoading}
               >
                 {completeLoading
-                  ? <ActivityIndicator color={colors.white} size="small" />
+                  ? <AppLoader color={colors.white} size="small" />
                   : <>
                     <Icon name="check-circle" size={16} color={colors.white} style={{ marginRight: 6 }} />
                     <Text style={styles.actionBtnText}>Mark Completed</Text>
@@ -2977,7 +3076,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                   <Text style={[styles.actionBtnText, { color: colors.primary }]}>Shuffle</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.actionBtn, { flex: 1.5 }]} onPress={confirmGenerateFixtures} disabled={loading}>
-                  {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.actionBtnText}>Confirm</Text>}
+                  {loading ? <AppLoader color={colors.white} /> : <Text style={styles.actionBtnText}>Confirm</Text>}
                 </TouchableOpacity>
               </View>
             ) : (
@@ -2986,7 +3085,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                   <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.actionBtn, { flex: 1 }]} onPress={confirmGenerateFixtures} disabled={loading}>
-                  {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.actionBtnText}>Confirm & Generate</Text>}
+                  {loading ? <AppLoader color={colors.white} /> : <Text style={styles.actionBtnText}>Confirm & Generate</Text>}
                 </TouchableOpacity>
               </View>
             )}
@@ -3705,7 +3804,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                   }}
                 >
                   {launchingAuctionLoading ? (
-                    <ActivityIndicator size="small" color="#000" />
+                    <AppLoader size="small" color="#000" />
                   ) : (
                     <>
                       <MCIcon name="broadcast" size={20} color="#000" style={{ marginRight: 8 }} />
@@ -3740,43 +3839,99 @@ const TournamentDetailScreen = ({ route, navigation }) => {
 const createAuctionStyles = (colors, shadows, isDark) => StyleSheet.create({
   heroCard: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: Spacing.lg,
+    borderRadius: 14,
+    padding: 16,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: colors.border,
   },
   heroIconRow: { flexDirection: 'row', alignItems: 'center' },
   heroIconBg: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: 'rgba(163,230,53,0.12)',
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: isDark ? 'rgba(255, 212, 0, 0.10)' : 'rgba(255, 212, 0, 0.16)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255, 212, 0, 0.25)' : 'rgba(217, 119, 6, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  heroTitle: { fontSize: 16, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
-  heroSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  heroTitle: { fontSize: 16, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary, marginTop: 2 },
+  heroSubtitle: { fontSize: 10, fontFamily: Typography.fontFamily.bold, color: colors.textTertiary, letterSpacing: 0.9 },
   statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  statusBadgeText: { fontSize: 10, fontFamily: Typography.fontFamily.bold },
-
-  dateRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  dateCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: colors.border,
-    gap: 4,
   },
-  dateLabel: { fontSize: 11, color: colors.textTertiary, marginTop: 4 },
-  dateValue: { fontSize: 12, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
-  dateSub: { fontSize: 11, color: colors.warning, marginTop: 2 },
+  statusBadgeLive: {
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : 'rgba(239, 68, 68, 0.08)',
+    borderColor: 'rgba(239, 68, 68, 0.30)',
+  },
+  statusBadgeCompleted: {
+    backgroundColor: 'rgba(34, 197, 94, 0.10)',
+    borderColor: 'rgba(34, 197, 94, 0.28)',
+  },
+  statusBadgeUpcoming: {
+    backgroundColor: 'rgba(129, 140, 248, 0.10)',
+    borderColor: 'rgba(129, 140, 248, 0.28)',
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusBadgeText: { fontSize: 9.5, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.6 },
+
+  scheduleDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 14,
+  },
+  dateRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  dateCol: { flex: 1 },
+  dateVerticalDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+    backgroundColor: colors.border,
+    marginHorizontal: 14,
+  },
+  dateLabel: { fontSize: 9.5, fontFamily: Typography.fontFamily.bold, color: colors.textTertiary, letterSpacing: 0.7 },
+  dateValue: { fontSize: 13.5, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary, marginTop: 4 },
+  dateSub: { fontSize: 11, fontFamily: Typography.fontFamily.semiBold, color: colors.warning, marginTop: 3 },
+
+  liveCtaCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: isDark ? 'rgba(255, 212, 0, 0.08)' : 'rgba(255, 212, 0, 0.14)',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255, 212, 0, 0.35)' : 'rgba(217, 119, 6, 0.35)',
+  },
+  liveCtaIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  liveCtaTitle: { fontSize: 15, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
+  liveCtaSub: { fontSize: 11.5, color: colors.textSecondary, marginTop: 2 },
+  liveCtaArrow: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
 
   sectionCard: {
     backgroundColor: colors.surface,
@@ -3787,31 +3942,118 @@ const createAuctionStyles = (colors, shadows, isDark) => StyleSheet.create({
     overflow: 'hidden',
   },
   sectionTitle: {
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: Typography.fontFamily.bold,
     color: colors.textTertiary,
     textTransform: 'uppercase',
     letterSpacing: 1,
     paddingHorizontal: Spacing.md,
     paddingTop: 12,
-    paddingBottom: 8,
+    paddingBottom: 6,
   },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
+    paddingVertical: 13,
   },
   actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 9,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
+    borderWidth: 1,
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  actionTitle: { fontSize: 14, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
+  actionTitle: { fontSize: 14, fontFamily: Typography.fontFamily.semiBold, color: colors.textPrimary },
   actionSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  registeredPill: {
+    backgroundColor: 'rgba(34, 197, 94, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.30)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginRight: 6,
+  },
+  registeredPillText: {
+    color: '#22C55E',
+    fontSize: 10.5,
+    fontFamily: Typography.fontFamily.bold,
+  },
   divider: { height: 1, backgroundColor: colors.border, marginHorizontal: Spacing.md },
+  guideCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  guideHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  guideTitle: {
+    fontSize: 10,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textTertiary,
+    letterSpacing: 0.9,
+  },
+  guideGrid: {
+    gap: 8,
+  },
+  guideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  guideStepPill: {
+    flex: 1,
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 9,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.03)',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  guideStepPillActive: {
+    backgroundColor: isDark ? 'rgba(255,212,0,0.08)' : 'rgba(255,212,0,0.14)',
+    borderColor: isDark ? 'rgba(255,212,0,0.35)' : 'rgba(217,119,6,0.35)',
+  },
+  guideStepPillDone: {
+    borderColor: 'rgba(34,197,94,0.28)',
+  },
+  guideStepNum: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guideStepNumText: {
+    fontSize: 10,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textSecondary,
+  },
+  guideStepLabel: {
+    fontSize: 11,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textSecondary,
+  },
+  guideStepSub: {
+    fontSize: 9.5,
+    color: colors.textTertiary,
+  },
 });
 
 const createStyles = (colors, shadows, isDark, safeTop = 44) => StyleSheet.create({

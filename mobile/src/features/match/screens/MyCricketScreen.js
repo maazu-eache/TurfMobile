@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, Image, TextInput, RefreshControl, Alert, ToastAndroid, Platform, ScrollView, Dimensions, StatusBar, Modal, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, Image, TextInput, RefreshControl, Alert, ToastAndroid, Platform, ScrollView, Dimensions, StatusBar, Modal } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import QRCode from 'react-native-qrcode-svg';
 import { captureRef } from 'react-native-view-shot';
 import Share from 'react-native-share';
@@ -1226,7 +1227,7 @@ const MyCricketScreen = ({ route }) => {
             ListFooterComponent={
               isMatchPaginating ? (
                 <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                  <ActivityIndicator size="small" color={colors.primary} />
+                  <AppLoader size="small" color={colors.primary} />
                   <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 4 }}>Loading more matches…</Text>
                 </View>
               ) : null
@@ -1338,7 +1339,7 @@ const MyCricketScreen = ({ route }) => {
             ListFooterComponent={
               isTournamentPaginating ? (
                 <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                  <ActivityIndicator size="small" color={colors.primary} />
+                  <AppLoader size="small" color={colors.primary} />
                   <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 4 }}>Loading more tournaments…</Text>
                 </View>
               ) : null
@@ -1481,7 +1482,7 @@ const MyCricketScreen = ({ route }) => {
                 activeOpacity={0.8}
               >
                 {isCapturingQr ? (
-                  <ActivityIndicator color={colors.primary} size="small" />
+                  <AppLoader color={colors.primary} size="small" />
                 ) : (
                   <>
                     <Icon name="qrcode-scan" size={18} color={colors.primary} style={{ marginRight: 8 }} />

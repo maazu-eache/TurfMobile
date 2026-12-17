@@ -6,9 +6,9 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
-  Modal,
+  Modal
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import Svg, { Polyline, Line, Circle } from 'react-native-svg';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../../../theme/ThemeContext';
@@ -148,7 +148,7 @@ const AIMatchCentreView = ({ matchId, teamAName = 'Team A', teamBName = 'Team B'
   if (loading) {
     return (
       <View style={styles.centerBox}>
-        <ActivityIndicator size="small" color={colors.primary} />
+        <AppLoader size="small" color={colors.primary} />
         <Text style={[styles.mutedText, { color: colors.textSecondary, marginTop: 8 }]}>Loading AI Match Centre...</Text>
       </View>
     );
@@ -304,7 +304,7 @@ const AIMatchCentreView = ({ matchId, teamAName = 'Team A', teamBName = 'Team B'
           </View>
           {summaryLoading ? (
             <View style={styles.rowCenter}>
-              <ActivityIndicator size="small" color={colors.primary} />
+              <AppLoader size="small" color={colors.primary} />
               <Text style={[styles.mutedText, { color: colors.textSecondary, marginLeft: 8 }]}>
                 Generating match summary...
               </Text>
@@ -415,7 +415,7 @@ const AIMatchCentreView = ({ matchId, teamAName = 'Team A', teamBName = 'Team B'
                   onPress={() => handleAsk()}
                   disabled={askLoading}
                 >
-                  {askLoading ? <ActivityIndicator size="small" color="#111" /> : <Ionicons name="send" size={16} color="#111" />}
+                  {askLoading ? <AppLoader size="small" color="#111" /> : <Ionicons name="send" size={16} color="#111" />}
                 </TouchableOpacity>
               </View>
               {askLoading && (

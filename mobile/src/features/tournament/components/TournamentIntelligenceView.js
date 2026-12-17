@@ -5,11 +5,11 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   Image,
   TextInput,
-  Modal,
+  Modal
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -170,7 +170,7 @@ const TournamentIntelligenceView = ({ tournamentId, onOpenPlayer }) => {
   if (loading && !hub) {
     return (
       <View style={styles.centerBox}>
-        <ActivityIndicator size="small" color={colors.primary} />
+        <AppLoader size="small" color={colors.primary} />
         <Text style={[styles.mutedText, { color: colors.textSecondary, marginTop: Spacing.sm }]}>
           Loading AI Predictor...
         </Text>
@@ -282,7 +282,10 @@ const TournamentIntelligenceView = ({ tournamentId, onOpenPlayer }) => {
               <Text style={[styles.smallLabel, { color: colors.textTertiary, width: 20 }]}>{idx + 1}</Text>
               {renderTeamLogo({ logo: p.player?.photo, name: p.player?.name }, 30)}
               <View style={{ flex: 1 }}>
-                <Text style={[styles.bodyBold, { color: colors.textPrimary }]}>{p.player?.name || 'Player'}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[styles.bodyBold, { color: colors.textPrimary, flexShrink: 1 }]} numberOfLines={1}>{p.player?.name || 'Player'}</Text>
+                  {!!p.player?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={13} />}
+                </View>
                 <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>
                   {p.team?.shortName || p.team?.name || ''} · {p.role}
                 </Text>

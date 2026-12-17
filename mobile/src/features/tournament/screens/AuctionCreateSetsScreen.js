@@ -6,14 +6,14 @@ import {
   TouchableOpacity,
   ScrollView,
   FlatList,
-  ActivityIndicator,
   Alert,
   Modal,
   TextInput,
   Image,
   RefreshControl,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import auctionService from '../../../services/auctionService';
 import api, { getImageUrl } from '../../../api/axios';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 
 import { showCustomAlert } from '../../../components/CustomAlert';
 import AuctionFinanceTab from '../components/AuctionFinanceTab';
@@ -552,7 +553,10 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
                   </View>
                 )}
                 <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.playerName}>{item.fullName}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={[styles.playerName, { flexShrink: 1 }]} numberOfLines={1}>{item.fullName}</Text>
+                    {!!(item?.isGoldVerified || item?.player?.career?.isGoldVerified) && <VerifiedBadge isGold={true} size={13} />}
+                  </View>
                   <Text style={styles.playerRole}>{item.role}</Text>
                   <Text style={styles.playerSub}>{item.battingStyle || 'Right Handed'} | {item.bowlingStyle || 'Medium'}</Text>
                 </View>
@@ -861,7 +865,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
 
               {/* Save Custom Sets Button */}
               <TouchableOpacity style={[styles.generateBtn, { marginTop: 16 }]} onPress={handleSaveCustomSets} disabled={loading}>
-                {loading ? <ActivityIndicator color="#000" /> : (
+                {loading ? <AppLoader color="#000" /> : (
                   <>
                     <Icon name="check-all" size={20} color="#000" style={{ marginRight: 8 }} />
                     <Text style={styles.generateBtnText}>SAVE & CREATE CUSTOM SETS</Text>
@@ -1025,7 +1029,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
               </View>
 
               <TouchableOpacity style={styles.generateBtn} onPress={handleCreateSets} disabled={loading}>
-                {loading ? <ActivityIndicator color="#000" /> : (
+                {loading ? <AppLoader color="#000" /> : (
                   <>
                     <Icon name="auto-fix" size={20} color="#000" style={{ marginRight: 8 }} />
                     <Text style={styles.generateBtnText}>GENERATE SETS NOW</Text>
@@ -1187,7 +1191,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
                     maxLength={10}
                   />
                   <View style={styles.lookupBtn}>
-                    {lookingUp ? <ActivityIndicator color="#000" size="small" /> : <Icon name="check-circle" color={phoneInput.length === 10 ? '#000' : 'rgba(0,0,0,0.3)'} size={20} />}
+                    {lookingUp ? <AppLoader color="#000" size="small" /> : <Icon name="check-circle" color={phoneInput.length === 10 ? '#000' : 'rgba(0,0,0,0.3)'} size={20} />}
                   </View>
                 </View>
                 {lookupMessage ? <Text style={{ color: colors.primary, fontSize: 12, marginTop: 8, fontFamily: Typography.fontFamily.medium }}>{lookupMessage}</Text> : null}
@@ -1269,7 +1273,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
               <TouchableOpacity style={styles.submitBtn} onPress={handleSubmitManualPlayer} disabled={loading}>
                 {loading ? (
                   <>
-                    <ActivityIndicator color="#000" />
+                    <AppLoader color="#000" />
                     <Text style={[styles.submitBtnText, { marginLeft: 8 }]}>Adding...</Text>
                   </>
                 ) : (

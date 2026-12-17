@@ -1,10 +1,23 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets } from 'react-native-safe-area-context';
 import { 
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, 
-  ActivityIndicator, Modal, TextInput, Animated, StatusBar,
-  Platform, KeyboardAvoidingView, PermissionsAndroid, NativeModules, Dimensions
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  Animated,
+  StatusBar,
+  Platform,
+  KeyboardAvoidingView,
+  PermissionsAndroid,
+  NativeModules,
+  Dimensions
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -1552,7 +1565,7 @@ const SlotManagerScreen = ({ navigation, route }) => {
         )}
 
         {loading ? (
-          <ActivityIndicator size="large" color="#FFD400" style={{ marginTop: 50 }} />
+          <AppLoader size="large" color="#FFD400" style={{ marginTop: 50 }} />
         ) : processedSlots.length === 0 ? (
           <Text style={styles.noSlotsText}>
             {slots.length === 0 ? 'No slots generated for this day.' : 'No slots matches the selected filters.'}
@@ -1957,7 +1970,7 @@ const SlotManagerScreen = ({ navigation, route }) => {
               )}
 
               <TouchableOpacity style={styles.searchSlotsBtn} onPress={handlePreviewSlots} disabled={isPreviewing}>
-                {isPreviewing ? <ActivityIndicator color="#000" size="small" /> : (
+                {isPreviewing ? <AppLoader color="#000" size="small" /> : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Icon name="filter-outline" size={18} color="#000" />
                     <Text style={styles.searchSlotsBtnText}>Filter &amp; List Slots</Text>
@@ -2114,7 +2127,7 @@ const SlotManagerScreen = ({ navigation, route }) => {
                     activeOpacity={0.8}
                   >
                     {loading ? (
-                      <ActivityIndicator color="#000" size="small" />
+                      <AppLoader color="#000" size="small" />
                     ) : (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Icon name={bulkLockMode === 'with_price' ? "cash-register" : "lock-outline"} size={18} color="#000" />

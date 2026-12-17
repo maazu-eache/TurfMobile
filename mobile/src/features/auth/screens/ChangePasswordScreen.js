@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Keyboard, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Keyboard, StatusBar } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -123,7 +124,7 @@ const ChangePasswordScreen = ({ navigation }) => {
           {error ? <Text style={styles.error}>{error}</Text> : null}
           
           <TouchableOpacity style={styles.actionBtn} onPress={handleChangePassword} disabled={isLoading} activeOpacity={0.85}>
-            {isLoading ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.actionBtnText}>Update Password</Text>}
+            {isLoading ? <AppLoader color={colors.textOnPrimary} /> : <Text style={styles.actionBtnText}>Update Password</Text>}
           </TouchableOpacity>
         </View>
       </KeyboardAwareScrollView>

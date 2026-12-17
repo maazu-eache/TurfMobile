@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Image, ImageBackground, FlatList, BackHandler, Share, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Image, ImageBackground, FlatList, BackHandler, Share, Platform } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useIsFocused } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -976,7 +977,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
   if (isFinishing) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginBottom: 16 }} />
+        <AppLoader size="large" color={colors.primary} style={{ marginBottom: 16 }} />
         <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.semiBold, fontSize: 18 }}>
           Finalizing Match...
         </Text>
@@ -2043,7 +2044,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
     <View style={[styles.container, { paddingTop: safeTop }]}>
       {isScoring && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 9999, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', alignItems: 'center' }]}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       )}
       {/* ── Header ── */}
@@ -2121,11 +2122,13 @@ const LiveScorerScreen = ({ navigation, route }) => {
                             style={[
                               styles.batterColName,
                               isLeftStriker && styles.batterColNameActive,
+                              { flex: 0, flexShrink: 1 },
                             ]}
                             numberOfLines={1}
                           >
                             {leftPlayer?.name || 'Striker'}
                           </Text>
+                          {!!leftPlayer?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={11} style={{ marginLeft: 3 }} />}
                         </View>
                         <View style={styles.batterColRight}>
                           <Text
@@ -2174,11 +2177,13 @@ const LiveScorerScreen = ({ navigation, route }) => {
                             style={[
                               styles.batterColName,
                               isRightStriker && styles.batterColNameActive,
+                              { flex: 0, flexShrink: 1 },
                             ]}
                             numberOfLines={1}
                           >
                             {rightPlayer?.name || 'Non-Striker'}
                           </Text>
+                          {!!rightPlayer?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={11} style={{ marginLeft: 3 }} />}
                         </View>
                         <View style={styles.batterColRight}>
                           <Text
@@ -2230,6 +2235,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                           <Text style={[styles.bowlingTableName, { flexShrink: 1 }]} numberOfLines={1}>
                             {displayBowler?.name || 'Select Bowler'}
                           </Text>
+                          {!!displayBowler?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={12} style={{ marginLeft: 0 }} />}
                         </View>
                         <Text style={styles.bowlingTableCell}>
                           {displayBowlerStats?.wickets || 0}-{displayBowlerStats?.runs || 0}
@@ -2567,7 +2573,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                       }}
                       maxLength={10}
                     />
-                    {isScorerSearching && <ActivityIndicator color={colors.primary} size="small" />}
+                    {isScorerSearching && <AppLoader color={colors.primary} size="small" />}
                   </View>
 
                   {scorerSearchResult && scorerSearchResult.exists && (
@@ -2986,7 +2992,10 @@ const LiveScorerScreen = ({ navigation, route }) => {
                               <Text style={{ color: '#000', fontWeight: 'bold' }}>{item.name.charAt(0).toUpperCase()}</Text>
                             </View>
                           )}
-                          <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{item.name}</Text>
+                          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={{ color: colors.textPrimary, fontSize: 16, flexShrink: 1 }} numberOfLines={1}>{item.name}</Text>
+                            {!!item?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={14} />}
+                          </View>
                         </TouchableOpacity>
                       );
                     }}

@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  ActivityIndicator, RefreshControl, TextInput, Modal
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  RefreshControl,
+  TextInput,
+  Modal
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api from '../../../api/axios';
@@ -286,7 +293,7 @@ const UserManagerScreen = ({ navigation }) => {
             disabled={isLoading}
           >
             {isLoading ? (
-              <ActivityIndicator size="small" color={isSuspended ? Colors.success : Colors.error} />
+              <AppLoader size="small" color={isSuspended ? Colors.success : Colors.error} />
             ) : (
               <Icon
                 name={isSuspended ? 'account-check-outline' : 'account-off-outline'}
@@ -346,7 +353,7 @@ const UserManagerScreen = ({ navigation }) => {
         {/* List */}
         {loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={Colors.primary} />
+            <AppLoader size="large" color={Colors.primary} />
           </View>
         ) : (
           <FlatList
@@ -359,7 +366,7 @@ const UserManagerScreen = ({ navigation }) => {
             ListFooterComponent={
               loadingMore ? (
                 <View style={styles.paginationFooter}>
-                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <AppLoader size="small" color={Colors.primary} />
                   <Text style={styles.paginationFooterText}>Loading more users...</Text>
                 </View>
               ) : filtered.length > 0 && totalUsers > 0 ? (
@@ -458,7 +465,7 @@ const UserManagerScreen = ({ navigation }) => {
                 disabled={isUpdatingRole}
               >
                 {isUpdatingRole ? (
-                  <ActivityIndicator size="small" color="#000" />
+                  <AppLoader size="small" color="#000" />
                 ) : (
                   <Text style={styles.roleModalSaveText}>Apply & Logout User</Text>
                 )}

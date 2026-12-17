@@ -4,14 +4,14 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ActivityIndicator,
   Animated,
   Easing,
   Image,
   Dimensions,
   ScrollView,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -123,7 +123,7 @@ const TossScreen = ({ route, navigation }) => {
   if (loading || !match) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', paddingTop: safeTop }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <AppLoader size="large" color={colors.primary} />
       </View>
     );
   }
@@ -317,7 +317,7 @@ const TossScreen = ({ route, navigation }) => {
             style={styles.startBtnGradient}
           >
             {saving ? (
-              <ActivityIndicator color={colors.background} size="small" />
+              <AppLoader color={colors.background} size="small" />
             ) : (
               <>
                 <Text style={[styles.startBtnText, (!tossWinnerId || !tossDecision) && { color: '#A0AAB5' }]}>Let's Play</Text>

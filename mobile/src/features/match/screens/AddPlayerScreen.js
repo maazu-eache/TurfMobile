@@ -1,11 +1,13 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Platform } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import api from '../../../api/axios';
 import { showCustomAlert } from '../../../components/CustomAlert';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 
 const AddPlayerScreen = ({ route, navigation }) => {
   const { colors, shadows, isDark } = useTheme();
@@ -160,7 +162,7 @@ const AddPlayerScreen = ({ route, navigation }) => {
           />
           {isSearching && (
             <View style={{ paddingHorizontal: Spacing.md }}>
-              <ActivityIndicator color={colors.primary} size="small" />
+              <AppLoader color={colors.primary} size="small" />
             </View>
           )}
         </View>
@@ -176,7 +178,10 @@ const AddPlayerScreen = ({ route, navigation }) => {
                 <Text style={styles.avatarText}>{searchResult.player.name.charAt(0).toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.selectedPlayerName}>{searchResult.player.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[styles.selectedPlayerName, { flexShrink: 1 }]} numberOfLines={1}>{searchResult.player.name}</Text>
+                  {!!searchResult.player?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={14} />}
+                </View>
                 <Text style={styles.playerSubtext}>Registered User</Text>
               </View>
             </View>
@@ -222,8 +227,9 @@ const AddPlayerScreen = ({ route, navigation }) => {
                   <View style={styles.avatarPlaceholderSm}>
                     <Text style={styles.avatarTextSm}>{p.name.charAt(0).toUpperCase()}</Text>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.modalListText}>{p.name}</Text>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={[styles.modalListText, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{p.name}</Text>
+                    {!!p?.career?.isGoldVerified && <VerifiedBadge isGold={true} size={13} />}
                   </View>
                   <Icon name="plus-circle-outline" size={20} color={colors.primary} />
                 </TouchableOpacity>
@@ -243,7 +249,7 @@ const AddPlayerScreen = ({ route, navigation }) => {
           disabled={loading || (!searchResult && !mobile)}
         >
           {loading ? (
-            <ActivityIndicator color="#FFF" />
+            <AppLoader color="#FFF" />
           ) : (
             <Text style={styles.addBtnText}>Add Player</Text>
           )}

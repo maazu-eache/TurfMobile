@@ -5,11 +5,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   Modal,
-  ActivityIndicator,
   Easing,
   Animated,
-  Linking,
+  Linking
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Camera,
@@ -241,7 +241,7 @@ const TeamQRScannerModal = ({ visible, onClose, onScannedTeamId }) => {
                     </>
                   ) : (
                     <>
-                      <ActivityIndicator size="large" color={colors.primary} />
+                      <AppLoader size="large" color={colors.primary} />
                       <Text style={[styles.placeholderText, { color: colors.textSecondary }]}>
                         Starting camera…
                       </Text>
@@ -269,7 +269,7 @@ const TeamQRScannerModal = ({ visible, onClose, onScannedTeamId }) => {
               activeOpacity={0.8}
             >
               {isGalleryDecoding ? (
-                <ActivityIndicator size="small" color={colors.textPrimary} style={{ marginRight: 8 }} />
+                <AppLoader size="small" color={colors.textPrimary} style={{ marginRight: 8 }} />
               ) : (
                 <Icon name="image-outline" size={20} color={colors.textPrimary} style={{ marginRight: 8 }} />
               )}

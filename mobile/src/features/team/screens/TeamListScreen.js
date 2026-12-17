@@ -1,9 +1,21 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, FlatList,
-  ScrollView, Image, ActivityIndicator, TextInput, Modal,
-  Animated, ToastAndroid, Platform, RefreshControl, StatusBar
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  ScrollView,
+  Image,
+  TextInput,
+  Modal,
+  Animated,
+  ToastAndroid,
+  Platform,
+  RefreshControl,
+  StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
 import { useDispatch, useSelector } from 'react-redux';
@@ -223,7 +235,7 @@ const TeamListScreen = ({ navigation }) => {
       {/* ── List ── */}
       {currentLoading && currentData.length === 0 ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <AppLoader size="large" color={colors.primary} />
         </View>
       ) : (
         <FlatList

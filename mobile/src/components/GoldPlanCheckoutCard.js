@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import AppLoader from './AppLoader';
 import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import BadgeGraphic from './BadgeGraphic';
@@ -295,7 +296,7 @@ const GoldPlanCheckoutCard = ({
           }}
         >
           {loading ? (
-            <ActivityIndicator size="small" color="#111111" />
+            <AppLoader size="small" color="#111111" />
           ) : (
             <>
               <Ionicons name="sparkles" size={16} color="#111111" />

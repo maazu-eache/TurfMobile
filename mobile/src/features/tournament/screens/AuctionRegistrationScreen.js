@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  ActivityIndicator,
   Modal,
   Share,
   Platform,
-  Image,
+  Image
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -264,7 +264,7 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
   if (loading && !auction) {
     return (
       <View style={[styles.loadingScreen, { paddingTop: safeTop, paddingBottom: Math.max(safeBottom, 8) }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <AppLoader size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Loading auction details...</Text>
       </View>
     );
@@ -536,7 +536,7 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
               >
                 {loading ? (
                   <View style={styles.payBtnInner}>
-                    <ActivityIndicator color="#000" />
+                    <AppLoader color="#000" />
                     <Text style={[styles.payBtnText, { marginLeft: 8 }]}>PROCESSING...</Text>
                   </View>
                 ) : (

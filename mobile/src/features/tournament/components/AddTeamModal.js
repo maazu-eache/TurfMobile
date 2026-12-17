@@ -1,6 +1,19 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform } from 'react-native';
+import {
+  useSelector } from 'react-redux';
+import { View,
+  Text,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  FlatList,
+  Image,
+  KeyboardAvoidingView,
+  Platform
+} from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/Feather';
 import MCIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -275,7 +288,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
             disabled={Boolean(actionLoading || addingTeamId)}
           >
             {addingTeamId === item._id ? (
-              <ActivityIndicator size="small" color={colors.textPrimary} />
+              <AppLoader size="small" color={colors.textPrimary} />
             ) : (
               <Text style={styles.smallActionBtnText}>Add</Text>
             )}
@@ -370,7 +383,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
           )}
 
           {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+            <AppLoader color={colors.primary} style={{ marginTop: 20 }} />
           ) : (
             <>
               {activeTab === 'Search' && showGhostForm ? (
@@ -381,7 +394,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
                   <Text style={styles.label}>Captain Mobile *</Text>
                   <TextInput style={styles.input} keyboardType="phone-pad" placeholderTextColor={colors.textTertiary} value={ghostForm.captainMobile} onChangeText={t => setGhostForm({...ghostForm, captainMobile: t})} placeholder="e.g. 9876543210" />
                   
-                  {fetchingPlayer && <ActivityIndicator size="small" color={colors.primary} style={{ alignSelf: 'flex-start', marginTop: Spacing.xs }} />}
+                  {fetchingPlayer && <AppLoader size="small" color={colors.primary} style={{ alignSelf: 'flex-start', marginTop: Spacing.xs }} />}
                   {playerFoundMsg ? <Text style={{ color: colors.primary, fontSize: 12, marginTop: Spacing.xs }}>{playerFoundMsg}</Text> : null}
                   
                   <TouchableOpacity 
@@ -451,7 +464,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
                     <TouchableOpacity style={[styles.actionBtn, { flex: 1 }]} onPress={handleCreateGhostTeam} disabled={actionLoading}>
                       {actionLoading ? (
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                          <ActivityIndicator size="small" color="#000" />
+                          <AppLoader size="small" color="#000" />
                           <Text style={[styles.actionBtnText, { marginLeft: 8 }]}>Creating...</Text>
                         </View>
                       ) : (

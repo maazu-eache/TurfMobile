@@ -6,9 +6,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
-  TextInput,
+  TextInput
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../../../theme/theme';
 import api from '../../../api/axios';
@@ -69,7 +69,7 @@ const TeamAnalysisModal = ({ visible, tournamentId, teamId, onClose }) => {
 
           {loading ? (
             <View style={styles.center}>
-              <ActivityIndicator size="small" color="#4834D4" />
+              <AppLoader size="small" color="#4834D4" />
             </View>
           ) : !analysis ? (
             <View style={styles.center}>

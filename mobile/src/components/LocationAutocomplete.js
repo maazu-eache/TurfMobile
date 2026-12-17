@@ -1,9 +1,16 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, ActivityIndicator, Modal, FlatList,
-  Keyboard, Animated,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Modal,
+  FlatList,
+  Keyboard,
+  Animated
 } from 'react-native';
+import AppLoader from './AppLoader';
 import { useTheme, Typography, BorderRadius } from '../theme/theme';
 import Icon from 'react-native-vector-icons/Ionicons';
 import MCIcon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -353,7 +360,7 @@ const LocationAutocomplete = ({
             returnKeyType="search"
           />
           {isLoading
-            ? <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 8 }} />
+            ? <AppLoader size="small" color={colors.primary} style={{ marginLeft: 8 }} />
             : isLocSelected
             ? (
               <TouchableOpacity

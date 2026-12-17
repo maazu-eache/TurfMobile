@@ -1,10 +1,21 @@
 import React, { useState, useMemo } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets } from 'react-native-safe-area-context';
 import LocationAutocomplete from '../../../components/LocationAutocomplete';
 import {
-  View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity,
-  Image, KeyboardAvoidingView, Platform, ActivityIndicator, Modal, StatusBar
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -768,7 +779,7 @@ const TurfRegistrationScreen = ({ navigation, route }) => {
             disabled={loadingState}
           >
             {loadingState ? (
-              <ActivityIndicator color="#000" size="small" />
+              <AppLoader color="#000" size="small" />
             ) : (
               <Text style={styles.submitButtonText}>{isEditing ? 'Update Turf' : 'Register Turf'}</Text>
             )}

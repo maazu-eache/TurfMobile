@@ -1,10 +1,23 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, Image, Modal, FlatList, Platform, ToastAndroid, Dimensions,
-  RefreshControl, TextInput, KeyboardAvoidingView, StatusBar
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Image,
+  Modal,
+  FlatList,
+  Platform,
+  ToastAndroid,
+  Dimensions,
+  RefreshControl,
+  TextInput,
+  KeyboardAvoidingView,
+  StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -306,7 +319,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
   };
 
   if (localLoading) {
-    return (<View style={[styles.centeredState, { paddingTop: safeTop }]}><ActivityIndicator size="large" color={colors.primary} /><Text style={styles.loadingText}>Loading profile…</Text></View>);
+    return (<View style={[styles.centeredState, { paddingTop: safeTop }]}><AppLoader size="large" color={colors.primary} /><Text style={styles.loadingText}>Loading profile…</Text></View>);
   }
   if (!viewedPlayer || viewedPlayer._id !== id) {
     return (<View style={[styles.centeredState, { paddingTop: safeTop }]}><Icon name="alert-circle-outline" size={52} color={colors.error} /><Text style={styles.errorText}>Player profile not found</Text><TouchableOpacity style={styles.goBackBtn} onPress={() => navigation.goBack()}><Text style={styles.goBackBtnText}>Go Back</Text></TouchableOpacity></View>);
@@ -465,7 +478,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
   );
 
   const renderMatchesTab = () => {
-    if (matchesLoading) return <View style={styles.tabCenteredEmpty}><ActivityIndicator color={colors.primary} size="large" /></View>;
+    if (matchesLoading) return <View style={styles.tabCenteredEmpty}><AppLoader color={colors.primary} size="large" /></View>;
     if (!matchHistory || matchHistory.length === 0) return (
       <View style={styles.tabCenteredEmpty}>
         <Icon name="baseball-outline" size={52} color={colors.textTertiary} />
@@ -556,7 +569,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
   };
 
   const renderTeamsTab = () => {
-    if (teamsLoading) return <View style={styles.tabCenteredEmpty}><ActivityIndicator color={colors.primary} size="large" /></View>;
+    if (teamsLoading) return <View style={styles.tabCenteredEmpty}><AppLoader color={colors.primary} size="large" /></View>;
     const teams = playerTeams.length > 0 ? playerTeams : (viewedPlayer.teams || []);
     if (!teams || teams.length === 0) return (
       <View style={styles.tabCenteredEmpty}>
@@ -694,7 +707,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
               {/* Name */}
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={styles.heroName}>{viewedPlayer.name}</Text>
-                <VerifiedBadge isGold={!!viewedPlayer?.career?.isGoldVerified} size={20} />
+                <VerifiedBadge isGold={!!viewedPlayer?.career?.isGoldVerified} size={20} style={{ transform: [{ translateY: 0.5 }] }} />
               </View>
 
               {/* Clean Meta Info Row (Role • Batting Style • Bowling Style) */}
@@ -837,7 +850,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
               <TouchableOpacity onPress={() => setSocialModalVisible(false)} style={styles.modalCloseBtn}><Icon name="close" size={20} color={colors.textSecondary} /></TouchableOpacity>
             </View>
             {socialLoading ? (
-              <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 48 }} />
+              <AppLoader size="large" color={colors.primary} style={{ marginVertical: 48 }} />
             ) : socialList.length === 0 ? (
               <View style={styles.emptyWrap}><Icon name="people-outline" size={52} color={colors.textTertiary} /><Text style={styles.emptyText}>No users yet</Text></View>
             ) : (
@@ -1034,7 +1047,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
                 disabled={reportLoading}
               >
                 {reportLoading ? (
-                  <ActivityIndicator color={colors.background} size="small" />
+                  <AppLoader color={colors.background} size="small" />
                 ) : (
                   <Text style={{ color: colors.background, fontSize: 16, fontFamily: Typography.fontFamily.bold }}>Submit Report</Text>
                 )}
@@ -1187,6 +1200,7 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
     color: '#fff',
     letterSpacing: 0.3,
     textAlign: 'left',
+    includeFontPadding: false,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,

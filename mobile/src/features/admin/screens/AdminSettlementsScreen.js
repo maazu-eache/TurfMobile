@@ -1,8 +1,15 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  ActivityIndicator, Modal, TextInput, ScrollView,
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  ScrollView
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -341,7 +348,7 @@ const AdminSettlementsScreen = ({ navigation }) => {
 
       {loading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <AppLoader size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
       ) : (() => {
@@ -358,7 +365,7 @@ const AdminSettlementsScreen = ({ navigation }) => {
             ListFooterComponent={
               m?.loadingMore ? (
                 <View style={styles.paginationFooter}>
-                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <AppLoader size="small" color={Colors.primary} />
                   <Text style={styles.paginationFooterText}>Loading more records...</Text>
                 </View>
               ) : listData.length > 0 && m?.total > 0 ? (
@@ -443,7 +450,7 @@ const AdminSettlementsScreen = ({ navigation }) => {
                   activeOpacity={0.85}
                 >
                   {submitting ? (
-                    <ActivityIndicator color="#fff" size="small" />
+                    <AppLoader color="#fff" size="small" />
                   ) : (
                     <Text style={styles.submitBtnText}>
                       {actionType === 'processed' ? 'Confirm & Process' : 'Reject'}

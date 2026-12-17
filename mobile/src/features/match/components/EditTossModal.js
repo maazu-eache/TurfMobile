@@ -4,11 +4,11 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ActivityIndicator,
   Modal,
   Image,
-  Platform,
+  Platform
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -268,7 +268,7 @@ const EditTossModal = ({ visible, onClose, match, onTossChanged }) => {
                 disabled={saving}
               >
                 {saving ? (
-                  <ActivityIndicator size="small" color="#000" />
+                  <AppLoader size="small" color="#000" />
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Icon name="check" size={18} color="#000" />

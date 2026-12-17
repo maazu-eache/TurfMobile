@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Image, ActivityIndicator, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Image, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -380,7 +381,7 @@ export default function CreateTicketScreen({ navigation, route }) {
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color={colors.textOnPrimary} />
+              <AppLoader color={colors.textOnPrimary} />
             ) : (
               <Text style={styles.submitBtnText}>Submit Ticket</Text>
             )}

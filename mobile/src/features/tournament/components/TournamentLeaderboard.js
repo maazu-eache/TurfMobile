@@ -1,9 +1,17 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import {
-  View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
-  Modal, Pressable, Dimensions, ActivityIndicator,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Image,
+  TouchableOpacity,
+  Modal,
+  Pressable,
+  Dimensions
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -382,7 +390,7 @@ const TournamentLeaderboard = ({ tournament, onShare }) => {
             {/* Overall Career Stats */}
             <View style={styles.lbCareerRow}>
               {careerLoading ? (
-                <ActivityIndicator size="small" color={colors.primary} />
+                <AppLoader size="small" color={colors.primary} />
               ) : (
                 [{
                   label: 'Matches', value: careerStats?.career?.matches ?? '-'

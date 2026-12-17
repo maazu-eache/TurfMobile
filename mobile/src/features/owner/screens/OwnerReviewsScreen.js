@@ -1,6 +1,15 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Image, StatusBar } from 'react-native';
+import {
+  useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Image,
+  StatusBar
+} from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import { useTheme } from '../../../theme/ThemeContext';
@@ -68,7 +77,7 @@ const OwnerReviewsScreen = ({ navigation }) => {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+        <AppLoader size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={reviews}

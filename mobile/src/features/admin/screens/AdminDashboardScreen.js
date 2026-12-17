@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, Image, ScrollView, Animated, Dimensions, Platform, Switch, RefreshControl, KeyboardAvoidingView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, Image, ScrollView, Animated, Dimensions, Platform, Switch, RefreshControl, KeyboardAvoidingView } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import FinanceView from './FinanceView';
 import SupportAdminView from './SupportAdminView';
 import UgcReportsAdminView from './UgcReportsAdminView';
@@ -1912,7 +1913,7 @@ const AdminDashboardScreen = ({ navigation }) => {
     if (state.loadingMore) {
       return (
         <View style={styles.paginationFooter}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <AppLoader size="small" color={Colors.primary} />
           <Text style={styles.paginationFooterText}>Loading more records...</Text>
         </View>
       );
@@ -2021,7 +2022,7 @@ const AdminDashboardScreen = ({ navigation }) => {
         <View style={{ flex: 1, padding: Spacing.md }}>
           {maintenanceHeader}
           <View style={{ padding: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color={Colors.primary} />
+            <AppLoader size="large" color={Colors.primary} />
             <Text style={{ marginTop: 10, color: colors.textSecondary }}>Loading maintenance slots...</Text>
           </View>
         </View>
@@ -2320,7 +2321,7 @@ const AdminDashboardScreen = ({ navigation }) => {
               disabled={isLoggingOut}
             >
               {isLoggingOut ? (
-                <ActivityIndicator size="small" color="#FF4757" />
+                <AppLoader size="small" color="#FF4757" />
               ) : (
                 <Icon name="logout" size={18} color="#FF4757" />
               )}
@@ -2536,7 +2537,7 @@ const AdminDashboardScreen = ({ navigation }) => {
       <View style={styles.contentArea}>
         {loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={Colors.primary} />
+            <AppLoader size="large" color={Colors.primary} />
           </View>
         ) : activeTab === 'owners' ? (
           <FlatList
@@ -2642,7 +2643,7 @@ const AdminDashboardScreen = ({ navigation }) => {
           />
         ) : activeTab === 'settlements_requests' ? (
           loadingSettlements ? (
-            <View style={styles.center}><ActivityIndicator size="large" color={Colors.primary} /></View>
+            <View style={styles.center}><AppLoader size="large" color={Colors.primary} /></View>
           ) : (
             <FlatList
               data={filteredSettlementReqs}
@@ -2660,7 +2661,7 @@ const AdminDashboardScreen = ({ navigation }) => {
           )
         ) : activeTab === 'settlements_turf' ? (
           loadingSettlements ? (
-            <View style={styles.center}><ActivityIndicator size="large" color={Colors.primary} /></View>
+            <View style={styles.center}><AppLoader size="large" color={Colors.primary} /></View>
           ) : (
             <FlatList
               data={filteredTurfWallets}
@@ -2678,7 +2679,7 @@ const AdminDashboardScreen = ({ navigation }) => {
           )
         ) : activeTab === 'settlements_org' ? (
           loadingSettlements ? (
-            <View style={styles.center}><ActivityIndicator size="large" color={Colors.primary} /></View>
+            <View style={styles.center}><AppLoader size="large" color={Colors.primary} /></View>
           ) : (
             <FlatList
               data={filteredOrgWallets}
@@ -2789,7 +2790,7 @@ const AdminDashboardScreen = ({ navigation }) => {
       {/* Processing overlay */}
       {!!processingRefundId && (
         <View style={styles.overlayLoader}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <AppLoader size="large" color={Colors.primary} />
           <Text style={styles.overlayText}>Processing transaction...</Text>
         </View>
       )}
@@ -2948,7 +2949,7 @@ const AdminDashboardScreen = ({ navigation }) => {
 
             {loadingTurfHistory ? (
               <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 }}>
-                <ActivityIndicator size="large" color={Colors.primary} />
+                <AppLoader size="large" color={Colors.primary} />
                 <Text style={{ marginTop: 12, color: colors.textSecondary, fontFamily: Typography.fontFamily.medium }}>Loading booking history...</Text>
               </View>
             ) : (
@@ -3232,7 +3233,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                 disabled={isUpdatingRole}
               >
                 {isUpdatingRole ? (
-                  <ActivityIndicator size="small" color="#000" />
+                  <AppLoader size="small" color="#000" />
                 ) : (
                   <Text style={styles.roleModalSaveText}>Apply & Logout User</Text>
                 )}

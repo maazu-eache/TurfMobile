@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { useTheme, Colors, Typography } from '../../../theme/theme';
+import VerifiedBadge from '../../../components/VerifiedBadge';
 
 /**
  * ContributionBar
@@ -11,9 +12,11 @@ const ContributionBar = ({
   player1Name = 'Batter 1',
   player1Runs = 0,
   player1Balls = 0,
+  player1IsGold = false,
   player2Name = 'Batter 2',
   player2Runs = 0,
   player2Balls = 0,
+  player2IsGold = false,
   totalRuns = 0,
 }) => {
   const { colors, isDark } = useTheme();
@@ -58,18 +61,24 @@ const ContributionBar = ({
       {/* Batters Name & Runs Row */}
       <View style={styles.batterHeaderRow}>
         <View style={styles.batterColLeft}>
-          <Text style={styles.playerNameLeft} numberOfLines={1}>
-            {player1Name}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}>
+            <Text style={[styles.playerNameLeft, { flexShrink: 1 }]} numberOfLines={1}>
+              {player1Name}
+            </Text>
+            {!!player1IsGold && <VerifiedBadge isGold={true} size={12} />}
+          </View>
           <Text style={styles.runsTextLeft}>
             <Text style={styles.runsBold}>{player1Runs}</Text> ({player1Balls})
           </Text>
         </View>
 
         <View style={styles.batterColRight}>
-          <Text style={styles.playerNameRight} numberOfLines={1}>
-            {player2Name}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', maxWidth: '100%' }}>
+            <Text style={[styles.playerNameRight, { flexShrink: 1 }]} numberOfLines={1}>
+              {player2Name}
+            </Text>
+            {!!player2IsGold && <VerifiedBadge isGold={true} size={12} />}
+          </View>
           <Text style={styles.runsTextRight}>
             <Text style={styles.runsBold}>{player2Runs}</Text> ({player2Balls})
           </Text>

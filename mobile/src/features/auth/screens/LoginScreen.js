@@ -1,9 +1,21 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity,
-  Platform, ActivityIndicator, Image, Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, ScrollView,
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  Platform,
+  Image,
+  Animated,
+  Easing,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  ScrollView,
   StatusBar
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -738,7 +750,7 @@ const LoginScreen = ({ navigation }) => {
                   activeOpacity={0.85}
                 >
                   {googleLoading ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <AppLoader color="#FFFFFF" size="small" />
                   ) : (
                     <View style={styles.googleContent}>
                       <View style={styles.googleIconBadge}>
@@ -845,7 +857,7 @@ const LoginScreen = ({ navigation }) => {
                 disabled={isLoading}
               >
                 {isLoading ? (
-                  <ActivityIndicator color="#000" size="small" />
+                  <AppLoader color="#000" size="small" />
                 ) : (
                   <>
                     <Text style={styles.verifyBtnText}>{isLogin ? 'Log In' : 'Sign Up'}</Text>
@@ -884,7 +896,7 @@ const LoginScreen = ({ navigation }) => {
                   activeOpacity={0.85}
                 >
                   {googleLoading ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <AppLoader color="#FFFFFF" size="small" />
                   ) : (
                     <View style={styles.googleContent}>
                       <View style={styles.googleIconBadge}>
@@ -1212,7 +1224,7 @@ const LoginScreen = ({ navigation }) => {
                 disabled={googleLoading}
               >
                 {googleLoading ? (
-                  <ActivityIndicator color="#000" size="small" />
+                  <AppLoader color="#000" size="small" />
                 ) : (
                   <Text style={styles.verifyBtnText}>Save & Log In</Text>
                 )}
@@ -1342,7 +1354,7 @@ const LoginScreen = ({ navigation }) => {
                 disabled={appleLoading}
               >
                 {appleLoading ? (
-                  <ActivityIndicator color="#000" size="small" />
+                  <AppLoader color="#000" size="small" />
                 ) : (
                   <Text style={styles.verifyBtnText}>Save & Log In</Text>
                 )}

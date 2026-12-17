@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Modal,
   ScrollView,
   Platform,
@@ -13,6 +12,7 @@ import {
   Image,
   KeyboardAvoidingView
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -429,7 +429,7 @@ const EditMatchModal = ({ visible, onClose, match, onUpdate }) => {
                 activeOpacity={0.8}
               >
                 {loading ? (
-                  <ActivityIndicator size="small" color="#000000" />
+                  <AppLoader size="small" color="#000000" />
                 ) : (
                   <View style={styles.saveBtnContent}>
                     <Icon name="check" size={18} color="#000000" />

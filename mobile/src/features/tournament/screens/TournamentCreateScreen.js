@@ -1,5 +1,6 @@
 import React, { useMemo, useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Image, Modal, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Image, Modal, Platform } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -678,7 +679,7 @@ const TournamentCreateScreen = ({ navigation }) => {
         <TouchableOpacity style={styles.primaryBtn} onPress={handleNext} disabled={loading}>
           {loading ? (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <ActivityIndicator color={colors.white} style={{ marginRight: 8 }} />
+              <AppLoader color={colors.white} style={{ marginRight: 8 }} />
               <Text style={styles.primaryBtnText}>{step === 0 ? 'Processing...' : 'Creating...'}</Text>
             </View>
           ) : (

@@ -1,8 +1,14 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, FlatList,
-  ActivityIndicator, ScrollView, Alert
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  ScrollView,
+  Alert
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api from '../../../api/axios';
@@ -219,7 +225,7 @@ const FinanceView = () => {
       if (isLoadingMore) {
         return (
           <View style={styles.paginationFooter}>
-            <ActivityIndicator size="small" color={Colors.primary} />
+            <AppLoader size="small" color={Colors.primary} />
             <Text style={styles.paginationFooterText}>Loading more records...</Text>
           </View>
         );
@@ -241,7 +247,7 @@ const FinanceView = () => {
     if (m.loadingMore) {
       return (
         <View style={styles.paginationFooter}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <AppLoader size="small" color={Colors.primary} />
           <Text style={styles.paginationFooterText}>Loading more records...</Text>
         </View>
       );
@@ -571,7 +577,7 @@ const FinanceView = () => {
           disabled={isProcessing}
         >
           {isProcessing
-            ? <ActivityIndicator size="small" color="#000" />
+            ? <AppLoader size="small" color="#000" />
             : <>
                 <Icon name="check-circle-outline" size={16} color="#000" />
                 <Text style={styles.actionBtnText}>Process Refund · {formatCurrency(item.refundAmount)}</Text>
@@ -613,7 +619,7 @@ const FinanceView = () => {
             onPress={() => handleProcessWithdrawal(item._id, item.amount, name, 'processed')}
             disabled={isProcessing}
           >
-            {isProcessing ? <ActivityIndicator size="small" color="#000" /> :
+            {isProcessing ? <AppLoader size="small" color="#000" /> :
               <><Icon name="check-circle-outline" size={15} color="#000" /><Text style={styles.actionBtnText}>Approve</Text></>
             }
           </TouchableOpacity>
@@ -700,7 +706,7 @@ const FinanceView = () => {
 
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <AppLoader size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>Loading financial data…</Text>
         </View>
       ) : (
@@ -807,7 +813,7 @@ const FinanceView = () => {
 
       {!!processingId && (
         <View style={styles.overlayLoader}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <AppLoader size="large" color={Colors.primary} />
           <Text style={styles.overlayText}>Processing transaction...</Text>
         </View>
       )}

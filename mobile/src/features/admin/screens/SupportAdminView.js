@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import {  View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, TextInput, Modal, Image, ScrollView , Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Modal, Image, ScrollView, Alert } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -304,7 +305,7 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
 
         <View style={styles.cardActions}>
           {isUpdating ? (
-            <ActivityIndicator size="small" color={Colors.primary} style={{ padding: 6 }} />
+            <AppLoader size="small" color={Colors.primary} style={{ padding: 6 }} />
           ) : (
             <>
               {item.status !== 'in_progress' && (
@@ -384,7 +385,7 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={Colors.primary} style={styles.loader} />
+        <AppLoader size="large" color={Colors.primary} style={styles.loader} />
       ) : (
         <FlatList
           data={filteredTickets}
@@ -396,7 +397,7 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.paginationFooter}>
-                <ActivityIndicator size="small" color={Colors.primary} />
+                <AppLoader size="small" color={Colors.primary} />
                 <Text style={styles.paginationFooterText}>Loading more tickets...</Text>
               </View>
             ) : filteredTickets.length > 0 && total > 0 ? (

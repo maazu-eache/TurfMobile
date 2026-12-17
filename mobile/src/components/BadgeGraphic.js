@@ -6,28 +6,53 @@ import Svg, { Defs, LinearGradient, Stop, Path, Circle } from 'react-native-svg'
  */
 const BadgeGraphic = ({ isGold = true, size = 16 }) => {
   if (isGold) {
+    const starPath =
+      'M12 0.8 L14.4 3.0 L17.6 2.3 L18.6 5.4 L21.7 6.4 L21.0 9.6 L23.2 12.0 L21.0 14.4 L21.7 17.6 L18.6 18.6 L17.6 21.7 L14.4 21.0 L12.0 23.2 L9.6 21.0 L6.4 21.7 L5.4 18.6 L2.3 17.6 L3.0 14.4 L0.8 12.0 L3.0 9.6 L2.3 6.4 L5.4 5.4 L6.4 2.3 L9.6 3.0 Z';
     return (
-      <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Svg width={size} height={size} viewBox="-0.5 -0.5 25 25">
         <Defs>
-          <LinearGradient id="goldBadgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor="#FEF08A" />
-            <Stop offset="45%" stopColor="#F59E0B" />
-            <Stop offset="100%" stopColor="#B45309" />
+          <LinearGradient id="goldBadgeBevel" x1="0%" y1="0%" x2="100%" y2="100%">
+            <Stop offset="0%" stopColor="#FBBF24" />
+            <Stop offset="50%" stopColor="#F59E0B" />
+            <Stop offset="100%" stopColor="#D97706" />
+          </LinearGradient>
+          <LinearGradient id="goldBadgeGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+            <Stop offset="0%" stopColor="#FFFBEB" />
+            <Stop offset="25%" stopColor="#FFE24A" />
+            <Stop offset="65%" stopColor="#F59E0B" />
+            <Stop offset="100%" stopColor="#D97706" />
+          </LinearGradient>
+          <LinearGradient id="goldGlossSheen" x1="0%" y1="0%" x2="70%" y2="100%">
+            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.55" />
+            <Stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.08" />
+            <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
           </LinearGradient>
         </Defs>
-        <Circle
-          cx="11.5"
-          cy="12.5"
-          r="8.8"
-          fill="none"
-          stroke="url(#goldBadgeGrad)"
-          strokeWidth="2.4"
-        />
+        {/* Smooth 360° pure-gold outer bevel (no dark brown border) */}
         <Path
-          d="M7.2 12.6 L10.6 16.0 L21.2 4.4"
-          fill="none"
+          d={starPath}
+          transform="translate(-0.48, -0.48) scale(1.04)"
+          fill="url(#goldBadgeBevel)"
+          stroke="url(#goldBadgeBevel)"
+          strokeWidth="0.7"
+          strokeLinejoin="round"
+        />
+        {/* Main metallic gold face */}
+        <Path
+          d={starPath}
+          fill="url(#goldBadgeGrad)"
           stroke="url(#goldBadgeGrad)"
-          strokeWidth="3.0"
+          strokeWidth="0.4"
+          strokeLinejoin="round"
+        />
+        {/* Diagonal specular glass sheen */}
+        <Circle cx="10.2" cy="9.2" r="7.2" fill="url(#goldGlossSheen)" />
+        {/* Crisp white checkmark */}
+        <Path
+          d="M7.9 12.2 L10.7 15.0 L16.4 9.0"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2.65"
           strokeLinecap="round"
           strokeLinejoin="round"
         />

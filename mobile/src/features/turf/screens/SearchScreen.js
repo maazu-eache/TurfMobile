@@ -1,5 +1,10 @@
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import React,
+  { useState,
+  useEffect,
+  useRef,
+  useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeContext';
@@ -15,11 +20,11 @@ import {
   ScrollView,
   Animated,
   StatusBar,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Linking,
+  Linking
 } from 'react-native';
+import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -900,7 +905,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
             ListFooterComponent={
               isPaginating ? (
                 <View style={styles.paginationLoader}>
-                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <AppLoader size="small" color={Colors.primary} />
                   <Text style={styles.paginationLoaderText}>Loading more…</Text>
                 </View>
               ) : null
@@ -963,7 +968,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
                 returnKeyType="search"
               />
               {locLoading
-                ? <ActivityIndicator size="small" color={Colors.primary} />
+                ? <AppLoader size="small" color={Colors.primary} />
                 : locQuery.length > 0 && (
                   <TouchableOpacity onPress={() => { setLocQuery(''); setLocResults([]); }}>
                     <Icon name="close-circle" size={16} color={colors.textTertiary} />
