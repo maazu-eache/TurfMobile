@@ -328,21 +328,16 @@ const HomeScreen = ({ navigation }) => {
 
   const fetchNearPlayers = async (city, lat, lng) => {
     try {
-      const params = { limit: 10 };
+      const params = { limit: 10, sort: 'active', radius: 30 };
       if (lat && lng) { params.lat = lat; params.lng = lng; }
       else if (city) { params.city = city; }
       const res = await api.get('/players', { params });
       if (res.data.data) {
         const filtered = res.data.data.filter(p => (p.userId?._id || p.userId) !== user?._id);
         filtered.sort((a, b) => {
-          const matchesA = a.career?.matches ?? a.matches ?? 0;
-          const matchesB = b.career?.matches ?? b.matches ?? 0;
-          if (matchesB !== matchesA) {
-            return matchesB - matchesA;
-          }
-          const runsA = a.career?.batting?.runs ?? a.batting?.runs ?? a.runs ?? 0;
-          const runsB = b.career?.batting?.runs ?? b.batting?.runs ?? b.runs ?? 0;
-          return runsB - runsA;
+          const activeA = new Date(a.lastActiveAt || a.userId?.lastActiveAt || a.userId?.lastLogin || a.updatedAt || 0).getTime();
+          const activeB = new Date(b.lastActiveAt || b.userId?.lastActiveAt || b.userId?.lastLogin || b.updatedAt || 0).getTime();
+          return activeB - activeA;
         });
         setNearPlayers(filtered);
       }
@@ -397,7 +392,6 @@ const HomeScreen = ({ navigation }) => {
         team={item.locationObj?.name || item.location || item.city || item.userId?.city || 'India'}
         matches={matches}
         runs={runs}
-        backgroundColor="#ffcc00ed"
         onPress={() => navigation.navigate('PlayerDetail', { id: item._id })}
       />
     );
@@ -586,7 +580,69 @@ const HomeScreen = ({ navigation }) => {
           context="home"
         />
 
-        {/* ── SECTION 2: BOOK A TURF ── */}
+        {/* ── PLAYERS NEAR YOU ── */}
+        {isAuthenticated && (
+          <View style={styles.section}>
+            <View style={styles.sectionHead}>
+              <View style={styles.sectionTitleRow}>
+                <View style={styles.sectionBadge}>
+                  <Icon name="account-group-outline" size={16} color={Colors.primary} />
+                </View>
+                <View>
+                  <Text style={styles.sectionTitle}>Players Near You</Text>
+                  <Text style={styles.sectionSub}>{displayCity ? `Cricketers around ${displayCity.trim()}` : 'Based on your location'}</Text>
+                </View>
+              </View>
+              <TouchableOpacity style={styles.seeAll} onPress={() => navigation.navigate('Search', { screen: 'SearchMain', params: { tab: 'players' } })}>
+                <Text style={styles.seeAllTxt}>See All</Text>
+                <Icon name="chevron-right" size={14} color={isDark ? Colors.primary : colors.primaryDark} />
+              </TouchableOpacity>
+            </View>
+
+            {(!nearPlayers || nearPlayers.length === 0) ? (
+              <View style={styles.emptyCard}>
+                <View style={styles.emptyIconBubble}>
+                  <Icon name="account-search-outline" size={22} color={isDark ? Colors.primary : colors.primaryDark} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.emptyTitle}>No Players in {displayCity ? displayCity.trim() : 'Your Area'}</Text>
+                  <Text style={styles.emptySub}>
+                    Connect with players or search the global cricket community.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyActionBtn}
+                    onPress={() => navigation.navigate('Search', { screen: 'SearchMain', params: { tab: 'players' } })}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.emptyActionText}>Explore Players</Text>
+                    {/* <Icon name="arrow-right" size={12} color={isDark ? Colors.primary : colors.primaryDark} /> */}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View style={{ marginHorizontal: -16 }}>
+                <FlatList
+                  data={nearPlayers}
+                  keyExtractor={it => it._id || it.id}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
+                  snapToInterval={276 + 14}
+                  snapToAlignment="start"
+                  decelerationRate="fast"
+                  pagingEnabled={false}
+                  initialNumToRender={4}
+                  maxToRenderPerBatch={4}
+                  windowSize={5}
+                  removeClippedSubviews={false}
+                  renderItem={renderPlayerCard}
+                />
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* ── BOOK A TURF ── */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
@@ -670,69 +726,6 @@ const HomeScreen = ({ navigation }) => {
             ))}
           </View>
         </View>
-
-
-        {/* ── SECTION 4: PLAYERS NEAR YOU ── */}
-        {isAuthenticated && (
-          <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <View style={styles.sectionTitleRow}>
-                <View style={styles.sectionBadge}>
-                  <Icon name="account-group-outline" size={16} color={Colors.primary} />
-                </View>
-                <View>
-                  <Text style={styles.sectionTitle}>Players Near You</Text>
-                  <Text style={styles.sectionSub}>{displayCity ? `Cricketers in ${displayCity.trim()}` : 'Based on your location'}</Text>
-                </View>
-              </View>
-              <TouchableOpacity style={styles.seeAll} onPress={() => navigation.navigate('Search', { screen: 'SearchMain', params: { tab: 'players' } })}>
-                <Text style={styles.seeAllTxt}>See All</Text>
-                <Icon name="chevron-right" size={14} color={isDark ? Colors.primary : colors.primaryDark} />
-              </TouchableOpacity>
-            </View>
-
-            {(!nearPlayers || nearPlayers.length === 0) ? (
-              <View style={styles.emptyCard}>
-                <View style={styles.emptyIconBubble}>
-                  <Icon name="account-search-outline" size={22} color={isDark ? Colors.primary : colors.primaryDark} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.emptyTitle}>No Players in {displayCity ? displayCity.trim() : 'Your Area'}</Text>
-                  <Text style={styles.emptySub}>
-                    Connect with players or search the global cricket community.
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.emptyActionBtn}
-                    onPress={() => navigation.navigate('Search', { screen: 'SearchMain', params: { tab: 'players' } })}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.emptyActionText}>Explore Players</Text>
-                    {/* <Icon name="arrow-right" size={12} color={isDark ? Colors.primary : colors.primaryDark} /> */}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              <View style={{ marginHorizontal: -16 }}>
-                <FlatList
-                  data={nearPlayers}
-                  keyExtractor={it => it._id || it.id}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
-                  snapToInterval={260 + 14}
-                  snapToAlignment="start"
-                  decelerationRate="fast"
-                  pagingEnabled={false}
-                  initialNumToRender={4}
-                  maxToRenderPerBatch={4}
-                  windowSize={5}
-                  removeClippedSubviews={false}
-                  renderItem={renderPlayerCard}
-                />
-              </View>
-            )}
-          </View>
-        )}
 
 
 

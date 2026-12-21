@@ -4,9 +4,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Modal
+  TouchableOpacity
 } from 'react-native';
 import AppLoader from '../../../components/AppLoader';
 import Svg, { Polyline, Line, Circle } from 'react-native-svg';
@@ -28,14 +26,6 @@ const AIMatchCentreView = ({ matchId, teamAName = 'Team A', teamBName = 'Team B'
   // Post-Match Summary
   const [postMatchSummary, setPostMatchSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
-
-  // AI Assistant
-  const [chatOpen, setChatOpen] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [pendingQuestion, setPendingQuestion] = useState(null);
-  const [qaList, setQaList] = useState([]);
-  const [askLoading, setAskLoading] = useState(false);
-  const [askError, setAskError] = useState(null);
 
   const loadData = useCallback(async () => {
     if (!matchId) return;
@@ -101,25 +91,6 @@ const AIMatchCentreView = ({ matchId, teamAName = 'Team A', teamBName = 'Team B'
       // Ignore duplicate or auth errors silently
     } finally {
       setSupportLoading(false);
-    }
-  };
-
-  const handleAsk = async (preset = null) => {
-    const q = (preset || question).trim();
-    if (!q || askLoading) return;
-    setAskLoading(true);
-    setPendingQuestion(q);
-    setAskError(null);
-    if (!preset) setQuestion('');
-    try {
-      const res = await api.post(`/matches/${matchId}/ai/ask`, { question: q });
-      const data = res.data?.data || res.data;
-      setQaList((prev) => [{ question: q, ...data }, ...prev]);
-    } catch (err) {
-      setAskError(err?.response?.status === 401 ? 'Sign in to ask the AI Assistant.' : 'Could not get AI response.');
-    } finally {
-      setAskLoading(false);
-      setPendingQuestion(null);
     }
   };
 
@@ -370,77 +341,6 @@ const AIMatchCentreView = ({ matchId, teamAName = 'Team A', teamBName = 'Team B'
       )}
 
       </ScrollView>
-
-      {/* Floating Chatbot Button */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => setChatOpen(true)}
-        style={[styles.chatFab, { backgroundColor: colors.primary }]}
-      >
-        <Ionicons name="chatbubbles" size={24} color="#111" />
-      </TouchableOpacity>
-
-      {/* Ask AI Modal */}
-      <Modal visible={chatOpen} animationType="slide" transparent onRequestClose={() => setChatOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.background }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Ask AI About This Match</Text>
-              <TouchableOpacity onPress={() => setChatOpen(false)} style={{ padding: 4 }}>
-                <Ionicons name="close" size={22} color={colors.textPrimary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }} showsVerticalScrollIndicator={false}>
-              <View style={[styles.presetRow, { marginBottom: 4 }]}>
-                {(isTerminal
-                  ? ['Summarize this match', 'Who was the key performer?', 'Turning point?']
-                  : ['Who is dominating?', 'Why did win prob shift?', 'Bowling focus?']
-                ).map((q) => (
-                  <TouchableOpacity key={q} style={[styles.outlineBtn, { borderColor: colors.border }]} onPress={() => handleAsk(q)}>
-                    <Text style={[styles.outlineBtnText, { color: colors.textSecondary, fontSize: 11 }]}>{q}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <View style={styles.askRow}>
-                <TextInput
-                  style={[styles.askInput, { color: colors.textPrimary, borderColor: colors.border }]}
-                  placeholder="Ask a tactical question..."
-                  placeholderTextColor={colors.textTertiary}
-                  value={question}
-                  onChangeText={setQuestion}
-                  editable={!askLoading}
-                />
-                <TouchableOpacity
-                  style={[styles.sendBtn, { backgroundColor: colors.primary, opacity: askLoading ? 0.7 : 1 }]}
-                  onPress={() => handleAsk()}
-                  disabled={askLoading}
-                >
-                  {askLoading ? <AppLoader size="small" color="#111" /> : <Ionicons name="send" size={16} color="#111" />}
-                </TouchableOpacity>
-              </View>
-              {askLoading && (
-                <View style={[styles.subCard, { borderColor: 'rgba(255, 204, 0, 0.35)', flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
-                  <View style={{ flex: 1 }}>
-                    {pendingQuestion && (
-                      <Text style={[styles.insightTitle, { color: colors.primary }]} numberOfLines={1}>
-                        Q: {pendingQuestion}
-                      </Text>
-                    )}
-                    <Text style={[styles.mutedText, { color: colors.textSecondary }]}>AI is typing...</Text>
-                  </View>
-                </View>
-              )}
-              {askError && <Text style={styles.limitText}>{askError}</Text>}
-              {qaList.map((qa, idx) => (
-                <View key={idx} style={[styles.subCard, { borderColor: colors.border }]}>
-                  <Text style={[styles.insightTitle, { color: colors.primary }]}>Q: {qa.question}</Text>
-                  <Text style={[styles.mutedText, { color: colors.textPrimary }]}>{qa.answer}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };
@@ -488,13 +388,6 @@ const styles = StyleSheet.create({
   outlineBtn: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
   outlineBtnText: { fontFamily: 'Outfit-Medium', fontSize: 12 },
   simOutput: { marginTop: 10, padding: 10, borderRadius: 8, backgroundColor: 'rgba(255,204,0,0.08)' },
-  askRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  askInput: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, fontFamily: 'Outfit-Regular' },
-  sendBtn: { padding: 10, borderRadius: 8 },
-  chatFab: { position: 'absolute', right: 18, bottom: 24, width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  modalSheet: { height: '75%', borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },
 });
 
 export default AIMatchCentreView;

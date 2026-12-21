@@ -82,8 +82,8 @@ android {
         applicationId "com.scoreverse.sports"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 61
-        versionName "1.38"
+        versionCode 62
+        versionName "1.39"
         missingDimensionStrategy 'react-native-camera', 'general'
     }
     signingConfigs {

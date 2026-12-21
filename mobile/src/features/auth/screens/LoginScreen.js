@@ -74,7 +74,7 @@ const LoginScreen = ({ navigation }) => {
   const { colors, shadows, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, shadows, isDark), [colors, shadows, isDark]);
   const [isLogin, setIsLogin] = useState(true);
-  const [registerRole, setRegisterRole] = useState('customer'); // 'customer' or 'owner'
+  const [registerRole, setRegisterRole] = useState(null); // 'customer' or 'owner'
 
   console.log('🔑 [LoginScreen] RENDERING... isLogin mode:', isLogin);
 
@@ -608,23 +608,6 @@ const LoginScreen = ({ navigation }) => {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
       <View style={styles.radialGlow} pointerEvents="none" />
 
-      {particles.map((p, i) => {
-         const angle = (i * Math.PI * 2) / particles.length;
-         return (
-           <Animated.View key={i} pointerEvents="none" style={[
-             styles.particle,
-             { 
-               transform: [
-                 { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(angle) * 40] }) },
-                 { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(angle) * 60] }) },
-                 { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.4] }) }
-               ],
-               opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.2, 0] })
-             }
-           ]} />
-         );
-      })}
-
       <KeyboardAwareScrollView 
         style={{ flex: 1 }}
         enableOnAndroid={true} 
@@ -636,13 +619,13 @@ const LoginScreen = ({ navigation }) => {
         nestedScrollEnabled={true}
         showsVerticalScrollIndicator={false}
         bounces={true}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16, paddingBottom: 140 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 12, paddingBottom: 40 }]}
       >
         <Animated.View style={{ opacity: pageFade, transform: [{ translateY: pageSlide }], width: '100%' }}>
           
           <View style={[styles.topBar, { justifyContent: 'space-between' }]}>
             <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7}>
-              <Icon name="chevron-left" size={28} color={colors.textPrimary} />
+              <Icon name="chevron-left" size={24} color={colors.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity 
               onPress={() => {
@@ -653,28 +636,21 @@ const LoginScreen = ({ navigation }) => {
               activeOpacity={0.7}
             >
               <Text style={styles.skipBtnText}>Browse as Guest</Text>
-              <Icon name="chevron-right" size={16} color={isDark ? '#FFD400' : colors.primaryDark} />
+              <Icon name="chevron-right" size={15} color={isDark ? '#FFD400' : colors.primaryDark} />
             </TouchableOpacity>
           </View>
 
           {isLogin && (
             <View style={styles.heroContainer}>
-              <Animated.View style={[styles.icon3DWrapper, { 
-                transform: [
-                  { translateY: heroAnim },
-                  { rotateZ: rotateAnim.interpolate({ inputRange: [-1, 1], outputRange: ['-4deg', '4deg'] }) }
-                ] 
-              }]}>
-                <View style={styles.logoGlass}>
-                  <Image source={require('../../../../SportVerse.png')} style={styles.logoImage} resizeMode="contain" />
-                </View>
-              </Animated.View>
+              <View style={styles.logoGlass}>
+                <Image source={require('../../../../SportVerse.png')} style={styles.logoImage} resizeMode="contain" />
+              </View>
             </View>
           )}
 
-          <View style={[styles.headerTextContainer, !isLogin && { marginBottom: 12, marginTop: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
-            <View>
-              {isLogin && <Text style={styles.title}>SCORE<Text style={styles.titleYellow}>VERSE</Text></Text>}
+          <View style={[styles.headerTextContainer, !isLogin && { marginBottom: 14, marginTop: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+            <View style={isLogin ? { alignItems: 'center' } : undefined}>
+              {isLogin && <Text style={[styles.title, { textAlign: 'center' }]}>SCORE<Text style={styles.titleYellow}>VERSE</Text></Text>}
               {!isLogin && (
                 <TouchableOpacity 
                   style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}
@@ -691,7 +667,7 @@ const LoginScreen = ({ navigation }) => {
                 </TouchableOpacity>
               )}
               <Text style={[styles.subtitle, !isLogin && { fontSize: 13, marginTop: 4, textAlign: 'left' }]}>
-                {isLogin ? 'Log in to your account' : 'Please fill in the details below'}
+                {isLogin ? 'Welcome back — sign in to continue' : 'Create your account below'}
               </Text>
             </View>
             {!isLogin && (
@@ -750,7 +726,7 @@ const LoginScreen = ({ navigation }) => {
                   activeOpacity={0.85}
                 >
                   {googleLoading ? (
-                    <AppLoader color="#FFFFFF" size="small" />
+                    <AppLoader color={colors.textPrimary} size="small" />
                   ) : (
                     <View style={styles.googleContent}>
                       <View style={styles.googleIconBadge}>
@@ -896,7 +872,7 @@ const LoginScreen = ({ navigation }) => {
                   activeOpacity={0.85}
                 >
                   {googleLoading ? (
-                    <AppLoader color="#FFFFFF" size="small" />
+                    <AppLoader color={colors.textPrimary} size="small" />
                   ) : (
                     <View style={styles.googleContent}>
                       <View style={styles.googleIconBadge}>
@@ -930,8 +906,8 @@ const LoginScreen = ({ navigation }) => {
 
           </View>
 
-          {isLogin && (
-            <View style={[styles.termsFooter, { marginBottom: Platform.OS === 'android' ? 80 : Math.max(insets.bottom + 40, 60) }]}>
+            {isLogin && (
+              <View style={[styles.termsFooter, { marginBottom: Platform.OS === 'android' ? 28 : Math.max(insets.bottom + 16, 28) }]}>
               <Text style={styles.termsText}>By continuing, you agree to our</Text>
               <View style={styles.termsLinkContainer}>
                 <TouchableOpacity onPress={() => setActiveModal('terms')} activeOpacity={0.7} hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
@@ -1377,96 +1353,87 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
   particle: {
     position: 'absolute', width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255, 212, 0, 0.5)', blurRadius: 8,
   },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 40 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 32 },
   
-  topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
   backBtn: { 
-    width: 44, height: 44, borderRadius: 22, 
-    backgroundColor: isDark ? colors.surface : colors.surfaceVariant, 
+    width: 40, height: 40, borderRadius: 12, 
+    backgroundColor: isDark ? colors.surface : '#F1F5F9', 
     justifyContent: 'center', alignItems: 'center', 
     borderWidth: 1, borderColor: colors.border,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: isDark ? 0.3 : 0.06, shadowRadius: 4, elevation: 2,
   },
   skipBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: isDark ? 'rgba(255, 212, 0, 0.12)' : 'rgba(0, 0, 0, 0.05)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: isDark ? 'rgba(255, 212, 0, 0.10)' : '#F1F5F9',
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(255, 212, 0, 0.3)' : colors.border,
+    borderColor: isDark ? 'rgba(255, 212, 0, 0.25)' : '#E2E8F0',
   },
   skipBtnText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontFamily: Typography.fontFamily.semiBold,
-    color: isDark ? '#FFD400' : colors.primaryDark,
-    marginRight: 4,
+    color: isDark ? '#FFD400' : '#334155',
+    marginRight: 3,
   },
   
-  heroContainer: { alignItems: 'center', justifyContent: 'center', height: 120, marginBottom: 20, position: 'relative' },
-  icon3DWrapper: {
-    shadowColor: '#FFD400', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 25, elevation: 10,
-  },
+  heroContainer: { alignItems: 'center', justifyContent: 'center', marginTop: 4, marginBottom: 12 },
+  icon3DWrapper: {},
   logoGlass: {
-    width: 90, height: 90, borderRadius: 28, 
-    backgroundColor: isDark ? 'rgba(23, 23, 23, 0.9)' : '#121212', 
-    borderWidth: 1.5, borderColor: isDark ? colors.border : '#2B2B2B',
+    width: 68, height: 68, borderRadius: 20, 
+    backgroundColor: isDark ? '#14171F' : '#111827', 
+    borderWidth: 1, borderColor: isDark ? 'rgba(255,212,0,0.25)' : '#1E293B',
     justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 15, elevation: 8,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 12, elevation: 5,
   },
-  logoImage: { width: 68, height: 68, borderRadius: 20 },
+  logoImage: { width: 52, height: 52, borderRadius: 14 },
 
-  headerTextContainer: { alignItems: 'center', marginBottom: 36 },
-  title: { fontSize: 38, fontFamily: Typography.fontFamily.extraBold, fontWeight: '900', color: colors.textPrimary, letterSpacing: 0.5 },
+  headerTextContainer: { alignItems: 'center', marginBottom: 22 },
+  title: { fontSize: 28, fontFamily: Typography.fontFamily.extraBold, fontWeight: '900', color: colors.textPrimary, letterSpacing: 1 },
   titleYellow: { color: '#FFD400', fontFamily: Typography.fontFamily.extraBold, fontWeight: '900' },
-  subtitle: { fontSize: 16, fontFamily: Typography.fontFamily.medium, color: colors.textSecondary, textAlign: 'center', marginTop: 8 },
+  subtitle: { fontSize: 13.5, fontFamily: Typography.fontFamily.medium, color: colors.textSecondary, textAlign: 'center', marginTop: 4 },
 
   authCard: { 
-    backgroundColor: colors.surface, 
-    ...(isDark ? {} : shadows.md),
-    borderRadius: 32,
-    padding: 24,
+    backgroundColor: isDark ? colors.surface : '#FFFFFF', 
+    borderRadius: 20,
+    padding: 20,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: isDark ? colors.border : '#E2E8F0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 15 },
-    shadowOpacity: isDark ? 0.4 : 0.08,
-    shadowRadius: 20,
-    elevation: 5,
+    shadowOffset: { width: 0, height: isDark ? 10 : 4 },
+    shadowOpacity: isDark ? 0.35 : 0.06,
+    shadowRadius: isDark ? 16 : 12,
+    elevation: isDark ? 5 : 2,
   },
 
   tabSwitcher: {
     flexDirection: 'row',
-    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.4)' : colors.surfaceVariant,
-    borderRadius: 14,
-    padding: 4,
-    marginBottom: 20,
+    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.4)' : '#F1F5F9',
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 18,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: isDark ? colors.border : '#E2E8F0',
   },
   tabBtn: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 9,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 10,
+    borderRadius: 9,
   },
   tabBtnActive: {
     backgroundColor: '#FFD400',
-    shadowColor: '#FFD400',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
   },
   tabBtnText: {
     fontFamily: Typography.fontFamily.semiBold,
-    color: isDark ? 'rgba(255, 255, 255, 0.6)' : colors.textSecondary,
-    fontSize: 14,
+    color: isDark ? 'rgba(255, 255, 255, 0.6)' : '#64748B',
+    fontSize: 13.5,
   },
   tabBtnTextActive: {
-    color: '#000000',
+    color: '#111111',
     fontFamily: Typography.fontFamily.bold,
   },
 
@@ -1485,44 +1452,43 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
   segmentTextActive: { color: '#000000', opacity: 1, fontFamily: Typography.fontFamily.bold },
 
   inputContainer: {
-    flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: 14,
-    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.4)' : colors.surfaceVariant,
+    flexDirection: 'row', alignItems: 'center', height: 50, borderRadius: 12,
+    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.35)' : '#F8FAFC',
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : colors.border,
-    paddingHorizontal: 16,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 4, elevation: 1,
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E2E8F0',
+    paddingHorizontal: 14,
   },
   inputFocused: {
-    borderColor: colors.primary,
-    backgroundColor: isDark ? 'rgba(26, 26, 26, 0.8)' : colors.background,
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10, elevation: 4,
+    borderColor: '#FFD400',
+    borderWidth: 1.5,
+    backgroundColor: isDark ? 'rgba(26, 26, 26, 0.85)' : '#FFFFFF',
   },
-  inputIcon: { marginRight: 12 },
+  inputIcon: { marginRight: 10 },
   eyeIcon: { padding: 4 },
   input: {
-    flex: 1, color: colors.textPrimary, fontFamily: Typography.fontFamily.medium, fontSize: 15, paddingVertical: Platform.OS === 'ios' ? 16 : 12,
+    flex: 1, color: colors.textPrimary, fontFamily: Typography.fontFamily.medium, fontSize: 14.5, paddingVertical: Platform.OS === 'ios' ? 14 : 10,
   },
 
-  forgotBtn: { alignSelf: 'flex-end', marginTop: 12 },
-  forgotBtnText: { color: isDark ? '#FFD400' : colors.primaryDark, fontFamily: Typography.fontFamily.medium, fontSize: 14 },
+  forgotBtn: { alignSelf: 'flex-end', marginTop: 10 },
+  forgotBtnText: { color: isDark ? '#FFD400' : '#B45309', fontFamily: Typography.fontFamily.semiBold, fontSize: 13 },
 
   error: { color: colors.error, fontFamily: Typography.fontFamily.medium, fontSize: 13, marginTop: 12, textAlign: 'center' },
 
   verifyBtn: {
-    height: 52, borderRadius: 14, backgroundColor: isDark ? '#FFD400' : (colors.primary || '#FFD400'), justifyContent: 'center', alignItems: 'center', flexDirection: 'row',
-    shadowColor: isDark ? '#FFD400' : (colors.primary || '#FFD400'), shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 15, elevation: 8,
+    height: 50, borderRadius: 12, backgroundColor: '#FFD400', justifyContent: 'center', alignItems: 'center', flexDirection: 'row',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 6, elevation: 2,
   },
   verifyBtnDisabled: { opacity: 0.75, shadowOpacity: 0, elevation: 0 },
-  verifyBtnText: { fontSize: 18, fontFamily: Typography.fontFamily.bold, color: '#000000' },
+  verifyBtnText: { fontSize: 15.5, fontFamily: Typography.fontFamily.bold, color: '#111111' },
 
-  toggleButton: { marginTop: 24, alignItems: 'center' },
-  toggleText: { fontSize: 14, fontFamily: Typography.fontFamily.medium, color: colors.textSecondary },
-  toggleTextYellow: { fontFamily: Typography.fontFamily.bold, color: isDark ? '#FFD400' : colors.primaryDark },
+  toggleButton: { marginTop: 18, alignItems: 'center' },
+  toggleText: { fontSize: 13.5, fontFamily: Typography.fontFamily.medium, color: colors.textSecondary },
+  toggleTextYellow: { fontFamily: Typography.fontFamily.bold, color: isDark ? '#FFD400' : '#B45309' },
 
-  termsFooter: { marginTop: 40, alignItems: 'center' },
-  termsText: { textAlign: 'center', fontSize: 13, color: colors.textTertiary, fontFamily: Typography.fontFamily.regular },
-  termsLinkContainer: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  termsLink: { color: isDark ? '#FFD400' : colors.primaryDark, fontSize: 13, fontFamily: Typography.fontFamily.medium },
+  termsFooter: { marginTop: 22, alignItems: 'center' },
+  termsText: { textAlign: 'center', fontSize: 12, color: colors.textTertiary, fontFamily: Typography.fontFamily.regular },
+  termsLinkContainer: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
+  termsLink: { color: isDark ? '#FFD400' : '#B45309', fontSize: 12, fontFamily: Typography.fontFamily.semiBold },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalContainer: { width: '100%', maxHeight: '80%', backgroundColor: colors.surface, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: colors.border },
@@ -1543,31 +1509,32 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
   },
   googleBtn: {
     height: 50,
-    borderRadius: 6,
-    backgroundColor: '#1A73E8',
+    borderRadius: 12,
+    backgroundColor: isDark ? '#1A1E28' : '#FFFFFF',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#E2E8F0',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#1A73E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: isDark ? 0.25 : 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   googleBtnDisabled: { opacity: 0.6 },
   googleContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   googleIconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    width: 24,
+    height: 24,
+    borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   googleBtnText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontFamily: Typography.fontFamily.semiBold,
-    color: '#FFFFFF',
+    color: colors.textPrimary,
     letterSpacing: 0.2,
   },
 

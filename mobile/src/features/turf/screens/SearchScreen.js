@@ -288,7 +288,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
       const lng = selectedLocation.longitude;
       const currentPage = page;
 
-      const commonQuery = { search: searchQuery?.trim() || undefined, city, lat, lng, page: currentPage, limit: 10 };
+      const commonQuery = { search: searchQuery?.trim() || undefined, city, lat, lng, radius: 30, page: currentPage, limit: 10 };
 
       const handleFetchResult = (res) => {
         const items = res.payload?.data || res.payload || [];
@@ -487,7 +487,10 @@ const SortChip = ({ label, icon, active, onPress }) => (
 
           <View style={styles.listCardMetaRow}>
             <Icon name="map-marker" size={12} color={colors.textTertiary} />
-            <Text style={styles.listCardMeta} numberOfLines={1}>{item.city}</Text>
+            <Text style={[styles.listCardMeta, { flexShrink: 1 }]} numberOfLines={1}>
+              {item.landmark ? `${item.landmark}, ` : ''}{item.city || '—'}
+              {item.distance !== undefined ? ` (${(item.distance / 1000).toFixed(1)} km)` : ''}
+            </Text>
             <Text style={styles.listCardDot}>•</Text>
             <Icon name="star" size={12} color={Colors.primary} />
             <Text style={styles.listCardMeta}>{item.rating > 0 ? item.rating.toFixed(1) : 'New'}</Text>
@@ -735,6 +738,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
               <Icon name="map-marker-outline" size={13} color={colors.textSecondary} />
               <Text style={styles.tVenue} numberOfLines={1}>
                 {item.city || item.turf?.city || item.turf?.name || 'Local Ground'}
+                {item.distance !== undefined ? ` (${(item.distance / 1000).toFixed(1)} km)` : ''}
               </Text>
             </View>
           </View>

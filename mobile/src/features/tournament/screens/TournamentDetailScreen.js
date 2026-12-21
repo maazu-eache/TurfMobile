@@ -935,6 +935,60 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             const auctionDate = auctionDetails?.auctionDate || tournament?.auctionDate;
             const auctionDateReached = !auctionDate || moment().isSameOrAfter(moment.utc(auctionDate).startOf('day'));
 
+            const isAuctionCompleted = auctionDetails?.status === 'completed' || tournament?.auctionStatus === 'completed';
+
+            if (isAuctionRegistered && isAuctionCompleted) {
+              const soldStatus = myRegistrationData?.soldStatus;
+              const isSold = soldStatus === 'sold';
+              const isSkipped = soldStatus === 'skipped';
+              const statusColor = isSold ? '#22C55E' : isSkipped ? '#F59E0B' : '#EF4444';
+              const statusBg = isSold ? 'rgba(34,197,94,0.12)' : isSkipped ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)';
+              const statusIcon = isSold ? 'check-decagram' : isSkipped ? 'skip-next-circle-outline' : 'close-circle-outline';
+              const soldTeamName = myRegistrationData?.soldToTeam?.name || myRegistrationData?.soldToTeam?.shortName || 'Team';
+              const statusTitle = isSold
+                ? `Sold to ${soldTeamName}`
+                : isSkipped
+                  ? 'Skipped in Auction'
+                  : 'Unsold in Auction';
+              const statusSub = isSold
+                ? `Final Price: ${myRegistrationData?.soldPrice || 0} Pts`
+                : isSkipped
+                  ? 'Your turn was skipped during the auction'
+                  : 'Not picked by any team in this auction';
+              const statusLabel = isSold ? 'SOLD' : isSkipped ? 'SKIPPED' : 'UNSOLD';
+
+              return (
+                <TouchableOpacity
+                  style={[auctionStyles.actionRow, { marginTop: 12, paddingHorizontal: 0, backgroundColor: 'transparent' }]}
+                  onPress={() => navigation.navigate('AuctionRegistration', { tournamentId: tournament._id })}
+                >
+                  <View style={[auctionStyles.actionIcon, { backgroundColor: statusBg }]}>
+                    <MCIcon name={statusIcon} size={20} color={statusColor} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={auctionStyles.actionTitle} numberOfLines={1}>{statusTitle}</Text>
+                    <Text style={[auctionStyles.actionSub, isSold && { color: colors.primary, fontFamily: Typography.fontFamily.semiBold }]} numberOfLines={1}>
+                      {statusSub}
+                    </Text>
+                  </View>
+                  <View style={{
+                    backgroundColor: statusBg,
+                    borderWidth: 1,
+                    borderColor: statusColor,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 6,
+                    marginRight: 6,
+                  }}>
+                    <Text style={{ color: statusColor, fontSize: 10, fontFamily: Typography.fontFamily.bold }}>
+                      {statusLabel}
+                    </Text>
+                  </View>
+                  <MCIcon name="chevron-right" size={22} color={colors.textTertiary} />
+                </TouchableOpacity>
+              );
+            }
+
             if (isAuctionRegistered) {
               return (
                 <TouchableOpacity
@@ -2316,11 +2370,21 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 activeOpacity={0.85}
               >
                 <View style={auctionStyles.liveCtaIcon}>
-                  <MCIcon name="broadcast" size={22} color="#111111" />
+                  <MCIcon
+                    name={auctionDetails?.status === 'completed' ? 'trophy-outline' : 'broadcast'}
+                    size={22}
+                    color="#111111"
+                  />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={auctionStyles.liveCtaTitle}>Watch Live Auction</Text>
-                  <Text style={auctionStyles.liveCtaSub}>Follow real-time bids, squads & purse updates</Text>
+                  <Text style={auctionStyles.liveCtaTitle}>
+                    {auctionDetails?.status === 'completed' ? 'View Auction Results & Squads' : 'Watch Live Auction'}
+                  </Text>
+                  <Text style={auctionStyles.liveCtaSub}>
+                    {auctionDetails?.status === 'completed'
+                      ? 'View sold players, team squads & highest bids'
+                      : 'Follow real-time bids, squads & purse updates'}
+                  </Text>
                 </View>
                 <View style={auctionStyles.liveCtaArrow}>
                   <MCIcon name="arrow-right" size={18} color={colors.primary} />
@@ -2333,16 +2397,36 @@ const TournamentDetailScreen = ({ route, navigation }) => {
 
               {auctionDetails?.status === 'completed' && myRegistrationData ? (
                 <View style={{ marginBottom: 16, paddingHorizontal: Spacing.md }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)', padding: 14, borderRadius: 10, borderWidth: 1, borderColor: myRegistrationData.soldStatus === 'sold' ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)' }}>
+                  <View style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: 'rgba(255,255,255,0.03)',
+                    padding: 14,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: myRegistrationData.soldStatus === 'sold'
+                      ? 'rgba(34,197,94,0.35)'
+                      : myRegistrationData.soldStatus === 'skipped'
+                        ? 'rgba(245,158,11,0.35)'
+                        : 'rgba(239,68,68,0.35)'
+                  }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colors.textTertiary, fontSize: 11, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.6, textTransform: 'uppercase' }}>Auction Result</Text>
                       <Text style={{
-                        color: myRegistrationData.soldStatus === 'sold' ? '#22C55E' : '#EF4444',
+                        color: myRegistrationData.soldStatus === 'sold'
+                          ? '#22C55E'
+                          : myRegistrationData.soldStatus === 'skipped'
+                            ? '#F59E0B'
+                            : '#EF4444',
                         fontSize: 19,
                         fontFamily: Typography.fontFamily.bold,
                         marginTop: 4
                       }}>
-                        {myRegistrationData.soldStatus === 'sold' ? 'SOLD' : 'UNSOLD'}
+                        {myRegistrationData.soldStatus === 'sold'
+                          ? 'SOLD'
+                          : myRegistrationData.soldStatus === 'skipped'
+                            ? 'SKIPPED'
+                            : 'UNSOLD'}
                       </Text>
                     </View>
                     {myRegistrationData.soldStatus === 'sold' && (
@@ -2395,22 +2479,26 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               )}
 
-              <View style={auctionStyles.divider} />
-              <TouchableOpacity
-                style={auctionStyles.actionRow}
-                onPress={() => {
-                  setShareData({ type: 'registration', data: tournament });
-                }}
-              >
-                <View style={auctionStyles.actionIcon}>
-                  <MCIcon name="share-variant-outline" size={19} color={colors.textSecondary} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={auctionStyles.actionTitle}>Share Registration Link</Text>
-                  <Text style={auctionStyles.actionSub}>Invite players to join the auction</Text>
-                </View>
-                <MCIcon name="chevron-right" size={20} color={colors.textTertiary} />
-              </TouchableOpacity>
+              {auctionDetails?.status !== 'completed' && (
+                <>
+                  <View style={auctionStyles.divider} />
+                  <TouchableOpacity
+                    style={auctionStyles.actionRow}
+                    onPress={() => {
+                      setShareData({ type: 'registration', data: tournament });
+                    }}
+                  >
+                    <View style={auctionStyles.actionIcon}>
+                      <MCIcon name="share-variant-outline" size={19} color={colors.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={auctionStyles.actionTitle}>Share Registration Link</Text>
+                      <Text style={auctionStyles.actionSub}>Invite players to join the auction</Text>
+                    </View>
+                    <MCIcon name="chevron-right" size={20} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                </>
+              )}
             </View>
           </>
         )}
