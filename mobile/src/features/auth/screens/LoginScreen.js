@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   Platform,
-  Image,
   Animated,
   Easing,
   Keyboard,
@@ -15,6 +14,7 @@ import {
   ScrollView,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -643,7 +643,7 @@ const LoginScreen = ({ navigation }) => {
           {isLogin && (
             <View style={styles.heroContainer}>
               <View style={styles.logoGlass}>
-                <Image source={require('../../../../SportVerse.png')} style={styles.logoImage} resizeMode="contain" />
+                <AppImage source={require('../../../../SportVerse.png')} style={styles.logoImage} resizeMode="contain" />
               </View>
             </View>
           )}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, StatusBar, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, StatusBar, Platform } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -124,7 +125,7 @@ const FavouritesScreen = ({ navigation }) => {
         onPress={() => navigation.navigate('TurfDetail', { id: item._id })}
       >
         <View style={styles.listCardImgWrap}>
-          <Image source={{ uri: getImageUrl(item.coverImage) }} style={styles.listCardImg} />
+          <AppImage source={{ uri: getImageUrl(item.coverImage) }} style={styles.listCardImg} />
           <TouchableOpacity 
             style={styles.favBtnCompact}
             onPress={async () => {

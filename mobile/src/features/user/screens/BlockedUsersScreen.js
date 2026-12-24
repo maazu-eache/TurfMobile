@@ -5,10 +5,10 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image,
   RefreshControl,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -244,7 +244,7 @@ const BlockedUsersScreen = ({ navigation }) => {
           return (
             <View style={styles.row}>
               {avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} style={styles.avatar} />
+                <AppImage source={{ uri: avatarUrl }} style={styles.avatar} />
               ) : (
                 <View style={styles.avatarFallback}>
                   <Text style={styles.avatarFallbackText}>

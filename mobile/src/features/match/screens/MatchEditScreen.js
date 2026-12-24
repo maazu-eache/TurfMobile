@@ -6,10 +6,10 @@ import {
   TouchableOpacity,
   TextInput,
   Switch,
-  Image,
   Dimensions,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -159,7 +159,7 @@ const MatchEditScreen = ({ navigation, route }) => {
       >
         <View style={[styles.ballRing, isSelected && styles.ballRingSelected]}>
           <View style={styles.ballCircle}>
-            <Image source={img} style={styles.ballImage} resizeMode="cover" />
+            <AppImage source={img} style={styles.ballImage} resizeMode="cover" />
           </View>
           {isSelected && (
             <View style={styles.ballCheckedBadge}>

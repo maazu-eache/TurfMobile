@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useTheme } from '../../../theme/ThemeContext';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  Animated, Easing, Dimensions, Image, TextInput,
+  Animated, Easing, Dimensions, TextInput,
   FlatList, StatusBar, RefreshControl
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useDispatch, useSelector } from 'react-redux';
@@ -86,7 +87,7 @@ const RadarMarker = ({ player, position, isScanned, isSelected, onPress }) => {
       <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
         <View style={[styles.markerAvatar, isSelected && styles.markerAvatarSelected]}>
           {photo ? (
-            <Image source={{ uri: getImageUrl(photo) }} style={styles.markerImg} />
+            <AppImage source={{ uri: getImageUrl(photo) }} style={styles.markerImg} />
           ) : (
             <View style={styles.markerImgFallback}>
               <Icon name="account" size={18} color="rgba(255,255,255,0.5)" />
@@ -135,7 +136,7 @@ const PlayerCard = ({ player, isHighlighted, onPress, onFollowPress, isFollowing
       <TouchableOpacity onPress={onPress} onPressIn={handlePressIn} onPressOut={handlePressOut} activeOpacity={1} style={styles.playerCardInner}>
         <View style={styles.playerAvatarWrap}>
           {photo ? (
-            <Image source={{ uri: getImageUrl(photo) }} style={styles.playerAvatarImg} />
+            <AppImage source={{ uri: getImageUrl(photo) }} style={styles.playerAvatarImg} />
           ) : (
             <View style={styles.playerAvatarFallback}>
               <Icon name="account" size={22} color="rgba(255,255,255,0.35)" />

@@ -6,9 +6,9 @@ import {
   TouchableOpacity,
   TextInput,
   FlatList,
-  Image,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useDispatch, useSelector } from 'react-redux';
@@ -259,7 +259,7 @@ const MatchTeamSelectionScreen = ({ navigation, route }) => {
                     <TouchableOpacity style={styles.teamItemRow} onPress={() => handleSelectTeam(item)}>
                       <View style={styles.teamAvatar}>
                         {item.logo ? (
-                          <Image source={{ uri: getImageUrl(item.logo) }} style={styles.teamAvatarImg} />
+                          <AppImage source={{ uri: getImageUrl(item.logo) }} style={styles.teamAvatarImg} />
                         ) : (
                           <Text style={styles.teamAvatarInitial}>
                             {item.name ? item.name.substring(0, 1).toUpperCase() : 'T'}

@@ -9,9 +9,9 @@ import {
   ScrollView,
   Platform,
   Switch,
-  Image,
   KeyboardAvoidingView
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -342,7 +342,7 @@ const EditMatchModal = ({ visible, onClose, match, onUpdate }) => {
                     >
                       <View style={[styles.ballRing, isSelected && styles.ballRingSelected]}>
                         <View style={styles.ballCircle}>
-                          <Image source={img} style={styles.ballImage} resizeMode="cover" />
+                          <AppImage source={img} style={styles.ballImage} resizeMode="cover" />
                         </View>
                         {isSelected && (
                           <View style={styles.ballCheckedBadge}>

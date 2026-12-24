@@ -5,9 +5,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   Modal,
-  Image,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -36,7 +36,7 @@ const TeamCard = ({ team, isSelected, onSelect, colors, isDark }) => {
     >
       <View style={styles.teamLogoWrapper}>
         {logoUrl ? (
-          <Image source={{ uri: logoUrl }} style={styles.teamLogo} resizeMode="cover" />
+          <AppImage source={{ uri: logoUrl }} style={styles.teamLogo} resizeMode="cover" />
         ) : (
           <View style={[styles.teamLogoPlaceholder, { backgroundColor: `${colors.primary}25` }]}>
             <Text style={[styles.teamLogoInitial, { color: colors.primary }]}>{initial}</Text>
@@ -76,7 +76,7 @@ const DecisionCard = ({ type, label, isSelected, onSelect, img, colors }) => {
       activeOpacity={0.8}
     >
       <View style={[styles.decisionImgWrapper, isSelected && { borderColor: colors.primary }]}>
-        <Image source={img} style={styles.decisionImg} resizeMode="cover" />
+        <AppImage source={img} style={styles.decisionImg} resizeMode="cover" />
         {isSelected && (
           <View style={[styles.checkCircleDecision, { backgroundColor: colors.primary }]}>
             <Icon name="check" size={13} color="#000" />

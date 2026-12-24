@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
 import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Modal, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Platform, StatusBar } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -108,7 +109,7 @@ const ProfileScreen = ({ navigation }) => {
           <View style={styles.profileCard}>
             <View style={[styles.avatar, user?.photo && { backgroundColor: 'transparent' }]}>
               {user?.photo ? (
-                <Image source={{ uri: getImageUrl(user.photo) }} style={styles.avatarImage} />
+                <AppImage source={{ uri: getImageUrl(user.photo) }} style={styles.avatarImage} />
               ) : (
                 <Text style={styles.avatarText}>{user?.name?.charAt(0)?.toUpperCase() || 'U'}</Text>
               )}
@@ -247,7 +248,7 @@ const ProfileScreen = ({ navigation }) => {
           {/* Powered by Banner */}
           <View style={styles.poweredByContainer}>
             <Text style={styles.poweredByText}>POWERED BY</Text>
-            <Image 
+            <AppImage 
               source={require('../../../../Banner.png')} 
               style={styles.poweredByBanner} 
               resizeMode="contain" 

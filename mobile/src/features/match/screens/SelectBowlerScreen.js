@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Image, BackHandler, Modal, ScrollView, RefreshControl, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, BackHandler, Modal, ScrollView, RefreshControl, Platform } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -368,7 +369,7 @@ const SelectBowlerScreen = ({ route, navigation }) => {
                 {/* Avatar */}
                 <View style={styles.avatarWrapper}>
                   {photoUrl ? (
-                    <Image source={{ uri: getImageUrl(photoUrl) }} style={styles.avatar} resizeMode="cover" />
+                    <AppImage source={{ uri: getImageUrl(photoUrl) }} style={styles.avatar} resizeMode="cover" />
                   ) : (
                     <View style={styles.avatar}>
                       <Text style={styles.avatarText}>{item.name.charAt(0).toUpperCase()}</Text>

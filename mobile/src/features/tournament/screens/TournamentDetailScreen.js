@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, FlatList, Share, Modal, TextInput, RefreshControl, StatusBar, ToastAndroid, Platform, Alert, Animated, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, FlatList, Share, Modal, TextInput, RefreshControl, StatusBar, ToastAndroid, Platform, Alert, Animated, Linking } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -1175,7 +1176,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             <Text style={styles.sectionTitle}>Organizer</Text>
           </View>
           <View style={styles.organizerRow}>
-            <Image source={{ uri: tournament.organizer.photo ? getImageUrl(tournament.organizer.photo) : 'https://via.placeholder.com/50' }} style={styles.organizerAvatar} />
+            <AppImage source={{ uri: tournament.organizer.photo ? getImageUrl(tournament.organizer.photo) : 'https://via.placeholder.com/50' }} style={styles.organizerAvatar} />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={[styles.teamName, { flexShrink: 1 }]} numberOfLines={1}>{tournament.organizer.name}</Text>
@@ -1317,7 +1318,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                 <Text style={styles.teamRankText}>#{index + 1}</Text>
                 <View style={{ position: 'relative' }}>
                   {item.team.logo ? (
-                    <Image
+                    <AppImage
                       source={{ uri: getImageUrl(item.team.logo) }}
                       style={styles.teamLogo}
                     />
@@ -1632,7 +1633,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                     <View style={styles.teamScoreRow}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 }}>
                         {firstTeam?.logo ? (
-                          <Image
+                          <AppImage
                             source={{ uri: getImageUrl(firstTeam.logo) }}
                             style={{ width: 22, height: 22, borderRadius: 11, marginRight: 8 }}
                             resizeMode="cover"
@@ -1660,7 +1661,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                     <View style={styles.teamScoreRow}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 }}>
                         {secondTeam?.logo ? (
-                          <Image
+                          <AppImage
                             source={{ uri: getImageUrl(secondTeam.logo) }}
                             style={{ width: 22, height: 22, borderRadius: 11, marginRight: 8 }}
                             resizeMode="cover"
@@ -2580,7 +2581,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
         </View>
         <View style={styles.headerInfoContentContainer}>
           <View style={styles.logoAndTitleRow}>
-            <Image
+            <AppImage
               source={tournament.banner ? { uri: getImageUrl(tournament.banner) } : TOURNAMENT_FALLBACK}
               style={styles.headerLogo}
               resizeMode="cover"
@@ -2869,7 +2870,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                     activeOpacity={0.7}
                   >
                     {item.logo ? (
-                      <Image source={{ uri: getImageUrl(item.logo) }} style={styles.teamLogo} />
+                      <AppImage source={{ uri: getImageUrl(item.logo) }} style={styles.teamLogo} />
                     ) : (
                       <View style={[styles.teamLogo, { backgroundColor: isDark ? 'rgba(255,204,0,0.15)' : 'rgba(230,184,0,0.12)', justifyContent: 'center', alignItems: 'center', borderColor: isDark ? 'rgba(255,204,0,0.3)' : 'rgba(230,184,0,0.4)' }]}>
                         <Text style={{ color: isDark ? colors.primary : '#8B6E00', fontFamily: Typography.fontFamily.bold, fontSize: 16 }}>
@@ -3086,7 +3087,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                         onPress={() => setCompleteWinnerId(isSelected ? '' : teamId)}
                       >
                         {team.logo ? (
-                          <Image source={{ uri: getImageUrl(team.logo) }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 10 }} />
+                          <AppImage source={{ uri: getImageUrl(team.logo) }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 10 }} />
                         ) : (
                           <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.border, marginRight: 10, justifyContent: 'center', alignItems: 'center' }}>
                             <MCIcon name="cricket" size={12} color={colors.textSecondary} />
@@ -3260,7 +3261,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                         <Icon name="calendar" size={18} color={colors.primary} />
                       </View>
                     ) : item.logo ? (
-                      <Image
+                      <AppImage
                         source={{ uri: getImageUrl(item.logo) }}
                         style={{
                           width: 40,

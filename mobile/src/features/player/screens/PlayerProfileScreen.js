@@ -23,11 +23,11 @@ import {
   Platform,
   StatusBar,
   FlatList,
-  Image,
   Dimensions,
   Alert,
   Pressable
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
@@ -794,7 +794,7 @@ const RealWagonWheel = ({ shots, groundType, loading }) => {
   return (
     <View style={styles.wwOuter}>
       <View style={[styles.wwCircleWrap, { width: WW_W, height: WW_H, borderRadius: isTurf ? 16 : WW_W / 2, borderColor: `${colors.primary}40` }]}>
-        <Image source={groundImg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: WW_W, height: WW_H }} resizeMode="cover" />
+        <AppImage source={groundImg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: WW_W, height: WW_H }} resizeMode="cover" />
         <View style={styles.wwOverlay} />
 
         <Text style={{ position: 'absolute', top: 20, left: CX - 30, width: 60, textAlign: 'center', color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: 'bold' }}>BEHIND</Text>
@@ -1312,7 +1312,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
               onPress={() => setActiveBallType(bt)}
               activeOpacity={0.75}
             >
-              <Image 
+              <AppImage 
                 source={BallTypeImages[bt] || BallTypeImages['Other']} 
                 style={styles.filterPillCircularImage} 
               />
@@ -1810,7 +1810,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
         {/* ── HERO BANNER — full-bleed profile photo with gradient overlay ── */}
         <View style={styles.heroBanner}>
           {avatarUrl ? (
-            <Image
+            <AppImage
               source={{ uri: avatarUrl }}
               style={styles.heroBgImage}
               resizeMode="cover"
@@ -2114,7 +2114,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
                                   gap: 12,
                                 }}
                               >
-                                <Image
+                                <AppImage
                                   source={{ uri: `https://i.pravatar.cc/100?img=${11 + idx}` }}
                                   blurRadius={18}
                                   style={{ width: 38, height: 38, borderRadius: 19 }}
@@ -2185,7 +2185,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
                               }}
                             >
                               {item.fanPhoto ? (
-                                <Image source={{ uri: getImageUrl(item.fanPhoto) }} style={{ width: '100%', height: '100%' }} />
+                                <AppImage source={{ uri: getImageUrl(item.fanPhoto) }} style={{ width: '100%', height: '100%' }} />
                               ) : (
                                 <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 13 }}>
                                   {(item.fanName || 'F').slice(0, 2).toUpperCase()}
@@ -2501,7 +2501,7 @@ const PlayerProfileScreen = ({ navigation, route }) => {
                     <View style={styles.socialItem}>
                       <TouchableOpacity style={styles.socialItemLeft} onPress={() => { setSocialModalVisible(false); navigation.navigate('PlayerDetail', { id: item._id }); }} activeOpacity={0.7}>
                         {imageUrl && !hasError ? (
-                          <Image 
+                          <AppImage 
                             source={{ uri: imageUrl }} 
                             style={styles.socialAvatar} 
                             onError={() => setImgErrors(prev => ({ ...prev, [item._id]: true }))} 

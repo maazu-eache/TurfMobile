@@ -1,57 +1,32 @@
-# Add project specific ProGuard rules here.
-# By default, the flags in this file are appended to flags specified
-# in /usr/local/Cellar/android-sdk/24.3.3/tools/proguard/proguard-android.txt
-# You can edit the include path and order by changing the proguardFiles
-# directive in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
-
-# Add any project specific keep options here:
-
-# React Native Core
--keep class com.facebook.react.** { *; }
--keep class com.facebook.react.bridge.Systrace { *; }
--keep class com.facebook.react.devsupport.** { *; }
+# Project-specific ProGuard / R8 rules.
+# Default optimizations are enabled via proguard-android-optimize.txt in build.gradle.
+# Individual AndroidX, Firebase, Glide, Reanimated, and OkHttp libraries supply
+# their own consumer ProGuard rules; avoid blanket -keep rules so R8 can shrink unused code.
 
 # Razorpay SDK
 -keep class com.razorpay.** { *; }
 -dontwarn com.razorpay.**
 
-# React Native Video (ExoPlayer)
--keep class com.brentvatne.react.** { *; }
--dontwarn com.brentvatne.react.**
--keep class com.google.android.exoplayer2.** { *; }
--dontwarn com.google.android.exoplayer2.**
-
-# React Native FastImage (Glide)
+# React Native FastImage
 -keep class com.dylanvann.fastimage.** { *; }
 -dontwarn com.dylanvann.fastimage.**
--keep class com.bumptech.glide.** { *; }
 -dontwarn com.bumptech.glide.**
 
-# React Native Reanimated
--keep class com.swmansion.reanimated.** { *; }
+# React Native Video / Media3 / ExoPlayer
+-dontwarn com.brentvatne.react.**
+-dontwarn com.google.android.exoplayer2.**
+
+# React Native SVG / WebView / Reanimated
 -dontwarn com.swmansion.reanimated.**
-
-# React Native SVG
--keep class com.horcrux.svg.** { *; }
 -dontwarn com.horcrux.svg.**
-
-# React Native WebView
--keep class com.reactnativecommunity.webview.** { *; }
 -dontwarn com.reactnativecommunity.webview.**
 
-# OkHttp/Okio (used for networking)
--keep class okhttp3.** { *; }
--keep class okio.** { *; }
+# OkHttp / Okio / Annotations
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
 
-# Firebase/Google Play Services
--keep class com.google.firebase.** { *; }
+# Firebase / Google Play Services
 -dontwarn com.google.firebase.**
--keep class com.google.android.gms.** { *; }
 -dontwarn com.google.android.gms.**
-

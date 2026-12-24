@@ -13,12 +13,12 @@ import {
   TextInput,
   Modal,
   FlatList,
-  Image,
   Platform,
   Dimensions,
   Switch,
   Alert
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -62,7 +62,7 @@ const TeamLogoDisplay = ({ team, style, initialSize = 28, colors }) => {
 
   if (logoUrl && !imgError) {
     return (
-      <Image
+      <AppImage
         source={{ uri: logoUrl }}
         style={style}
         onError={() => setImgError(true)}
@@ -462,7 +462,7 @@ const MatchSetupScreen = ({ navigation, route }) => {
         <View style={[styles.ballRing, isSelected && styles.ballRingSelected]}>
           {/* Inner clip circle for the image */}
           <View style={styles.ballCircle}>
-            <Image source={img} style={styles.ballImage} resizeMode="cover" />
+            <AppImage source={img} style={styles.ballImage} resizeMode="cover" />
           </View>
           {/* Check badge in top-right */}
           {isSelected && (
@@ -821,7 +821,7 @@ const MatchSetupScreen = ({ navigation, route }) => {
                             >
                               <Icon name={verificationPlayerId === p.player._id ? "radiobox-marked" : "radiobox-blank"} size={22} color={colors.primary} style={{ marginRight: 12 }} />
                               {photoUrl ? (
-                                <Image source={{ uri: getImageUrl(photoUrl) }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 12 }} />
+                                <AppImage source={{ uri: getImageUrl(photoUrl) }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 12 }} />
                               ) : (
                                 <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F0F2F5', marginRight: 12, alignItems: 'center', justifyContent: 'center' }}>
                                   <Icon name="account" size={20} color={colors.textSecondary} />
@@ -850,7 +850,7 @@ const MatchSetupScreen = ({ navigation, route }) => {
                             >
                               <Icon name={verificationPlayerId === p.player._id ? "radiobox-marked" : "radiobox-blank"} size={22} color={colors.primary} style={{ marginRight: 12 }} />
                               {photoUrl ? (
-                                <Image source={{ uri: getImageUrl(photoUrl) }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 12 }} />
+                                <AppImage source={{ uri: getImageUrl(photoUrl) }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 12 }} />
                               ) : (
                                 <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F0F2F5', marginRight: 12, alignItems: 'center', justifyContent: 'center' }}>
                                   <Icon name="account" size={20} color={colors.textSecondary} />

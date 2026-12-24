@@ -17,6 +17,7 @@ import {
   Linking,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
@@ -365,7 +366,7 @@ const TurfDetailScreen = ({ route, navigation }) => {
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.galleryScroll}>
       {allImages.map((img, i) => (
         <TouchableOpacity key={i} activeOpacity={0.8} onPress={() => setSelectedImageIndex(i)}>
-          <Image source={{ uri: getImageUrl(img) }} style={styles.galleryImage} />
+          <AppImage source={{ uri: getImageUrl(img) }} style={styles.galleryImage} />
         </TouchableOpacity>
       ))}
     </ScrollView>
@@ -407,7 +408,7 @@ const TurfDetailScreen = ({ route, navigation }) => {
         {reviews.slice(0, 2).map((rev) => (
           <View key={rev._id} style={styles.reviewCard}>
             <View style={styles.reviewCardHeader}>
-              <Image source={{ uri: getImageUrl(rev.user?.photo) }} style={styles.reviewerAvatar} />
+              <AppImage source={{ uri: getImageUrl(rev.user?.photo) }} style={styles.reviewerAvatar} />
               <View style={styles.reviewerInfo}>
                 <Text style={styles.reviewerName}>{rev.user?.name || 'User'}</Text>
                 <View style={styles.starsRow}>
@@ -440,7 +441,7 @@ const TurfDetailScreen = ({ route, navigation }) => {
           style={styles.similarCard}
           onPress={() => navigation.push('TurfDetail', { id: item._id })}
         >
-          <Image source={{ uri: getImageUrl(item.coverImage) }} style={styles.similarCardImg} />
+          <AppImage source={{ uri: getImageUrl(item.coverImage) }} style={styles.similarCardImg} />
           <View style={styles.similarCardContent}>
             <Text style={styles.similarCardName} numberOfLines={1}>{item.name}</Text>
             <View style={styles.similarCardMetaRow}>
@@ -574,7 +575,7 @@ const TurfDetailScreen = ({ route, navigation }) => {
             scrollEventThrottle={16}
           >
             {allImages.map((img, i) => (
-              <Image
+              <AppImage
                 key={i}
                 source={{ uri: getImageUrl(img) }}
                 style={{ width: SCREEN_WIDTH, height: 340 }}
@@ -869,7 +870,7 @@ const TurfDetailScreen = ({ route, navigation }) => {
               >
                 {allImages.map((img, i) => (
                   <View key={i} style={{ width: SCREEN_WIDTH - 32, height: 320, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 }}>
-                    <Image
+                    <AppImage
                       source={{ uri: getImageUrl(img) }}
                       style={{ width: '100%', height: '100%', borderRadius: 16 }}
                       resizeMode="cover"

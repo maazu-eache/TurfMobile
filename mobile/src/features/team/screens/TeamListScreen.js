@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   FlatList,
   ScrollView,
-  Image,
   TextInput,
   Modal,
   Animated,
@@ -15,6 +14,7 @@ import {
   RefreshControl,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
@@ -89,7 +89,7 @@ const TeamListScreen = ({ navigation }) => {
         {/* Logo */}
         <View style={styles.logoWrap}>
           {item.logo
-            ? <Image source={{ uri: getImageUrl(item.logo) }} style={styles.logo} />
+            ? <AppImage source={{ uri: getImageUrl(item.logo) }} style={styles.logo} />
             : (
               <LinearGradient colors={[colors.primaryAlpha20, colors.primaryAlpha10]} style={styles.logoFallback}>
                 <Text style={styles.logoLetter}>{(item.name || 'T').trim().charAt(0).toUpperCase()}</Text>
@@ -138,7 +138,7 @@ const TeamListScreen = ({ navigation }) => {
         {/* Logo */}
         <View style={styles.logoWrap}>
           {item.logo
-            ? <Image source={{ uri: getImageUrl(item.logo) }} style={styles.logo} />
+            ? <AppImage source={{ uri: getImageUrl(item.logo) }} style={styles.logo} />
             : (
               <LinearGradient colors={[colors.primaryAlpha20, colors.primaryAlpha10]} style={styles.logoFallback}>
                 <Text style={styles.logoLetter}>{(item.name || 'T').trim().charAt(0).toUpperCase()}</Text>

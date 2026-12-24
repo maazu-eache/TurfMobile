@@ -3,8 +3,9 @@ import VerifiedBadge from '../../../components/VerifiedBadge';
 import UpgradePromoBanner from '../../../components/UpgradePromoBanner';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
-  Image, Modal, Animated, Dimensions, ScrollView, Platform,
+  Modal, Animated, Dimensions, ScrollView, Platform,
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -146,7 +147,7 @@ const Avatar = ({ uri, name, size = 48, isChampion = false }) => {
         borderWidth: isChampion ? 2.5 : 1.5,
         borderColor: isChampion ? S.yellow : S.border,
       }}>
-        <Image source={{ uri }} style={{ width: size, height: size }} onError={() => setImgError(true)} />
+        <AppImage source={{ uri }} style={{ width: size, height: size }} onError={() => setImgError(true)} />
       </View>
     );
   }

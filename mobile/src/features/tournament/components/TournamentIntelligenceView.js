@@ -5,8 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image
-} from 'react-native';
+  } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import VerifiedBadge from '../../../components/VerifiedBadge';
@@ -92,7 +92,7 @@ const TournamentIntelligenceView = ({ tournamentId, onOpenPlayer }) => {
   const renderTeamLogo = (team, size = 28) => {
     const uri = team?.logo ? getImageUrl(team.logo) : null;
     if (uri) {
-      return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+      return <AppImage source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
     }
     const initials = (team?.shortName || team?.name || 'T').slice(0, 2).toUpperCase();
     return (

@@ -3,8 +3,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  RefreshControl, Image, Dimensions, StatusBar,
+  RefreshControl, Dimensions, StatusBar,
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import Modal from 'react-native-modal';
 import NativeLinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -245,7 +246,7 @@ const OwnerDashboardScreen = ({ navigation }) => {
                   {/* Left — image thumbnail */}
                   <View style={styles.turfThumbWrap}>
                     {coverImg ? (
-                      <Image source={coverImg} style={styles.turfThumb} />
+                      <AppImage source={coverImg} style={styles.turfThumb} />
                     ) : (
                       <View style={styles.turfThumbPlaceholder}>
                         <Icon name="image-off-outline" size={26} color={colors.textTertiary} />
@@ -525,7 +526,7 @@ const OwnerDashboardScreen = ({ navigation }) => {
         <View style={[styles.sidebar, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.sidebarHead}>
             <View style={styles.sidebarLogoContainer}>
-              <Image source={require('../../../../SportVerse.png')} style={styles.sidebarLogo} resizeMode="contain" />
+              <AppImage source={require('../../../../SportVerse.png')} style={styles.sidebarLogo} resizeMode="contain" />
             </View>
             <TouchableOpacity onPress={() => setSidebarVisible(false)} style={styles.sidebarCloseBtn} activeOpacity={0.7}>
               <Icon name="close" size={20} color={colors.textPrimary} />

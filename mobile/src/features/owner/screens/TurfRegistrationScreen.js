@@ -15,6 +15,7 @@ import {
   Modal,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -345,7 +346,7 @@ const TurfRegistrationScreen = ({ navigation, route }) => {
           <Text style={styles.sectionTitle}>Turf Media (Max 3 MB per image)</Text>
           <TouchableOpacity style={styles.coverUpload} onPress={pickCoverImage}>
             {coverImage ? (
-              <Image source={{ uri: getImageUrl(coverImage.uri) }} style={styles.coverImagePreview} />
+              <AppImage source={{ uri: getImageUrl(coverImage.uri) }} style={styles.coverImagePreview} />
             ) : (
               <View style={styles.uploadPlaceholder}>
                 <Icon name="camera-plus" size={40} color={isDark ? colors.primary : colors.primaryDark} />
@@ -363,7 +364,7 @@ const TurfRegistrationScreen = ({ navigation, route }) => {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.galleryScroll}>
               {gallery.map((img, index) => (
                 <View key={index} style={styles.galleryImageWrapper}>
-                  <Image source={{ uri: getImageUrl(img.uri) }} style={styles.galleryImage} />
+                  <AppImage source={{ uri: getImageUrl(img.uri) }} style={styles.galleryImage} />
                   <TouchableOpacity style={styles.removeImageBtn} onPress={() => removeGalleryImage(index)}>
                     <Icon name="close" size={16} color="#FFF" />
                   </TouchableOpacity>

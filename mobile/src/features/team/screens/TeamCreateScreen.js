@@ -12,11 +12,11 @@ import {
   TextInput,
   Switch,
   ScrollView,
-  Image,
   KeyboardAvoidingView,
   Platform,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useDispatch } from 'react-redux';
@@ -759,7 +759,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
           {/* Logo Picker */}
           <TouchableOpacity onPress={handlePickImage} style={styles.logoWrapper} activeOpacity={0.8}>
             {logo ? (
-              <Image source={{ uri: logo.uri }} style={styles.logoPreview} />
+              <AppImage source={{ uri: logo.uri }} style={styles.logoPreview} />
             ) : (
               <View style={styles.logoPlaceholder}>
                 <Icon name="shield" size={44} color={colors.primary} />
@@ -898,7 +898,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
                 <View style={styles.profileCard}>
                   <View style={styles.profileAvatar}>
                     {lookedUpPlayer.photo
-                      ? <Image source={{ uri: getImageUrl(lookedUpPlayer.photo) }} style={styles.profileAvatarImg} />
+                      ? <AppImage source={{ uri: getImageUrl(lookedUpPlayer.photo) }} style={styles.profileAvatarImg} />
                       : <Icon name="person" size={28} color={colors.primary} />}
                   </View>
                   <View style={{ flex: 1 }}>
@@ -1014,7 +1014,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
             <View style={styles.foundCard}>
               <View style={styles.foundAvatar}>
                 {playerLookedUp.photo
-                  ? <Image source={{ uri: getImageUrl(playerLookedUp.photo) }} style={styles.foundAvatarImg} />
+                  ? <AppImage source={{ uri: getImageUrl(playerLookedUp.photo) }} style={styles.foundAvatarImg} />
                   : <Icon name="person" size={22} color={colors.primary} />}
               </View>
               <View style={{ flex: 1 }}>
@@ -1087,7 +1087,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
                   <View key={idx} style={styles.stagedItem}>
                     <View style={[styles.stagedAvatar, { backgroundColor: rc.bg }]}>
                       {item.photo
-                        ? <Image source={{ uri: getImageUrl(item.photo) }} style={styles.stagedAvatarImg} />
+                        ? <AppImage source={{ uri: getImageUrl(item.photo) }} style={styles.stagedAvatarImg} />
                         : <Icon name="person" size={16} color={rc.text} />}
                     </View>
                     <View style={{ flex: 1 }}>

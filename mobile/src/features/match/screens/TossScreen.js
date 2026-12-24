@@ -6,11 +6,11 @@ import {
   TouchableOpacity,
   Animated,
   Easing,
-  Image,
   Dimensions,
   ScrollView,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -208,7 +208,7 @@ const TossScreen = ({ route, navigation }) => {
               onPress={() => setTossWinnerId(match.teamA?._id)}
             >
               {match.teamA?.logo ? (
-                <Image source={{ uri: getImageUrl(match.teamA.logo) }} style={styles.teamLogoFull} resizeMode="cover" />
+                <AppImage source={{ uri: getImageUrl(match.teamA.logo) }} style={styles.teamLogoFull} resizeMode="cover" />
               ) : (
                 <View style={styles.logoPlaceholder}>
                   <Text style={styles.logoPlaceholderText}>
@@ -236,7 +236,7 @@ const TossScreen = ({ route, navigation }) => {
               onPress={() => setTossWinnerId(match.teamB?._id)}
             >
               {match.teamB?.logo ? (
-                <Image source={{ uri: getImageUrl(match.teamB.logo) }} style={styles.teamLogoFull} resizeMode="cover" />
+                <AppImage source={{ uri: getImageUrl(match.teamB.logo) }} style={styles.teamLogoFull} resizeMode="cover" />
               ) : (
                 <View style={styles.logoPlaceholder}>
                   <Text style={styles.logoPlaceholderText}>
@@ -269,7 +269,7 @@ const TossScreen = ({ route, navigation }) => {
                   onPress={() => setTossDecision('bat')}
                   activeOpacity={0.85}
                 >
-                  <Image source={IMG_BAT} style={styles.decisionImage} resizeMode="cover" />
+                  <AppImage source={IMG_BAT} style={styles.decisionImage} resizeMode="cover" />
                   <View style={styles.decisionLabelBar}>
                     <Text style={[styles.decisionText, tossDecision === 'bat' && styles.decisionTextSelected]}>
                       Bat First
@@ -287,7 +287,7 @@ const TossScreen = ({ route, navigation }) => {
                   onPress={() => setTossDecision('bowl')}
                   activeOpacity={0.85}
                 >
-                  <Image source={IMG_BOWL} style={styles.decisionImage} resizeMode="cover" />
+                  <AppImage source={IMG_BOWL} style={styles.decisionImage} resizeMode="cover" />
                   <View style={styles.decisionLabelBar}>
                     <Text style={[styles.decisionText, tossDecision === 'bowl' && styles.decisionTextSelected]}>
                       Bowl First

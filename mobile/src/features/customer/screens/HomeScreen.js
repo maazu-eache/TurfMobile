@@ -5,6 +5,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Image, FlatList, Animated, Dimensions, Modal, TouchableWithoutFeedback, RefreshControl, Alert, Platform, StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
@@ -214,25 +215,24 @@ const HomeScreen = ({ navigation }) => {
     }
   };
 
+  const resolvedCity = myProfile?.locationObj?.name || myProfile?.city || myProfile?.location || user?.locationObj?.name || user?.city || '';
+  const resolvedLat = myProfile?.locationObj?.latitude || myProfile?.latitude || user?.locationObj?.latitude || user?.latitude;
+  const resolvedLng = myProfile?.locationObj?.longitude || myProfile?.longitude || user?.locationObj?.longitude || user?.longitude;
+
   useEffect(() => {
-    const city = myProfile?.locationObj?.name || myProfile?.city || myProfile?.location || user?.city || '';
-    const lat = myProfile?.locationObj?.latitude || user?.latitude;
-    const lng = myProfile?.locationObj?.longitude || user?.longitude;
     if (!isAuthenticated) {
       dispatch(fetchTurfs({ limit: 8, sort: '-rating' }));
+    } else {
+      fetchNearPlayers(resolvedCity, resolvedLat, resolvedLng);
     }
     fetchPlatformSettings();
-    fetchLiveMatches(city, lat, lng);
-  }, [dispatch, isAuthenticated, user?.city, user?.latitude, user?.longitude, myProfile]);
+    fetchLiveMatches(resolvedCity, resolvedLat, resolvedLng);
+  }, [dispatch, isAuthenticated, resolvedCity, resolvedLat, resolvedLng]);
 
   useFocusEffect(
     React.useCallback(() => {
       StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
-      const city = myProfile?.locationObj?.name || myProfile?.city || myProfile?.location || user?.city || '';
-      const lat = myProfile?.locationObj?.latitude || user?.latitude;
-      const lng = myProfile?.locationObj?.longitude || user?.longitude;
-
-      fetchLiveMatches(city, lat, lng);
+      fetchLiveMatches(resolvedCity, resolvedLat, resolvedLng);
 
       if (!isAuthenticated) return;
       fetchDashboardStats();
@@ -244,12 +244,12 @@ const HomeScreen = ({ navigation }) => {
           fanList: !!p?.career?.fanSupportUnlocked,
         });
       }).catch(() => {});
-      fetchNearPlayers(city, lat, lng);
+      fetchNearPlayers(resolvedCity, resolvedLat, resolvedLng);
       const tp = { limit: 8, sort: '-rating' };
-      if (lat && lng) { tp.lat = lat; tp.lng = lng; tp.radius = 50; }
-      else if (city) { tp.city = city; }
+      if (resolvedLat && resolvedLng) { tp.lat = resolvedLat; tp.lng = resolvedLng; tp.radius = 50; }
+      else if (resolvedCity) { tp.city = resolvedCity; }
       dispatch(fetchTurfs(tp));
-    }, [dispatch, isAuthenticated, user?._id, user?.city, user?.latitude, user?.longitude, isDark])
+    }, [dispatch, isAuthenticated, user?._id, resolvedCity, resolvedLat, resolvedLng, isDark])
   );
 
   const onRefresh = async () => {
@@ -421,7 +421,7 @@ const HomeScreen = ({ navigation }) => {
             <TouchableOpacity onPress={() => authGuard(() => navigation.navigate('Profile'))} activeOpacity={0.85}>
               <LinearGradient colors={Colors.gradients?.primary || ['#FFCC00', '#E6B800']} style={styles.headerAvatar}>
                 {(myProfile?.photo || user?.photo)
-                  ? <Image source={{ uri: getImageUrl(myProfile?.photo || user?.photo) || 'https://via.placeholder.com/150' }} style={StyleSheet.absoluteFill} borderRadius={19} />
+                  ? <AppImage source={{ uri: getImageUrl(myProfile?.photo || user?.photo) || 'https://via.placeholder.com/150' }} style={StyleSheet.absoluteFill} borderRadius={19} />
                   : user?.name
                     ? <Text style={styles.headerAvatarTxt}>{user.name.charAt(0).toUpperCase()}</Text>
                     : <Icon name="account" size={20} color="#000" />
@@ -532,7 +532,7 @@ const HomeScreen = ({ navigation }) => {
                       <View style={styles.liveTeamRow}>
                         <View style={styles.liveAvatarCircle}>
                           {teamAImg
-                            ? <Image source={{ uri: teamAImg }} style={styles.liveAvatarImg} />
+                            ? <AppImage source={{ uri: teamAImg }} style={styles.liveAvatarImg} />
                             : <Text style={styles.liveAvatarLetter}>{teamA[0]?.toUpperCase() || '?'}</Text>
                           }
                         </View>
@@ -550,7 +550,7 @@ const HomeScreen = ({ navigation }) => {
                       <View style={styles.liveTeamRow}>
                         <View style={styles.liveAvatarCircle}>
                           {teamBImg
-                            ? <Image source={{ uri: teamBImg }} style={styles.liveAvatarImg} />
+                            ? <AppImage source={{ uri: teamBImg }} style={styles.liveAvatarImg} />
                             : <Text style={styles.liveAvatarLetter}>{teamB[0]?.toUpperCase() || '?'}</Text>
                           }
                         </View>
@@ -764,7 +764,7 @@ const HomeScreen = ({ navigation }) => {
                   <View>
                     <LinearGradient colors={Colors.gradients?.primary || ['#FFCC00', '#E6B800']} style={styles.sidebarAvatar}>
                       {(myProfile?.photo || user?.photo)
-                        ? <Image source={{ uri: getImageUrl(myProfile?.photo || user?.photo) || 'https://via.placeholder.com/150' }} style={StyleSheet.absoluteFill} borderRadius={28} />
+                        ? <AppImage source={{ uri: getImageUrl(myProfile?.photo || user?.photo) || 'https://via.placeholder.com/150' }} style={StyleSheet.absoluteFill} borderRadius={28} />
                         : user?.name
                           ? <Text style={styles.sidebarAvatarTxt}>{user.name.charAt(0).toUpperCase()}</Text>
                           : <Icon name="account" size={28} color="#000" />

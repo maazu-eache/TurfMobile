@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Image, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Platform } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -61,7 +62,7 @@ const TournamentListScreen = ({ navigation }) => {
       style={styles.card} 
       onPress={() => navigation.navigate('TournamentDetail', { tournamentId: item._id })}
     >
-      <Image 
+      <AppImage 
         source={item.banner ? { uri: item.banner.replace('localhost', '192.168.1.5') } : TOURNAMENT_FALLBACK} 
         style={styles.cardBanner} 
         blurRadius={item.banner ? 0 : 3}

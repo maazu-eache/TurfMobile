@@ -6,9 +6,9 @@ import { View,
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -52,7 +52,7 @@ const OwnerReviewsScreen = ({ navigation }) => {
       </View>
       
       <View style={styles.userRow}>
-        <Image source={{ uri: getImageUrl(item.user?.photo) }} style={styles.avatar} />
+        <AppImage source={{ uri: getImageUrl(item.user?.photo) }} style={styles.avatar} />
         <Text style={styles.userName}>{item.user?.name || 'Customer'}</Text>
       </View>
 

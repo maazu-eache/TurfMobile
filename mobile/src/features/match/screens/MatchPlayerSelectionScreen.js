@@ -14,12 +14,12 @@ import {
   ScrollView,
   Modal,
   TextInput,
-  Image,
   Alert,
   FlatList,
   RefreshControl,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
@@ -636,7 +636,7 @@ const MatchPlayerSelectionScreen = () => {
           )}
           {selectedPlayer ? (
             photoUrl ? (
-              <Image
+              <AppImage
                 key="photo"
                 source={{ uri: getImageUrl(photoUrl) }}
                 style={styles.selectionCardImage}
@@ -952,7 +952,7 @@ const MatchPlayerSelectionScreen = () => {
                       >
                         <View style={styles.avatarPlaceholderSm}>
                           {(p.photo || p.userId?.photo || p.avatar) ? (
-                            <Image
+                            <AppImage
                               source={{ uri: getImageUrl(p.photo || p.userId?.photo || p.avatar) }}
                               style={{ width: '100%', height: '100%', borderRadius: 21 }}
                               resizeMode="cover"
@@ -1407,7 +1407,7 @@ const MatchPlayerSelectionScreen = () => {
                       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.border }}>
                         {/* Avatar */}
                         {photo ? (
-                          <Image source={{ uri: getImageUrl(photo) }} style={{ width: 44, height: 44, borderRadius: 22, marginRight: 12 }} />
+                          <AppImage source={{ uri: getImageUrl(photo) }} style={{ width: 44, height: 44, borderRadius: 22, marginRight: 12 }} />
                         ) : (
                           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primaryAlpha20, justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
                             <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 18 }}>{name.charAt(0).toUpperCase()}</Text>

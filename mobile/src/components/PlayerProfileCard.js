@@ -3,12 +3,12 @@ import {
   View,
   Text,
   StyleSheet,
-  Image,
   Animated,
   TouchableWithoutFeedback,
   Dimensions,
   Platform,
 } from 'react-native';
+import AppImage from './AppImage';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import VerifiedBadge from './VerifiedBadge';
@@ -125,7 +125,7 @@ const PlayerProfileCard = ({
           <View style={styles.mainBody}>
             {/* Left Portrait */}
             <View style={styles.portraitWrap}>
-              <Image
+              <AppImage
                 source={typeof image === 'string' ? { uri: image } : image}
                 style={[styles.portraitImg, isGold && styles.portraitImgGold]}
                 resizeMode="cover"

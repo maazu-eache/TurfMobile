@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Modal, Platform } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector, useDispatch } from 'react-redux';
 import { Colors, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -98,7 +99,7 @@ const BookingDetailScreen = ({ navigation, route }) => {
         
         {/* Header Image section */}
         <View style={styles.imageContainer}>
-          <Image source={{ uri: imageUrl }} style={styles.headerImage} />
+          <AppImage source={{ uri: imageUrl }} style={styles.headerImage} />
           <View style={styles.overlay} />
           
           <View style={[styles.headerButtons, { top: safeTop + 8 }]}>

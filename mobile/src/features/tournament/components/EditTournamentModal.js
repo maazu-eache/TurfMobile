@@ -9,8 +9,8 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Image
-} from 'react-native';
+  } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -476,7 +476,7 @@ const EditTournamentModal = ({ visible, onClose, tournament, auctionDetails, onR
             </View>
             <View style={styles.bannerWrapper}>
               {bannerUri ? (
-                <Image source={{ uri: bannerUri }} style={styles.bannerImage} resizeMode="cover" />
+                <AppImage source={{ uri: bannerUri }} style={styles.bannerImage} resizeMode="cover" />
               ) : (
                 <View style={styles.bannerPlaceholder}>
                   <Icon name="image" size={36} color={colors.textTertiary} />

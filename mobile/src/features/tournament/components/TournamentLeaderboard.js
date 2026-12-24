@@ -5,12 +5,12 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   TouchableOpacity,
   Modal,
   Pressable,
   Dimensions
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -188,7 +188,7 @@ const TournamentLeaderboard = ({ tournament, onShare }) => {
             >
               <View style={[styles.podiumAvatarWrap, { borderColor: rankColor }]}>
                 {photoUrl && getPhotoUrl(photoUrl) ? (
-                  <Image source={{ uri: getPhotoUrl(photoUrl) }} style={styles.podiumAvatar} />
+                  <AppImage source={{ uri: getPhotoUrl(photoUrl) }} style={styles.podiumAvatar} />
                 ) : (
                   <View style={[styles.podiumAvatar, { backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' }]}>
                     <Text style={[styles.podiumAvatarLetter, { color: rankColor }]}>
@@ -246,7 +246,7 @@ const TournamentLeaderboard = ({ tournament, onShare }) => {
         >
           <Text style={styles.listRank}>#{realIdx + 1}</Text>
           {photoUrl && getPhotoUrl(photoUrl) ? (
-            <Image source={{ uri: getPhotoUrl(photoUrl) }} style={styles.listAvatar} />
+            <AppImage source={{ uri: getPhotoUrl(photoUrl) }} style={styles.listAvatar} />
           ) : (
             <View style={[styles.listAvatar, styles.listAvatarFallback]}>
               <Text style={styles.listAvatarLetter}>{(player.name || 'U').charAt(0).toUpperCase()}</Text>
@@ -355,7 +355,7 @@ const TournamentLeaderboard = ({ tournament, onShare }) => {
             {/* Full-width cover image */}
             <View style={styles.coverImageContainer}>
               {previewPlayer?.photoUrl && getPhotoUrl(previewPlayer.photoUrl) ? (
-                <Image
+                <AppImage
                   source={{ uri: getPhotoUrl(previewPlayer.photoUrl) }}
                   style={styles.coverImage}
                   resizeMode="cover"

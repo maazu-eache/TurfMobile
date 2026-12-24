@@ -13,7 +13,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  Image,
   ScrollView,
   Animated,
   Dimensions,
@@ -25,6 +24,7 @@ import {
   KeyboardAvoidingView,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import QRCode from 'react-native-qrcode-svg';
 import { captureRef } from 'react-native-view-shot';
@@ -1586,7 +1586,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
             >
               <View style={styles.playerAvatarWrap}>
                 {photo
-                  ? <Image source={{ uri: getImageUrl(photo) }} style={styles.playerAvatar} />
+                  ? <AppImage source={{ uri: getImageUrl(photo) }} style={styles.playerAvatar} />
                   : (
                     <View style={[styles.playerAvatarFb, isMe && styles.playerAvatarFbMe]}>
                       <Text style={styles.playerAvatarLetter}>{p.name?.[0]?.toUpperCase() || '?'}</Text>
@@ -1729,7 +1729,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                 <View style={styles.matchRowTop}>
                   <View style={styles.opponentLogoWrap}>
                     {m.opponent?.logo
-                      ? <Image source={{ uri: getImageUrl(m.opponent.logo) }} style={styles.opponentLogo} />
+                      ? <AppImage source={{ uri: getImageUrl(m.opponent.logo) }} style={styles.opponentLogo} />
                       : <View style={styles.opponentLogoFb}><Text style={styles.opponentLogoLetter}>{m.opponent?.name?.[0] || '?'}</Text></View>
                     }
                   </View>
@@ -2090,7 +2090,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                       </Text>
                       <View style={stS.lbAvatar}>
                         {photo
-                          ? <Image source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
+                          ? <AppImage source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
                           : <View style={styles.lbAvatarFb}><Text style={styles.lbAvatarLetter}>{p.player?.name?.[0] || '?'}</Text></View>
                         }
                       </View>
@@ -2131,7 +2131,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                       </Text>
                       <View style={stS.lbAvatar}>
                         {photo
-                          ? <Image source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
+                          ? <AppImage source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
                           : <View style={styles.lbAvatarFb}><Text style={styles.lbAvatarLetter}>{p.player?.name?.[0] || '?'}</Text></View>
                         }
                       </View>
@@ -2224,7 +2224,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                   <View key={h.opponent?._id?.toString() || idx} style={[stS.h2hRow, idx === h2h.length - 1 && { borderBottomWidth: 0 }]}>
                     <View style={stS.h2hOpponent}>
                       {h.opponent?.logo
-                        ? <Image source={{ uri: getImageUrl(h.opponent.logo) }} style={stS.h2hLogo} />
+                        ? <AppImage source={{ uri: getImageUrl(h.opponent.logo) }} style={stS.h2hLogo} />
                         : <View style={stS.h2hLogoFb}><Text style={stS.h2hLogoLetter}>{h.opponent?.name?.[0] || '?'}</Text></View>
                       }
                       <Text style={stS.h2hName} numberOfLines={1}>{h.opponent?.name || '?'}</Text>
@@ -2299,7 +2299,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                   </View>
                   <View style={styles.lbAvatar}>
                     {photo
-                      ? <Image source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
+                      ? <AppImage source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
                       : <View style={styles.lbAvatarFb}><Text style={styles.lbAvatarLetter}>{p.player?.name?.[0] || '?'}</Text></View>
                     }
                   </View>
@@ -2340,7 +2340,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                   </View>
                   <View style={styles.lbAvatar}>
                     {photo
-                      ? <Image source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
+                      ? <AppImage source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
                       : <View style={styles.lbAvatarFb}><Text style={styles.lbAvatarLetter}>{p.player?.name?.[0] || '?'}</Text></View>
                     }
                   </View>
@@ -2381,7 +2381,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                   </View>
                   <View style={styles.lbAvatar}>
                     {photo
-                      ? <Image source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
+                      ? <AppImage source={{ uri: getImageUrl(photo) }} style={styles.lbAvatarImg} />
                       : <View style={styles.lbAvatarFb}><Text style={styles.lbAvatarLetter}>{p.player?.name?.[0] || '?'}</Text></View>
                     }
                   </View>
@@ -2529,7 +2529,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                 >
                   <View style={stS.contribAvatarWrap}>
                     {photo ? (
-                      <Image source={{ uri: getImageUrl(photo) }} style={stS.contribAvatarImg} />
+                      <AppImage source={{ uri: getImageUrl(photo) }} style={stS.contribAvatarImg} />
                     ) : (
                       <View style={stS.contribAvatarFb}>
                         <Text style={stS.contribAvatarLetter}>{item.name?.[0] || '?'}</Text>
@@ -2830,7 +2830,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
         <View style={styles.teamIdentity}>
           <View style={styles.teamLogoWrap}>
             {team?.logo
-              ? <Image source={{ uri: getImageUrl(team.logo) }} style={styles.teamLogo} />
+              ? <AppImage source={{ uri: getImageUrl(team.logo) }} style={styles.teamLogo} />
               : (
                 <LinearGradient colors={[colors.primaryAlpha20, colors.primaryAlpha10]} style={styles.teamLogoFb}>
                   <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 32 }}>
@@ -2987,7 +2987,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
                   <View style={styles.foundPlayerCard}>
                     <View style={styles.foundPlayerAvatarContainer}>
                       {lookedUpPlayer.photo ? (
-                        <Image
+                        <AppImage
                           source={{ uri: getImageUrl(lookedUpPlayer.photo) }}
                           style={styles.foundPlayerAvatarImg}
                         />
@@ -3108,9 +3108,9 @@ const TeamDetailScreen = ({ navigation, route }) => {
 
             <TouchableOpacity style={styles.logoPickerBtn} onPress={handlePickLogo}>
               {editLogo
-                ? <Image source={{ uri: editLogo.uri }} style={styles.logoPickerImg} />
+                ? <AppImage source={{ uri: editLogo.uri }} style={styles.logoPickerImg} />
                 : team?.logo
-                  ? <Image source={{ uri: getImageUrl(team.logo) }} style={styles.logoPickerImg} />
+                  ? <AppImage source={{ uri: getImageUrl(team.logo) }} style={styles.logoPickerImg} />
                   : <View style={styles.logoPickerFb}><Icon name="camera" size={24} color={colors.primary} /></View>
               }
               <View style={styles.logoPickerOverlay}><Icon name="camera-plus" size={14} color="#fff" /></View>
@@ -3250,7 +3250,7 @@ const TeamDetailScreen = ({ navigation, route }) => {
             <View style={styles.qrHeader}>
               <View style={styles.qrLogoWrap}>
                 {team?.logo ? (
-                  <Image source={{ uri: getImageUrl(team.logo) }} style={styles.qrLogo} />
+                  <AppImage source={{ uri: getImageUrl(team.logo) }} style={styles.qrLogo} />
                 ) : (
                   <View style={[styles.qrLogoFb, { backgroundColor: colors.primaryAlpha10 }]}>
                     <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 20 }}>

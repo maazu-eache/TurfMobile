@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Animated, TouchableOpacity, Text, StyleSheet, Image } from 'react-native';
+import { View, Animated, TouchableOpacity, Text, StyleSheet, } from 'react-native';
+import AppImage from '../components/AppImage';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -139,7 +140,7 @@ const TabItem = ({ route, isFocused, onPress, onLongPress, colors, isDark, inset
               },
             ]}
           >
-            <Image
+            <AppImage
               source={{ uri: avatarUrl }}
               style={tabStyles.avatarImg}
               resizeMode="cover"

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, Image, ScrollView, Animated, Dimensions, Platform, Switch, RefreshControl, KeyboardAvoidingView } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import FinanceView from './FinanceView';
 import SupportAdminView from './SupportAdminView';
@@ -864,7 +865,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                 subtitle: item.email || (item.role ? item.role.toUpperCase() : '')
               })}
             >
-              <Image source={{ uri: getImageUrl(photo) }} style={styles.userAvatarImage} />
+              <AppImage source={{ uri: getImageUrl(photo) }} style={styles.userAvatarImage} />
               {/* <View style={styles.avatarZoomBadge}>
                 <Icon name="magnify-plus" size={10} color="#FFF" />
               </View> */}
@@ -1069,7 +1070,7 @@ const AdminDashboardScreen = ({ navigation }) => {
         {/* ── Cover image or placeholder ── */}
         {item.coverImage ? (
           <View style={styles.turfCoverWrap}>
-            <Image
+            <AppImage
               source={{ uri: item.coverImage }}
               style={styles.turfCoverImage}
               resizeMode="cover"
@@ -2199,7 +2200,7 @@ const AdminDashboardScreen = ({ navigation }) => {
             <View style={[styles.card, { marginHorizontal: Spacing.md, marginBottom: Spacing.sm, padding: Spacing.md, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
               <View style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: Colors.primaryAlpha20 || 'rgba(255,204,0,0.2)', alignItems: 'center', justifyContent: 'center' }}>
                 {item.user?.photo ? (
-                  <Image source={{ uri: getImageUrl(item.user.photo) }} style={{ width: '100%', height: '100%' }} />
+                  <AppImage source={{ uri: getImageUrl(item.user.photo) }} style={{ width: '100%', height: '100%' }} />
                 ) : (
                   <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
                     {(item.user?.name || 'P').slice(0, 2).toUpperCase()}
@@ -2514,7 +2515,7 @@ const AdminDashboardScreen = ({ navigation }) => {
             <Text style={[styles.inputLabel, { marginBottom: Spacing.lg }]}>Turf: {selectedVerificationPayment?.turfName}</Text>
             
             {selectedVerificationPayment?.proof ? (
-              <Image source={{ uri: getImageUrl(selectedVerificationPayment.proof) }} style={{ width: '100%', height: 300, borderRadius: BorderRadius.md, backgroundColor: '#000', marginBottom: Spacing.lg }} resizeMode="contain" />
+              <AppImage source={{ uri: getImageUrl(selectedVerificationPayment.proof) }} style={{ width: '100%', height: 300, borderRadius: BorderRadius.md, backgroundColor: '#000', marginBottom: Spacing.lg }} resizeMode="contain" />
             ) : (
               <View style={{ width: '100%', height: 200, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.surface, borderRadius: BorderRadius.md, marginBottom: Spacing.lg }}>
                 <Text style={{ color: Colors.textTertiary }}>No screenshot available</Text>
@@ -3261,7 +3262,7 @@ const AdminDashboardScreen = ({ navigation }) => {
             </View>
             <View style={styles.imageViewerBody}>
               {selectedImageModal?.url ? (
-                <Image
+                <AppImage
                   source={{ uri: selectedImageModal.url }}
                   style={styles.imageViewerLarge}
                   resizeMode="contain"

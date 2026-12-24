@@ -10,7 +10,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  Image,
   Alert,
   TextInput,
   Modal,
@@ -18,6 +17,7 @@ import {
   RefreshControl,
   ScrollView
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -361,7 +361,7 @@ const SquadSelectionScreen = () => {
             <TouchableOpacity style={styles.playerItemRow} onPress={() => togglePlayerXI(p._id)}>
               <View style={styles.playerAvatar}>
                 {p.photo || p.userId?.photo ? (
-                  <Image source={{ uri: getImageUrl(p.photo || p.userId?.photo) }} style={{ width: '100%', height: '100%' }} />
+                  <AppImage source={{ uri: getImageUrl(p.photo || p.userId?.photo) }} style={{ width: '100%', height: '100%' }} />
                 ) : (
                   <Text style={styles.avatarText}>{p.name?.charAt(0).toUpperCase()}</Text>
                 )}
@@ -453,7 +453,7 @@ const SquadSelectionScreen = () => {
                     <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, padding: 10, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: colors.borderLight }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         {p.photo ? (
-                          <Image source={{ uri: getImageUrl(p.photo) }} style={{ width: 32, height: 32, borderRadius: 16, marginRight: 10 }} />
+                          <AppImage source={{ uri: getImageUrl(p.photo) }} style={{ width: 32, height: 32, borderRadius: 16, marginRight: 10 }} />
                         ) : (
                           <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primaryAlpha20, justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
                             <Text style={{ color: colors.primary, fontSize: 12, fontFamily: Typography.fontFamily.bold }}>{p.name.charAt(0).toUpperCase()}</Text>

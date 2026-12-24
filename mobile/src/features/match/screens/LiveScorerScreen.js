@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Image, ImageBackground, FlatList, BackHandler, Share, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Background, FlatList, BackHandler, Share, Platform } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useIsFocused } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -2650,7 +2651,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.border }}>
                         {/* Avatar */}
                         {photo ? (
-                          <Image source={{ uri: getImageUrl(photo) }} style={{ width: 44, height: 44, borderRadius: 22, marginRight: 12 }} />
+                          <AppImage source={{ uri: getImageUrl(photo) }} style={{ width: 44, height: 44, borderRadius: 22, marginRight: 12 }} />
                         ) : (
                           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primaryAlpha20, justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
                             <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 18 }}>{name.charAt(0).toUpperCase()}</Text>
@@ -2918,7 +2919,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                       onPress={() => handleWicketSelect(type)}
                     >
                       {meta.image
-                        ? <Image source={meta.image} style={{ width: 44, height: 44, tintColor: wicketColor }} resizeMode="contain" />
+                        ? <AppImage source={meta.image} style={{ width: 44, height: 44, tintColor: wicketColor }} resizeMode="contain" />
                         : <Icon name={meta.icon} size={38} color={wicketColor} />
                       }
                       <Text style={[styles.bsBtnText, { fontSize: 10, textAlign: 'center', color: wicketColor, fontFamily: Typography.fontFamily.bold }]}>{meta.label.toUpperCase()}</Text>
@@ -2986,7 +2987,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                           }}
                         >
                           {photo ? (
-                            <Image source={{ uri: getImageUrl(photo) }} style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }} />
+                            <AppImage source={{ uri: getImageUrl(photo) }} style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }} />
                           ) : (
                             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
                               <Text style={{ color: '#000', fontWeight: 'bold' }}>{item.name.charAt(0).toUpperCase()}</Text>
@@ -3021,7 +3022,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                               onPress={() => setDismissedBatter(b._id)}
                             >
                               {(b.photo || b.userId?.photo || b.avatar) ? (
-                                <Image source={{ uri: getImageUrl(b.photo || b.userId?.photo || b.avatar) }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} resizeMode="cover" />
+                                <AppImage source={{ uri: getImageUrl(b.photo || b.userId?.photo || b.avatar) }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} resizeMode="cover" />
                               ) : (
                                 <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: dismissedBatter === b._id ? '#000' : colors.primary, justifyContent: 'center', alignItems: 'center', marginRight: 8 }}>
                                   <Text style={{ color: dismissedBatter === b._id ? colors.primary : '#000', fontWeight: 'bold' }}>{b.name.charAt(0).toUpperCase()}</Text>
@@ -3053,7 +3054,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                             >
                               {selected ? (
                                 selected.photo ? (
-                                  <Image source={{ uri: getImageUrl(selected.photo) }} style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }} />
+                                  <AppImage source={{ uri: getImageUrl(selected.photo) }} style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }} />
                                 ) : (
                                   <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
                                     <Text style={{ color: '#000', fontWeight: 'bold' }}>{selected.name.charAt(0).toUpperCase()}</Text>
@@ -3094,7 +3095,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                             >
                               {selected ? (
                                 selected.photo ? (
-                                  <Image source={{ uri: getImageUrl(selected.photo) }} style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }} />
+                                  <AppImage source={{ uri: getImageUrl(selected.photo) }} style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }} />
                                 ) : (
                                   <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
                                     <Text style={{ color: '#000', fontWeight: 'bold' }}>{selected.name.charAt(0).toUpperCase()}</Text>
@@ -4107,7 +4108,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                   onPress={() => handleSelectStrike(striker?._id || striker)}
                 >
                   {striker?.photo ? (
-                    <Image key="strike-photo-1" source={{ uri: getImageUrl(striker.photo) }} style={{ width: 70, height: 70, borderRadius: 35, marginBottom: 12 }} />
+                    <AppImage key="strike-photo-1" source={{ uri: getImageUrl(striker.photo) }} style={{ width: 70, height: 70, borderRadius: 35, marginBottom: 12 }} />
                   ) : (
                     <View key="strike-avatar-1" style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', marginBottom: 12 }}>
                       <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 24 }}>{striker?.name?.charAt(0)?.toUpperCase()}</Text>
@@ -4121,7 +4122,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                   onPress={() => handleSelectStrike(nonStriker?._id || nonStriker)}
                 >
                   {nonStriker?.photo ? (
-                    <Image key="strike-photo-2" source={{ uri: getImageUrl(nonStriker.photo) }} style={{ width: 70, height: 70, borderRadius: 35, marginBottom: 12 }} />
+                    <AppImage key="strike-photo-2" source={{ uri: getImageUrl(nonStriker.photo) }} style={{ width: 70, height: 70, borderRadius: 35, marginBottom: 12 }} />
                   ) : (
                     <View key="strike-avatar-2" style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center', marginBottom: 12 }}>
                       <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 24 }}>{nonStriker?.name?.charAt(0)?.toUpperCase()}</Text>

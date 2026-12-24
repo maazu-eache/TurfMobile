@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Platform, StatusBar } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSelector, useDispatch } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
@@ -57,7 +58,7 @@ const TurfListScreen = ({ navigation }) => {
     return (
       <View style={styles.card}>
         <View style={styles.cardTopRow}>
-          <Image 
+          <AppImage 
             source={{ uri: getImageUrl(item.coverImage) }} 
             style={styles.coverImage} 
           />

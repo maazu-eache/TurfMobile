@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, Platform, StatusBar, Image, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, Platform, StatusBar, RefreshControl } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import api, { getImageUrl } from '../../../api/axios';
@@ -56,7 +57,7 @@ const OwnerCustomersScreen = ({ navigation }) => {
     <View style={styles.customerCard}>
       <View style={styles.customerAvatar}>
         {item.photo ? (
-          <Image
+          <AppImage
             source={{ uri: getImageUrl(item.photo) }}
             style={styles.avatarImage}
             resizeMode="cover"

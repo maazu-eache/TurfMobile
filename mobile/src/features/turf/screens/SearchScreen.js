@@ -15,7 +15,6 @@ import {
   TextInput,
   FlatList,
   TouchableOpacity,
-  Image,
   Modal,
   ScrollView,
   Animated,
@@ -24,6 +23,7 @@ import {
   Platform,
   Linking
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from '../../../components/SolidGradient';
@@ -120,7 +120,7 @@ const StatChip = ({ icon, label, primary }) => (
 const TeamBlock = ({ logo, name, right }) => (
   <View style={[styles.teamBlock, right && { alignItems: 'flex-end' }]}>
     {logo
-      ? <Image source={{ uri: logo }} style={styles.teamLogo} />
+      ? <AppImage source={{ uri: logo }} style={styles.teamLogo} />
       : <View style={styles.teamLogoFb}><Text style={styles.teamLogoLetter}>{name?.[0]}</Text></View>
     }
     <Text style={styles.teamName} numberOfLines={2}>{name}</Text>
@@ -456,7 +456,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
     return (
       <TouchableOpacity style={styles.listCard} onPress={() => navigation.navigate('TurfDetail', { id: item._id })} activeOpacity={0.9}>
         <View style={styles.listCardImgWrap}>
-          <Image source={{ uri: getImageUrl(item.coverImage) }} style={styles.listCardImg} />
+          <AppImage source={{ uri: getImageUrl(item.coverImage) }} style={styles.listCardImg} />
           <TouchableOpacity
             style={[styles.favBtnCompact, isFav && styles.favBtnActiveCompact]}
             onPress={async () => {
@@ -529,7 +529,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
     return (
       <TouchableOpacity style={styles.playerCard} onPress={() => navigation.navigate('PlayerDetail', { id: item._id })} activeOpacity={0.9}>
         {photo
-          ? <Image source={{ uri: getImageUrl(photo) }} style={styles.avatar} />
+          ? <AppImage source={{ uri: getImageUrl(photo) }} style={styles.avatar} />
           : (
             <View style={styles.avatarFallback}>
               <Text style={styles.avatarLetter}>{item.name?.[0]?.toUpperCase() || '?'}</Text>
@@ -610,7 +610,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
           <View style={styles.matchTeamRow}>
             <View style={styles.matchTeamInfo}>
               {firstTeam?.logo ? (
-                <Image 
+                <AppImage 
                   source={{ uri: getImageUrl(firstTeam.logo) }} 
                   style={styles.matchTeamLogoSmall}
                   resizeMode="cover"
@@ -650,7 +650,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
           <View style={styles.matchTeamRow}>
             <View style={styles.matchTeamInfo}>
               {secondTeam?.logo ? (
-                <Image 
+                <AppImage 
                   source={{ uri: getImageUrl(secondTeam.logo) }} 
                   style={styles.matchTeamLogoSmall}
                   resizeMode="cover"
@@ -713,7 +713,7 @@ const SortChip = ({ label, icon, active, onPress }) => (
     return (
       <TouchableOpacity style={styles.tCard} onPress={() => navigation.navigate('TournamentDetail', { tournamentId: item._id })} activeOpacity={0.92}>
         <View style={styles.tBannerWrap}>
-          <Image
+          <AppImage
             source={item.banner ? { uri: getImageUrl(item.banner) } : TOURNAMENT_FALLBACK}
             style={styles.tBanner}
             resizeMode="cover"

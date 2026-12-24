@@ -13,6 +13,7 @@ import {
   RefreshControl,
   Share
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -330,7 +331,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
             <View style={styles.soldStampCard}>
               <View style={styles.soldPhotoWrap}>
                 {lastSold.player?.photo ? (
-                  <Image source={{ uri: getImageUrl(lastSold.player.photo) }} style={styles.soldPlayerPhoto} />
+                  <AppImage source={{ uri: getImageUrl(lastSold.player.photo) }} style={styles.soldPlayerPhoto} />
                 ) : (
                   <View style={[styles.soldPlayerPhoto, { backgroundColor: '#1a1a2e', justifyContent: 'center', alignItems: 'center' }]}>
                     <Icon name="account" size={60} color="#555" />
@@ -356,7 +357,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
               <View style={styles.soldTeamPriceRow}>
                 <View style={styles.soldTeamBox}>
                   {lastSold.team?.logo ? (
-                    <Image source={{ uri: getImageUrl(lastSold.team.logo) }} style={styles.soldTeamLogo} />
+                    <AppImage source={{ uri: getImageUrl(lastSold.team.logo) }} style={styles.soldTeamLogo} />
                   ) : (
                     <View style={[styles.soldTeamLogo, { backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' }]}>
                       <Icon name="shield-crown" size={20} color={colors.primary} />
@@ -379,7 +380,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
               {/* Large Image Frame */}
               <View style={styles.playerHeroPhotoWrap}>
                 {(currentPlayer?.photo || currentPlayer?.player?.photo) ? (
-                  <Image source={{ uri: getImageUrl(currentPlayer.photo || currentPlayer.player?.photo) }} style={styles.playerHeroImage} />
+                  <AppImage source={{ uri: getImageUrl(currentPlayer.photo || currentPlayer.player?.photo) }} style={styles.playerHeroImage} />
                 ) : (
                   <View style={styles.playerHeroPlaceholder}>
                     <Icon name="account-star" size={54} color={colors.textTertiary} />
@@ -433,7 +434,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
                     <>
                       <View style={styles.leadingTeamLeft}>
                         {currentHighestTeam.logo ? (
-                          <Image source={{ uri: getImageUrl(currentHighestTeam.logo) }} style={styles.leadingTeamLogo} />
+                          <AppImage source={{ uri: getImageUrl(currentHighestTeam.logo) }} style={styles.leadingTeamLogo} />
                         ) : (
                           <View style={styles.leadingTeamLogoPlaceholder}>
                             <Icon name="shield-crown" size={16} color="#FFD700" />
@@ -635,7 +636,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
                   </View>
                   <View style={styles.starBannerBody}>
                     {(starPlayer.photo || starPlayer.player?.photo) ? (
-                      <Image source={{ uri: getImageUrl(starPlayer.photo || starPlayer.player?.photo) }} style={styles.starAvatar} />
+                      <AppImage source={{ uri: getImageUrl(starPlayer.photo || starPlayer.player?.photo) }} style={styles.starAvatar} />
                     ) : (
                       <View style={[styles.starAvatar, { backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' }]}>
                         <Icon name="account" size={20} color={isDark ? '#FFD700' : '#D97706'} />
@@ -698,7 +699,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
                       >
                         <Text style={styles.teamRank}>#{index + 1}</Text>
                         {t.logo ? (
-                          <Image source={{ uri: getImageUrl(t.logo) }} style={styles.teamLogo} />
+                          <AppImage source={{ uri: getImageUrl(t.logo) }} style={styles.teamLogo} />
                         ) : (
                           <View style={styles.teamLogoPlaceholder}>
                             <Icon name="shield-crown-outline" size={22} color={isLeading ? '#FFD700' : colors.primary} />
@@ -758,7 +759,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
                                 <View key={`${p._id || 'squad'}-${idx}`} style={styles.squadPlayerRow}>
                                   <Text style={styles.squadIdx}>{idx + 1}</Text>
                                   {(p.photo || p.player?.photo) ? (
-                                    <Image source={{ uri: getImageUrl(p.photo || p.player?.photo) }} style={styles.squadPlayerAvatar} />
+                                    <AppImage source={{ uri: getImageUrl(p.photo || p.player?.photo) }} style={styles.squadPlayerAvatar} />
                                   ) : (
                                     <View style={styles.squadPlayerAvatarPlaceholder}>
                                       <Icon name="account" size={14} color={colors.textTertiary} />
@@ -893,7 +894,7 @@ const AuctionLivePublicScreen = ({ route, navigation }) => {
                     <View key={`${item._id || 'player'}-${idx}`} style={[styles.auctionPlayerRow, isLive && styles.auctionPlayerRowLive]}>
                       <Text style={styles.auctionPlayerIdx}>{idx + 1}</Text>
                       {item.photo ? (
-                        <Image
+                        <AppImage
                           source={{ uri: getImageUrl(item.photo) }}
                           style={styles.auctionPlayerAvatar}
                         />

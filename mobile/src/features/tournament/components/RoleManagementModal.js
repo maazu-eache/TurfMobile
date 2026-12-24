@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Icon from 'react-native-vector-icons/Feather';
@@ -110,7 +111,7 @@ const RoleManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
                 {searchResults && (
                   <View style={styles.resultCard}>
                     {searchResults.photo ? (
-                      <Image source={{ uri: getImageUrl(searchResults.photo) }} style={styles.userPhoto} />
+                      <AppImage source={{ uri: getImageUrl(searchResults.photo) }} style={styles.userPhoto} />
                     ) : (
                       <View style={styles.userPhotoPlaceholder}>
                         <Icon name="user" size={20} color={colors.primary} />
@@ -132,7 +133,7 @@ const RoleManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
             {coOrganizer ? (
               <View style={styles.userCard}>
                 {coOrganizer.photo ? (
-                  <Image source={{ uri: getImageUrl(coOrganizer.photo) }} style={styles.userPhoto} />
+                  <AppImage source={{ uri: getImageUrl(coOrganizer.photo) }} style={styles.userPhoto} />
                 ) : (
                   <View style={styles.userPhotoPlaceholder}>
                     <Icon name="user" size={20} color={colors.primary} />

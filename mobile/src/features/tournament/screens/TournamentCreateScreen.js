@@ -1,5 +1,6 @@
 import React, { useMemo, useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Image, Modal, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Platform } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -471,7 +472,7 @@ const TournamentCreateScreen = ({ navigation }) => {
                 <Text style={styles.label}>Tournament Banner</Text>
                 <TouchableOpacity onPress={handleBannerSelect} style={styles.bannerContainer}>
                   {form.banner ? (
-                    <Image source={{ uri: form.banner.uri }} style={styles.bannerImage} />
+                    <AppImage source={{ uri: form.banner.uri }} style={styles.bannerImage} />
                   ) : (
                     <View style={styles.bannerPlaceholder}>
                       <Icon name="image" size={32} color={offWhite} />
@@ -494,7 +495,7 @@ const TournamentCreateScreen = ({ navigation }) => {
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Organizer</Text>
                 <View style={styles.organizerProfile}>
-                  <Image source={{ uri: user?.photo ? getImageUrl(user.photo) : 'https://via.placeholder.com/40' }} style={styles.organizerAvatar} />
+                  <AppImage source={{ uri: user?.photo ? getImageUrl(user.photo) : 'https://via.placeholder.com/40' }} style={styles.organizerAvatar} />
                   <Text style={styles.organizerNameText}>{user?.name || 'You'}</Text>
                   <Icon name="check-circle" size={16} color={colors.primary} style={{ marginLeft: 'auto' }} />
                 </View>
@@ -535,7 +536,7 @@ const TournamentCreateScreen = ({ navigation }) => {
                 )}
                 {form.coOrganizers.map((o, idx) => (
                   <View key={idx} style={styles.organizerProfile}>
-                    <Image source={{ uri: o.photo ? getImageUrl(o.photo) : 'https://via.placeholder.com/40' }} style={styles.organizerAvatar} />
+                    <AppImage source={{ uri: o.photo ? getImageUrl(o.photo) : 'https://via.placeholder.com/40' }} style={styles.organizerAvatar} />
                     <Text style={styles.organizerNameText}>{o.name}</Text>
                     <TouchableOpacity onPress={() => removeMultiUser('coOrganizers', idx)} style={{ marginLeft: 'auto' }}><Icon name="x" size={16} color={colors.error} /></TouchableOpacity>
                   </View>

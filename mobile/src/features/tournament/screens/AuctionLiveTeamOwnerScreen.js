@@ -12,6 +12,7 @@ import {
   TextInput,
   RefreshControl,
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Colors, Spacing, Typography, useTheme } from '../../../theme/theme';
@@ -290,7 +291,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
           <View style={styles.purseTop}>
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
               {team?.logo ? (
-                <Image source={{ uri: getImageUrl(team.logo) }} style={styles.teamLogoImg} />
+                <AppImage source={{ uri: getImageUrl(team.logo) }} style={styles.teamLogoImg} />
               ) : (
                 <View style={styles.teamLogoPlaceholder}>
                   <Icon name="shield-crown" size={26} color={colors.primary} />
@@ -344,7 +345,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
           <View style={styles.soldStampCard}>
             <View style={styles.soldPhotoWrap}>
               {lastSold.player?.photo ? (
-                <Image source={{ uri: getImageUrl(lastSold.player.photo) }} style={styles.soldPlayerPhoto} />
+                <AppImage source={{ uri: getImageUrl(lastSold.player.photo) }} style={styles.soldPlayerPhoto} />
               ) : (
                 <View style={[styles.soldPlayerPhoto, { backgroundColor: '#1a1a2e', justifyContent: 'center', alignItems: 'center' }]}>
                   <Icon name="account" size={60} color="#555" />
@@ -370,7 +371,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
             <View style={styles.soldTeamPriceRow}>
               <View style={styles.soldTeamBox}>
                 {lastSold.team?.logo ? (
-                  <Image source={{ uri: getImageUrl(lastSold.team.logo) }} style={styles.soldTeamLogo} />
+                  <AppImage source={{ uri: getImageUrl(lastSold.team.logo) }} style={styles.soldTeamLogo} />
                 ) : (
                   <View style={[styles.soldTeamLogo, { backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' }]}>
                     <Icon name="shield-crown" size={20} color={colors.primary} />
@@ -393,7 +394,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
             {/* Large Image Frame */}
             <View style={styles.playerHeroPhotoWrap}>
               {currentPlayer?.photo ? (
-                <Image source={{ uri: getImageUrl(currentPlayer.photo) }} style={styles.playerHeroImage} />
+                <AppImage source={{ uri: getImageUrl(currentPlayer.photo) }} style={styles.playerHeroImage} />
               ) : (
                 <View style={styles.playerHeroPlaceholder}>
                   <Icon name="account-star" size={54} color={colors.textTertiary} />
@@ -447,7 +448,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                   <>
                     <View style={styles.leadingTeamLeft}>
                       {currentHighestTeam.logo ? (
-                        <Image source={{ uri: getImageUrl(currentHighestTeam.logo) }} style={styles.leadingTeamLogo} />
+                        <AppImage source={{ uri: getImageUrl(currentHighestTeam.logo) }} style={styles.leadingTeamLogo} />
                       ) : (
                         <View style={styles.leadingTeamLogoPlaceholder}>
                           <Icon name="shield-crown" size={16} color="#FFD700" />
@@ -601,7 +602,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
             </View>
             <View style={styles.starBannerBody}>
               {starPlayer.photo ? (
-                <Image source={{ uri: getImageUrl(starPlayer.photo) }} style={styles.starAvatar} />
+                <AppImage source={{ uri: getImageUrl(starPlayer.photo) }} style={styles.starAvatar} />
               ) : (
                 <View style={[styles.starAvatar, { backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' }]}>
                   <Icon name="account" size={20} color={isDark ? '#FFD700' : '#D97706'} />
@@ -688,7 +689,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                   <View key={`${item.playerId || 'player'}-${idx}`} style={styles.squadRow}>
                     <Text style={styles.squadNum}>{idx + 1}</Text>
                     {item.photo ? (
-                      <Image
+                      <AppImage
                         source={{ uri: getImageUrl(item.photo) }}
                         style={styles.squadAvatar}
                       />
@@ -823,7 +824,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
                   <View key={`${item._id || 'player'}-${idx}`} style={[styles.auctionPlayerRow, isLive && styles.auctionPlayerRowLive]}>
                     <Text style={styles.auctionPlayerIdx}>{idx + 1}</Text>
                     {item.photo ? (
-                      <Image
+                      <AppImage
                         source={{ uri: getImageUrl(item.photo) }}
                         style={styles.auctionPlayerAvatar}
                       />

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, Image, TextInput, RefreshControl, Alert, ToastAndroid, Platform, ScrollView, Dimensions, StatusBar, Modal } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, TextInput, RefreshControl, Alert, ToastAndroid, Platform, ScrollView, Dimensions, StatusBar, Modal } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import QRCode from 'react-native-qrcode-svg';
 import { captureRef } from 'react-native-view-shot';
@@ -506,6 +507,160 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
     fontSize: 14,
     fontFamily: Typography.fontFamily.bold,
   },
+  nearbyLocBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: Spacing.base,
+    marginTop: 8,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: isDark ? 'rgba(255,212,0,0.08)' : '#FFFBEB',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255,212,0,0.28)' : 'rgba(217,119,6,0.3)',
+  },
+  nearbyLocLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 8,
+  },
+  nearbyLocLabel: {
+    fontSize: 11,
+    fontFamily: Typography.fontFamily.medium,
+    color: colors.textTertiary,
+  },
+  nearbyLocName: {
+    fontSize: 13.5,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textPrimary,
+  },
+  nearbyLocBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+  },
+  nearbyLocBtnText: {
+    fontSize: 11.5,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#111111',
+  },
+  locModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+  locModalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    maxHeight: '78%',
+    minHeight: '52%',
+    paddingTop: 14,
+    paddingHorizontal: 16,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+  },
+  locModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  locModalTitle: {
+    fontSize: 17,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textPrimary,
+  },
+  locModalSub: {
+    fontSize: 11.5,
+    color: colors.textTertiary,
+    marginTop: 2,
+  },
+  locSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F1F5F9',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 12,
+    height: 44,
+    marginBottom: 12,
+  },
+  locSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: Typography.fontFamily.medium,
+    color: colors.textPrimary,
+    marginLeft: 8,
+  },
+  locItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: 10,
+  },
+  locItemTitle: {
+    fontSize: 14.5,
+    fontFamily: Typography.fontFamily.bold,
+    color: colors.textPrimary,
+  },
+  locItemSub: {
+    fontSize: 11.5,
+    color: colors.textTertiary,
+    marginTop: 1,
+  },
+  locCountsCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  locLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(239,68,68,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.35)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  locLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#EF4444',
+  },
+  locLiveText: {
+    fontSize: 10.5,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#EF4444',
+  },
+  locUpcomingPill: {
+    backgroundColor: isDark ? 'rgba(255,212,0,0.14)' : 'rgba(217,119,6,0.14)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255,212,0,0.35)' : 'rgba(217,119,6,0.35)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  locUpcomingText: {
+    fontSize: 10.5,
+    fontFamily: Typography.fontFamily.bold,
+    color: isDark ? '#FDE047' : '#B45309',
+  },
 });
 
 const MyCricketScreen = ({ route }) => {
@@ -563,6 +718,92 @@ const MyCricketScreen = ({ route }) => {
   const [selectedQrTeam, setSelectedQrTeam] = useState(null);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showPosterShareModal, setShowPosterShareModal] = useState(false);
+
+  // Nearby Location Selector & Modal State
+  const [nearbyLocation, setNearbyLocation] = useState(null);
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [locQuery, setLocQuery] = useState('');
+  const [locResults, setLocResults] = useState([]);
+  const [locLoading, setLocLoading] = useState(false);
+  const locTimeoutRef = useRef(null);
+  const hasInitNearbyLocRef = useRef(false);
+
+  const getDefaultUserLocation = () => {
+    const defaultCity = myProfile?.locationObj?.name || myProfile?.city || user?.locationObj?.name || user?.city || (typeof myProfile?.location === 'string' ? myProfile.location : (typeof user?.location === 'string' ? user.location : ''));
+    const defaultLat = myProfile?.locationObj?.latitude || myProfile?.latitude || user?.locationObj?.latitude || user?.latitude;
+    const defaultLng = myProfile?.locationObj?.longitude || myProfile?.longitude || user?.locationObj?.longitude || user?.longitude;
+    if (!defaultCity) return null;
+    return {
+      name: defaultCity,
+      city: defaultCity,
+      latitude: defaultLat ? parseFloat(defaultLat) : undefined,
+      longitude: defaultLng ? parseFloat(defaultLng) : undefined,
+    };
+  };
+
+  useEffect(() => {
+    if (hasInitNearbyLocRef.current) return;
+    const def = getDefaultUserLocation();
+    if (def) {
+      setNearbyLocation(def);
+      hasInitNearbyLocRef.current = true;
+    }
+  }, [myProfile, user]);
+
+  // Auto-reset nearby location to user's default when switching between Matches, Tournaments, Teams
+  useEffect(() => {
+    const def = getDefaultUserLocation();
+    setNearbyLocation(def);
+  }, [activeTopTab]);
+
+  const resetNearbyLocation = () => {
+    setNearbyLocation(getDefaultUserLocation());
+    setLocationModalVisible(false);
+  };
+
+  const fetchLocationSuggestions = async (queryText = '') => {
+    setLocLoading(true);
+    try {
+      const res = await api.get('/location/search', {
+        params: {
+          q: queryText.trim() || undefined,
+          includeCounts: 'true',
+          radius: 30,
+        },
+      });
+      setLocResults(Array.isArray(res.data) ? res.data : (res.data?.data || []));
+    } catch (e) {
+      console.log('Error fetching locations:', e);
+      setLocResults([]);
+    } finally {
+      setLocLoading(false);
+    }
+  };
+
+  const openLocationModal = () => {
+    setLocQuery('');
+    setLocationModalVisible(true);
+    fetchLocationSuggestions('');
+  };
+
+  const handleLocQueryChange = (text) => {
+    setLocQuery(text);
+    if (locTimeoutRef.current) clearTimeout(locTimeoutRef.current);
+    locTimeoutRef.current = setTimeout(() => {
+      fetchLocationSuggestions(text);
+    }, 300);
+  };
+
+  const handleSelectNearbyLocation = (loc) => {
+    setNearbyLocation({
+      name: loc.name,
+      city: loc.name,
+      state: loc.state,
+      latitude: loc.latitude ? parseFloat(loc.latitude) : undefined,
+      longitude: loc.longitude ? parseFloat(loc.longitude) : undefined,
+    });
+    setLocationModalVisible(false);
+  };
   const [isCapturingQr, setIsCapturingQr] = useState(false);
   const qrCardRef = useRef(null);
 
@@ -574,6 +815,19 @@ const MyCricketScreen = ({ route }) => {
   const [hasMoreTournaments, setHasMoreTournaments] = useState(true);
   const [isTournamentPaginating, setIsTournamentPaginating] = useState(false);
 
+  const getNearbyLocationParams = () => {
+    const out = { radius: 30 };
+    const cityVal = nearbyLocation?.city || nearbyLocation?.name || myProfile?.locationObj?.name || myProfile?.city || user?.locationObj?.name || user?.city || (typeof myProfile?.location === 'string' ? myProfile.location : (typeof user?.location === 'string' ? user.location : (myProfile?.location?.city || user?.location?.city)));
+    const latVal = nearbyLocation?.latitude || myProfile?.locationObj?.latitude || myProfile?.latitude || user?.locationObj?.latitude || user?.latitude;
+    const lngVal = nearbyLocation?.longitude || myProfile?.locationObj?.longitude || myProfile?.longitude || user?.locationObj?.longitude || user?.longitude;
+    if (cityVal) out.city = cityVal;
+    if (latVal && lngVal) {
+      out.lat = latVal;
+      out.lng = lngVal;
+    }
+    return out;
+  };
+
   const getMatchParams = (page = 1) => {
     const params = {
       status: activeSubTab === 'Played' ? 'completed' : (activeSubTab === 'Near By' ? undefined : 'active'),
@@ -582,12 +836,7 @@ const MyCricketScreen = ({ route }) => {
       limit: 15,
     };
     if (activeSubTab === 'Near By') {
-      const userCity = myProfile?.city || user?.city || (typeof myProfile?.location === 'string' ? myProfile.location : (typeof user?.location === 'string' ? user.location : (myProfile?.location?.city || user?.location?.city)));
-      if (userCity) params.city = userCity;
-      if (myProfile?.latitude && myProfile?.longitude) {
-        params.lat = myProfile.latitude;
-        params.lng = myProfile.longitude;
-      }
+      Object.assign(params, getNearbyLocationParams());
     }
     return params;
   };
@@ -597,12 +846,7 @@ const MyCricketScreen = ({ route }) => {
     if (activeSubTab === 'My') params.filterType = 'my';
     else if (activeSubTab === 'Following') params.filterType = 'following';
     else if (activeSubTab === 'Near By') {
-      const userCity = myProfile?.city || user?.city || (typeof myProfile?.location === 'string' ? myProfile.location : (typeof user?.location === 'string' ? user.location : (myProfile?.location?.city || user?.location?.city)));
-      if (userCity) params.city = userCity;
-      if (myProfile?.latitude && myProfile?.longitude) {
-        params.lat = myProfile.latitude;
-        params.lng = myProfile.longitude;
-      }
+      Object.assign(params, getNearbyLocationParams());
     } else if (activeSubTab === 'Search') {
       const q = searchOverride !== undefined ? searchOverride : tournamentSearchQuery;
       if (q && q.trim()) params.search = q.trim();
@@ -737,7 +981,7 @@ const MyCricketScreen = ({ route }) => {
     return () => {
       if (unsubscribeScore) unsubscribeScore();
     };
-  }, [isFocused, activeTopTab, activeSubTab, dispatch]);
+  }, [isFocused, activeTopTab, activeSubTab, nearbyLocation, dispatch]);
 
   const joinedRoomsRef = useRef(new Set());
   useEffect(() => {
@@ -823,12 +1067,7 @@ const MyCricketScreen = ({ route }) => {
       if (activeSubTab === 'My') params.filterType = 'my';
       else if (activeSubTab === 'Following') params.filterType = 'following';
       else if (activeSubTab === 'Near By') {
-        const userCity = myProfile?.city || user?.city || (typeof myProfile?.location === 'string' ? myProfile.location : (typeof user?.location === 'string' ? user.location : (myProfile?.location?.city || user?.location?.city)));
-        if (userCity) params.city = userCity;
-        if (myProfile?.latitude && myProfile?.longitude) {
-          params.lat = myProfile.latitude;
-          params.lng = myProfile.longitude;
-        }
+        Object.assign(params, getNearbyLocationParams());
       }
       dispatch(fetchTournaments(params));
     } catch (e) {
@@ -842,12 +1081,7 @@ const MyCricketScreen = ({ route }) => {
     if (activeTopTab === 'Matches') {
       const params = { status: activeSubTab === 'Played' ? 'completed' : (activeSubTab === 'Near By' ? undefined : 'active'), filterType: activeSubTab.toLowerCase().replace(' ', ''), limit: 20 };
       if (activeSubTab === 'Near By') {
-        const userCity = myProfile?.city || user?.city || (typeof myProfile?.location === 'string' ? myProfile.location : (typeof user?.location === 'string' ? user.location : (myProfile?.location?.city || user?.location?.city)));
-        if (userCity) params.city = userCity;
-        if (myProfile?.latitude && myProfile?.longitude) {
-          params.lat = myProfile.latitude;
-          params.lng = myProfile.longitude;
-        }
+        Object.assign(params, getNearbyLocationParams());
       }
       dispatch(fetchMyMatches(params));
     } else if (activeTopTab === 'Tournaments') {
@@ -855,12 +1089,7 @@ const MyCricketScreen = ({ route }) => {
       if (activeSubTab === 'My') params.filterType = 'my';
       else if (activeSubTab === 'Following') params.filterType = 'following';
       else if (activeSubTab === 'Near By') {
-        const userCity = myProfile?.city || user?.city || (typeof myProfile?.location === 'string' ? myProfile.location : (typeof user?.location === 'string' ? user.location : (myProfile?.location?.city || user?.location?.city)));
-        if (userCity) params.city = userCity;
-        if (myProfile?.latitude && myProfile?.longitude) {
-          params.lat = myProfile.latitude;
-          params.lng = myProfile.longitude;
-        }
+        Object.assign(params, getNearbyLocationParams());
       }
       dispatch(fetchTournaments(params));
     } else if (activeTopTab === 'Teams') {
@@ -871,7 +1100,7 @@ const MyCricketScreen = ({ route }) => {
     setTimeout(() => {
       setRefreshing(false);
     }, 1000);
-  }, [activeTopTab, activeSubTab, dispatch]);
+  }, [activeTopTab, activeSubTab, nearbyLocation, dispatch]);
 
   const renderTopTabBar = () => (
     <View style={{ paddingTop: safeTop, backgroundColor: colors.surface }}>
@@ -894,6 +1123,50 @@ const MyCricketScreen = ({ route }) => {
       ))}
     </View>
   );
+
+  const renderNearbyLocationBar = () => {
+    const defLoc = getDefaultUserLocation();
+    const isCustomLoc = !!(nearbyLocation?.name && (!defLoc?.name || nearbyLocation.name.toLowerCase() !== defLoc.name.toLowerCase()));
+    return (
+      <View style={styles.nearbyLocBar}>
+        <TouchableOpacity style={styles.nearbyLocLeft} onPress={openLocationModal} activeOpacity={0.8}>
+          <Icon name="map-marker-radius" size={18} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.nearbyLocLabel}>Within 30 km of</Text>
+            <Text style={styles.nearbyLocName} numberOfLines={1}>
+              {nearbyLocation?.name || 'Select Location'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {isCustomLoc && (
+            <TouchableOpacity
+              onPress={resetNearbyLocation}
+              activeOpacity={0.8}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 3,
+                paddingHorizontal: 8,
+                paddingVertical: 5,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+              }}
+            >
+              <Icon name="refresh" size={13} color={colors.textSecondary} />
+              <Text style={{ fontSize: 11.5, fontFamily: Typography.fontFamily.semiBold, color: colors.textSecondary }}>Reset</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.nearbyLocBtn} onPress={openLocationModal} activeOpacity={0.8}>
+            <Text style={styles.nearbyLocBtnText}>Change</Text>
+            <Icon name="chevron-down" size={14} color="#111111" />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
 
   const renderMatchCard = ({ item }) => {
     const isLive = ['in_progress', 'toss_done', 'innings_break', 'super_over'].includes(item.status);
@@ -942,7 +1215,7 @@ const MyCricketScreen = ({ route }) => {
         <View style={styles.teamScoreRow}>
           <View style={styles.matchTeamInfo}>
             {firstTeam?.logo ? (
-              <Image 
+              <AppImage 
                 source={{ uri: getImageUrl(firstTeam.logo) }} 
                 style={styles.matchTeamLogoSmall}
                 resizeMode="cover"
@@ -981,7 +1254,7 @@ const MyCricketScreen = ({ route }) => {
         <View style={styles.teamScoreRow}>
           <View style={styles.matchTeamInfo}>
             {secondTeam?.logo ? (
-              <Image 
+              <AppImage 
                 source={{ uri: getImageUrl(secondTeam.logo) }} 
                 style={styles.matchTeamLogoSmall}
                 resizeMode="cover"
@@ -1046,7 +1319,7 @@ const MyCricketScreen = ({ route }) => {
   const renderTournamentCard = ({ item }) => (
     <TouchableOpacity style={styles.tournamentCard} activeOpacity={0.9} onPress={() => navigation.navigate('TournamentDetail', { tournamentId: item._id })}>
       <View style={styles.tournamentImageContainer}>
-        <Image
+        <AppImage
           source={item.banner ? { uri: getImageUrl(item.banner) } : TOURNAMENT_FALLBACK}
           style={styles.tournamentImage}
           resizeMode="cover"
@@ -1101,7 +1374,7 @@ const MyCricketScreen = ({ route }) => {
       <TouchableOpacity style={styles.teamCard} onPress={() => navigation.navigate('TeamDetail', { id: item._id, team: item })} activeOpacity={0.85}>
         <View style={styles.teamLogoContainer}>
           {item.logo ? (
-            <Image source={{ uri: getImageUrl(item.logo) }} style={styles.teamLogo} />
+            <AppImage source={{ uri: getImageUrl(item.logo) }} style={styles.teamLogo} />
           ) : (
             <View style={[styles.teamLogo, { backgroundColor: colors.primaryAlpha20, justifyContent: 'center', alignItems: 'center' }]}>
               <Text style={{ color: isDark ? colors.primary : colors.primaryDark, fontFamily: Typography.fontFamily.bold, fontSize: 18 }}>
@@ -1211,6 +1484,7 @@ const MyCricketScreen = ({ route }) => {
           </TouchableOpacity>
         </View>
         {renderSubTabBar(MATCH_SUB_TABS)}
+        {activeSubTab === 'Near By' && renderNearbyLocationBar()}
         {isListLoading ? (
           <View style={styles.listContainer}>
             {[1, 2, 3].map(i => <React.Fragment key={i}>{renderMatchSkeleton()}</React.Fragment>)}
@@ -1280,6 +1554,7 @@ const MyCricketScreen = ({ route }) => {
           </TouchableOpacity>
         </View>
         {renderSubTabBar(TOURNAMENT_SUB_TABS)}
+        {activeSubTab === 'Near By' && renderNearbyLocationBar()}
 
         {isSearchTab ? (
           // Dedicated global search input for the Search tab
@@ -1429,7 +1704,7 @@ const MyCricketScreen = ({ route }) => {
             <View style={styles.qrHeader}>
               <View style={styles.qrLogoWrap}>
                 {selectedQrTeam?.logo ? (
-                  <Image source={{ uri: getImageUrl(selectedQrTeam.logo) }} style={styles.qrLogo} />
+                  <AppImage source={{ uri: getImageUrl(selectedQrTeam.logo) }} style={styles.qrLogo} />
                 ) : (
                   <View style={[styles.qrLogoFb, { backgroundColor: colors.primaryAlpha10 }]}>
                     <Text style={{ color: colors.primary, fontFamily: Typography.fontFamily.bold, fontSize: 20 }}>
@@ -1506,6 +1781,118 @@ const MyCricketScreen = ({ route }) => {
           <TeamQRPoster team={selectedQrTeam} />
         </SharePreviewModal>
       )}
+
+      {/* Nearby Location Selection Modal */}
+      <Modal
+        visible={locationModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setLocationModalVisible(false)}
+      >
+        <View style={styles.locModalOverlay}>
+          <View style={[styles.locModalSheet, { paddingBottom: Math.max(insets.bottom + 12, 20) }]}>
+            <View style={styles.locModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.locModalTitle}>Select Location</Text>
+                <Text style={styles.locModalSub}>Shows matches & tournaments within 30 km radius</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {getDefaultUserLocation() && (
+                  <TouchableOpacity
+                    onPress={resetNearbyLocation}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 9,
+                      paddingVertical: 5,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+                    }}
+                  >
+                    <Icon name="refresh" size={13} color={colors.textSecondary} />
+                    <Text style={{ fontSize: 11.5, fontFamily: Typography.fontFamily.semiBold, color: colors.textSecondary }}>Default</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={() => setLocationModalVisible(false)} style={{ padding: 6 }}>
+                  <Icon name="close" size={22} color={colors.textPrimary} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.locSearchBox}>
+              <Icon name="magnify" size={18} color={colors.textTertiary} />
+              <TextInput
+                style={styles.locSearchInput}
+                placeholder="Search city or location..."
+                placeholderTextColor={colors.textTertiary}
+                value={locQuery}
+                onChangeText={handleLocQueryChange}
+                autoCorrect={false}
+              />
+              {locQuery.length > 0 && (
+                <TouchableOpacity onPress={() => handleLocQueryChange('')}>
+                  <Icon name="close-circle" size={16} color={colors.textTertiary} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {locLoading ? (
+              <View style={{ paddingVertical: 32, alignItems: 'center' }}>
+                <AppLoader size="small" color={colors.primary} />
+              </View>
+            ) : (
+              <FlatList
+                data={locResults}
+                keyExtractor={(item, idx) => String(item._id || item.name || idx)}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                ListEmptyComponent={
+                  <Text style={[styles.emptyText, { marginTop: 24 }]}>
+                    No matching locations found.
+                  </Text>
+                }
+                renderItem={({ item }) => {
+                  const liveCount = item.liveTournaments || 0;
+                  const upcomingCount = item.upcomingTournaments || 0;
+                  const isSelected = nearbyLocation?.name?.toLowerCase() === item.name?.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.locItemRow,
+                        isSelected && { backgroundColor: isDark ? 'rgba(255,212,0,0.08)' : '#FFFBEB', borderRadius: 10 }
+                      ]}
+                      onPress={() => handleSelectNearbyLocation(item)}
+                      activeOpacity={0.75}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Icon name="map-marker" size={15} color={colors.primary} />
+                          <Text style={styles.locItemTitle} numberOfLines={1}>{item.name}</Text>
+                        </View>
+                        {item.state ? <Text style={styles.locItemSub} numberOfLines={1}>{item.state}</Text> : null}
+                      </View>
+                      <View style={styles.locCountsCol}>
+                        {liveCount > 0 && (
+                          <View style={styles.locLivePill}>
+                            <View style={styles.locLiveDot} />
+                            <Text style={styles.locLiveText}>{liveCount} Live</Text>
+                          </View>
+                        )}
+                        <View style={styles.locUpcomingPill}>
+                          <Text style={styles.locUpcomingText}>{upcomingCount} Upcoming</Text>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
 
     </View>
   );

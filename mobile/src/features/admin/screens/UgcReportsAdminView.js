@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ScrollView, RefreshControl, TextInput, Modal } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ScrollView, RefreshControl, TextInput, Modal } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -185,7 +186,7 @@ export default function UgcReportsAdminView() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               {isPlayer ? (
                 content.photo ? (
-                  <Image source={{ uri: getImageUrl(content.photo) }} style={styles.avatar} />
+                  <AppImage source={{ uri: getImageUrl(content.photo) }} style={styles.avatar} />
                 ) : (
                   <View style={styles.avatarFallback}>
                     <Text style={styles.avatarFallbackText}>{(content.name || '?').charAt(0).toUpperCase()}</Text>
@@ -193,7 +194,7 @@ export default function UgcReportsAdminView() {
                 )
               ) : (
                 content.logo ? (
-                  <Image source={{ uri: getImageUrl(content.logo) }} style={styles.avatar} />
+                  <AppImage source={{ uri: getImageUrl(content.logo) }} style={styles.avatar} />
                 ) : (
                   <View style={styles.avatarFallback}>
                     <Icon name="shield" size={20} color={Colors.primary} />

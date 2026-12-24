@@ -9,10 +9,10 @@ import {
   Alert,
   Modal,
   TextInput,
-  Image,
   RefreshControl,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
@@ -546,7 +546,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
                   <Text style={styles.playerIndexText}>{index + 1}</Text>
                 </View>
                 {item.photo ? (
-                  <Image source={{ uri: getImageUrl(item.photo) }} style={styles.avatarImg} />
+                  <AppImage source={{ uri: getImageUrl(item.photo) }} style={styles.avatarImg} />
                 ) : (
                   <View style={styles.avatarPlaceholder}>
                     <Icon name="account" size={22} color={colors.primary} />
@@ -794,7 +794,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
                               {setPlayerObjs.map(p => (
                                 <View key={p._id} style={styles.playerChip}>
                                   {p.photo ? (
-                                    <Image source={{ uri: getImageUrl(p.photo) }} style={styles.playerChipAvatar} />
+                                    <AppImage source={{ uri: getImageUrl(p.photo) }} style={styles.playerChipAvatar} />
                                   ) : (
                                     <View style={styles.playerChipAvatarPlaceholder}>
                                       <Text style={styles.playerChipInitials}>{(p.fullName || 'P').charAt(0).toUpperCase()}</Text>
@@ -1201,7 +1201,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
               <View style={{ alignItems: 'center', marginVertical: 10 }}>
                 <TouchableOpacity onPress={handlePickPhoto} style={styles.photoBox}>
                   {playerForm.photo ? (
-                    <Image source={playerForm.photo} style={styles.photoImg} />
+                    <AppImage source={playerForm.photo} style={styles.photoImg} />
                   ) : (
                     <View style={{ alignItems: 'center' }}>
                       <Icon name="camera-plus" size={28} color={colors.primary} />
@@ -1378,7 +1378,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
 
                           {/* Avatar */}
                           {item.photo ? (
-                            <Image source={{ uri: getImageUrl(item.photo) }} style={styles.pickerAvatar} />
+                            <AppImage source={{ uri: getImageUrl(item.photo) }} style={styles.pickerAvatar} />
                           ) : (
                             <View style={styles.pickerAvatarPlaceholder}>
                               <Text style={styles.pickerAvatarInitials}>{(item.fullName || 'P').charAt(0).toUpperCase()}</Text>
@@ -1437,7 +1437,7 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
                       <Text style={styles.playerIndexText}>{idx + 1}</Text>
                     </View>
                     {p.photo || p.player?.photo ? (
-                      <Image source={{ uri: getImageUrl(p.photo || p.player?.photo) }} style={styles.avatarImg} />
+                      <AppImage source={{ uri: getImageUrl(p.photo || p.player?.photo) }} style={styles.avatarImg} />
                     ) : (
                       <View style={styles.avatarPlaceholder}>
                         <Icon name="account" size={24} color={colors.textTertiary} />

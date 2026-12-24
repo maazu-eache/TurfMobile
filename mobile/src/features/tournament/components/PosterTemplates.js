@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, Image, ImageBackground } from "react-native";
+import { View, Text, StyleSheet, Background } from "react-native";
+import AppImage from '../../../components/AppImage';
 import moment from "moment";
 import { Typography, Spacing } from "../../../theme/theme";
 import { getImageUrl } from "../../../api/axios";
@@ -236,7 +237,7 @@ const RingAvatar = ({ source, isDefault, size = 60, colors }) => (
         justifyContent: "center",
       }}
     >
-      <Image
+      <AppImage
         source={source}
         style={{
           width: isDefault ? size * 0.6 : size,
@@ -339,7 +340,7 @@ export const TournamentSummaryPoster = ({ tournament, theme }) => {
     <ImageBackground source={STADIUM_BG} style={getContainerStyle(t, 355)}>
       <View style={{ width: "100%", backgroundColor: t.overlayBg }}>
         <PosterChrome t={t} />
-        <Image
+        <AppImage
           source={tournament?.banner ? { uri: getImageUrl(tournament.banner) } : TOURNAMENT_FALLBACK}
           style={styles.posterBanner}
           resizeMode="cover"
@@ -429,7 +430,7 @@ export const RegistrationPoster = ({ tournament, theme }) => {
     <ImageBackground source={STADIUM_BG} style={getContainerStyle(t, 345)}>
       <View style={{ width: "100%", backgroundColor: t.overlayBg }}>
         <PosterChrome t={t} />
-        <Image
+        <AppImage
           source={tournament?.banner ? { uri: getImageUrl(tournament.banner) } : TOURNAMENT_FALLBACK}
           style={styles.posterBanner}
           resizeMode="cover"
@@ -470,7 +471,7 @@ export const TeamInvitePoster = ({ tournament, theme }) => {
     <ImageBackground source={STADIUM_BG} style={getContainerStyle(t, 345)}>
       <View style={{ width: "100%", backgroundColor: t.overlayBg }}>
         <PosterChrome t={t} />
-        <Image
+        <AppImage
           source={tournament?.banner ? { uri: getImageUrl(tournament.banner) } : TOURNAMENT_FALLBACK}
           style={styles.posterBanner}
           resizeMode="cover"
@@ -689,7 +690,7 @@ export const PointsTablePoster = ({ pointsTable, tournamentName, groupName, them
         >
           {index + 1}
         </Text>
-        <Image source={getSource(row.team?.logo)} style={{ width: 20, height: 20, borderRadius: 10, marginRight: 6 }} />
+        <AppImage source={getSource(row.team?.logo)} style={{ width: 20, height: 20, borderRadius: 10, marginRight: 6 }} />
         <Text
           style={{
             flex: 1,
@@ -865,14 +866,14 @@ export const LeaderboardPoster = ({ type, data, tournamentName, theme, startInde
               >
                 <RankMedallion rank={rank} accentColor={t.accentColor} />
                 {teamLogoUrl ? (
-                  <Image source={{ uri: teamLogoUrl }} style={{ width: 16, height: 16, borderRadius: 8, marginRight: 6, marginLeft: 4 }} resizeMode="cover" />
+                  <AppImage source={{ uri: teamLogoUrl }} style={{ width: 16, height: 16, borderRadius: 8, marginRight: 6, marginLeft: 4 }} resizeMode="cover" />
                 ) : (
                   <View style={{ width: 16, height: 16, borderRadius: 8, marginRight: 6, marginLeft: 4, backgroundColor: "rgba(255,255,255,0.08)", alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ color: t.secTextColor, fontSize: 7, fontFamily: Typography.fontFamily.bold }}>T</Text>
                   </View>
                 )}
                 {photoUrl ? (
-                  <Image source={{ uri: getImageUrl(photoUrl) }} style={{ width: 26, height: 26, borderRadius: 13, marginRight: 8 }} />
+                  <AppImage source={{ uri: getImageUrl(photoUrl) }} style={{ width: 26, height: 26, borderRadius: 13, marginRight: 8 }} />
                 ) : null}
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -928,11 +929,11 @@ export const FullSchedulePoster = ({ matches, tournamentName, theme, pageInfo, s
               <View key={m._id || idx} style={[getCardStyle(t), { marginBottom: 8, padding: 0, overflow: "hidden" }]}>
                 <View style={{ position: "absolute", top: 0, left: 0, bottom: 0, right: 0, flexDirection: "row", backgroundColor: "#050505" }}>
                   <View style={{ flex: 1, position: "relative" }}>
-                    <Image source={getSource(m.teamA?.logo)} style={{ width: "100%", height: "100%", opacity: 0.35 }} resizeMode="cover" />
+                    <AppImage source={getSource(m.teamA?.logo)} style={{ width: "100%", height: "100%", opacity: 0.35 }} resizeMode="cover" />
                     <LinearGradient colors={["transparent", "#050505"]} start={{ x: 0.3, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
                   </View>
                   <View style={{ flex: 1, position: "relative" }}>
-                    <Image source={getSource(m.teamB?.logo)} style={{ width: "100%", height: "100%", opacity: 0.35 }} resizeMode="cover" />
+                    <AppImage source={getSource(m.teamB?.logo)} style={{ width: "100%", height: "100%", opacity: 0.35 }} resizeMode="cover" />
                     <LinearGradient colors={["#050505", "transparent"]} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0 }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
                   </View>
                 </View>
@@ -1257,7 +1258,7 @@ export const TeamQRPoster = ({ team, theme }) => {
             ...cardShadow,
           }}>
             {team?.logo ? (
-              <Image source={{ uri: getImageUrl(team.logo) }} style={{ width: 70, height: 70, borderRadius: 35 }} />
+              <AppImage source={{ uri: getImageUrl(team.logo) }} style={{ width: 70, height: 70, borderRadius: 35 }} />
             ) : (
               <Text style={{ color: t.accentColor, fontFamily: Typography.fontFamily.bold, fontSize: 28 }}>
                 {(team?.name || 'T').trim().charAt(0).toUpperCase()}

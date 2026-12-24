@@ -17,6 +17,7 @@ import {
   KeyboardAvoidingView,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -401,7 +402,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
             const isActive = ballTypeFilter === bt;
             return (
               <TouchableOpacity key={bt} style={[styles.filterPillCircular, isActive && styles.filterPillCircularActive, { opacity: isActive ? 1 : 0.45 }]} onPress={() => setBallTypeFilter(bt)} activeOpacity={0.75}>
-                <Image 
+                <AppImage 
                   source={BallTypeImages[bt] || BallTypeImages['Other']} 
                   style={styles.filterPillCircularImage} 
                 />
@@ -585,7 +586,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
         }}>
         <View style={styles.teamLogoWrap}>
           {team.logo ? (
-            <Image source={{ uri: getImageUrl(team.logo) }} style={styles.teamLogo} />
+            <AppImage source={{ uri: getImageUrl(team.logo) }} style={styles.teamLogo} />
           ) : (
             <View style={styles.teamLogoFallback}>
               <Text style={styles.teamLogoInitial}>
@@ -673,13 +674,13 @@ const PlayerDetailScreen = ({ navigation, route }) => {
         <View style={styles.heroBanner}>
           {/* Background image — fills entire banner */}
           {photoUrl ? (
-            <Image
+            <AppImage
               source={{ uri: getImageUrl(photoUrl) }}
               style={styles.heroBgImage}
               resizeMode="cover"
             />
           ) : (
-            <Image
+            <AppImage
               source={SPORTVERSE_LOGO}
               style={styles.heroBgImageFallback}
               resizeMode="cover"
@@ -865,7 +866,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
                     <View style={styles.socialListItem}>
                       <TouchableOpacity style={styles.socialListLeft} onPress={() => { setSocialModalVisible(false); navigation.push('PlayerDetail', { id: item._id }); }}>
                         {imageUrl && !hasError ? (
-                          <Image 
+                          <AppImage 
                             source={{ uri: imageUrl }} 
                             style={styles.listAvatar} 
                             onError={() => setImgErrors(prev => ({ ...prev, [item._id]: true }))} 
@@ -926,7 +927,7 @@ const PlayerDetailScreen = ({ navigation, route }) => {
           <TouchableOpacity style={{ position: 'absolute', top: 50, right: 20, zIndex: 10, padding: 10 }} onPress={() => setImageModalVisible(false)}>
             <Icon name="close" size={28} color="#fff" />
           </TouchableOpacity>
-          <Image 
+          <AppImage 
             source={{ uri: photoUrl ? getImageUrl(photoUrl) : 'https://via.placeholder.com/400' }} 
             style={{ 
               width: 280, 

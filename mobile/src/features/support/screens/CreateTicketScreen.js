@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Image, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -360,7 +361,7 @@ export default function CreateTicketScreen({ navigation, route }) {
           <Text style={styles.label}>Attachment (Optional, Max 1MB)</Text>
           <TouchableOpacity style={styles.imageUploadBtn} onPress={handleSelectImage} activeOpacity={0.8}>
             {imageUri ? (
-              <Image source={{ uri: imageUri }} style={styles.previewImage} />
+              <AppImage source={{ uri: imageUri }} style={styles.previewImage} />
             ) : (
               <View style={styles.uploadPlaceholder}>
                 <Icon name="camera-plus" size={32} color={colors.textTertiary} />

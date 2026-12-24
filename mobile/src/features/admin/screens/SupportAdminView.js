@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Modal, Image, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Modal, ScrollView, Alert } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -685,7 +686,7 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
                   <>
                     <Text style={styles.modalSectionTitle}>Attached Proof / Screenshot</Text>
                     {selectedTicket.attachments.map((url, idx) => (
-                      <Image key={idx} source={{ uri: url }} style={styles.attachedImage} resizeMode="contain" />
+                      <AppImage key={idx} source={{ uri: url }} style={styles.attachedImage} resizeMode="contain" />
                     ))}
                   </>
                 )}
@@ -837,7 +838,7 @@ export default function SupportAdminView({ navigation, onStatusChanged }) {
             
             {resolutionImageUri ? (
               <View style={{ position: 'relative', marginBottom: 16 }}>
-                <Image source={{ uri: resolutionImageUri }} style={{ width: '100%', height: 160, borderRadius: 8, borderWidth: 1, borderColor: Colors.border }} />
+                <AppImage source={{ uri: resolutionImageUri }} style={{ width: '100%', height: 160, borderRadius: 8, borderWidth: 1, borderColor: Colors.border }} />
                 <TouchableOpacity 
                   style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 12, padding: 4 }}
                   onPress={() => {

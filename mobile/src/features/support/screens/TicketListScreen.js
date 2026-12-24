@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Linking, Modal, Image, ScrollView, StatusBar, Platform } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -401,7 +402,7 @@ export default function TicketListScreen({ navigation }) {
                     <>
                       <Text style={styles.modalSectionTitle}>Attached Image</Text>
                       {selectedTicket.attachments.map((url, idx) => (
-                        <Image key={idx} source={{ uri: url }} style={styles.attachedImage} resizeMode="contain" />
+                        <AppImage key={idx} source={{ uri: url }} style={styles.attachedImage} resizeMode="contain" />
                       ))}
                     </>
                   )}

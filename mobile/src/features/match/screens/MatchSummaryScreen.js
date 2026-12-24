@@ -13,8 +13,7 @@ import { View,
   Modal,
   FlatList,
   Dimensions,
-  Image,
-  ImageBackground,
+  Background,
   StatusBar,
   Animated as RNAnimated,
   Easing,
@@ -27,6 +26,7 @@ import { View,
   Linking,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import LinearGradient from '../../../components/SolidGradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -146,7 +146,7 @@ const MvpPlayerRow = ({ player, idx, isPom, isTop, item }) => {
 
         <View style={styles.avatarPlaceholderSm}>
           {player.photo ? (
-            <Image source={{ uri: getImageUrl(player.photo) }} style={{ width: '100%', height: '100%', borderRadius: 18 }} />
+            <AppImage source={{ uri: getImageUrl(player.photo) }} style={{ width: '100%', height: '100%', borderRadius: 18 }} />
           ) : (
             <Text style={styles.avatarTextSm}>{player.name?.charAt(0).toUpperCase()}</Text>
           )}
@@ -2787,9 +2787,9 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         >
           <View style={{ height: 160, backgroundColor: colors.backgroundElevated, overflow: 'hidden' }}>
             {getPlayerPhotoUrl(player) ? (
-              <Image source={{ uri: getPlayerPhotoUrl(player) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              <AppImage source={{ uri: getPlayerPhotoUrl(player) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
             ) : (
-              <Image source={fallbackImage} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              <AppImage source={fallbackImage} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
             )}
           </View>
           <View style={{ padding: 10, paddingTop: 7 }}>
@@ -2948,9 +2948,9 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     >
                       <View style={{ height: 310, backgroundColor: colors.backgroundElevated }}>
                         {mvpPhoto ? (
-                          <Image source={{ uri: mvpPhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                          <AppImage source={{ uri: mvpPhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                         ) : (
-                          <Image source={FALLBACK_POTM} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                          <AppImage source={FALLBACK_POTM} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                         )}
                         {/* Gold badge strip at top */}
                         <LinearGradient colors={['rgba(0,0,0,0.75)', 'transparent']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
@@ -3042,9 +3042,9 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                   >
                     <View style={{ width: 120, height: '100%', backgroundColor: colors.backgroundElevated }}>
                       {getPlayerPhotoUrl(fighterOfTheMatch) ? (
-                        <Image source={{ uri: getPlayerPhotoUrl(fighterOfTheMatch) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                        <AppImage source={{ uri: getPlayerPhotoUrl(fighterOfTheMatch) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       ) : (
-                        <Image source={FALLBACK_FOTM} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                        <AppImage source={FALLBACK_FOTM} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       )}
                       <LinearGradient colors={['transparent', colors.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 44 }} />
                     </View>
@@ -3287,7 +3287,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                       >
                         <View style={{ width: 30, height: 30, borderRadius: 15, overflow: 'hidden', backgroundColor: colors.primaryAlpha20, alignItems: 'center', justifyContent: 'center' }}>
                           {t.logo ? (
-                            <Image source={{ uri: getImageUrl(t.logo) }} style={{ width: '100%', height: '100%' }} />
+                            <AppImage source={{ uri: getImageUrl(t.logo) }} style={{ width: '100%', height: '100%' }} />
                           ) : (
                             <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 11 }}>
                               {(t.name || 'T').slice(0, 2).toUpperCase()}
@@ -3371,7 +3371,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                             }}
                           >
                             {pPhoto ? (
-                              <Image source={{ uri: getImageUrl(pPhoto) }} style={{ width: '100%', height: '100%' }} />
+                              <AppImage source={{ uri: getImageUrl(pPhoto) }} style={{ width: '100%', height: '100%' }} />
                             ) : (
                               <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
                                 {pName.slice(0, 2).toUpperCase()}
@@ -3718,7 +3718,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         <View style={{ flexDirection: 'row', backgroundColor: colors.surface, padding: 8, marginVertical: 6, marginHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.borderLight }}>
           <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primaryAlpha20, justifyContent: 'center', alignItems: 'center', marginRight: 12, overflow: 'hidden' }}>
             {(player.photo || player.userId?.photo) ? (
-              <Image source={{ uri: getImageUrl(player.photo || player.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              <AppImage source={{ uri: getImageUrl(player.photo || player.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
             ) : (
               <Text style={{ color: colors.primary, fontWeight: 'bold' }}>{player.name?.charAt(0).toUpperCase()}</Text>
             )}
@@ -3741,7 +3741,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
         <View style={{ flexDirection: 'row', backgroundColor: colors.surface, padding: 8, marginVertical: 6, marginHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.borderLight }}>
           <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primaryAlpha20, justifyContent: 'center', alignItems: 'center', marginRight: 12, overflow: 'hidden' }}>
             {(player.photo || player.userId?.photo) ? (
-              <Image source={{ uri: getImageUrl(player.photo || player.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              <AppImage source={{ uri: getImageUrl(player.photo || player.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
             ) : (
               <Text style={{ color: colors.primary, fontWeight: 'bold' }}>{player.name?.charAt(0).toUpperCase()}</Text>
             )}
@@ -4591,7 +4591,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
           >
             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.borderLight, justifyContent: 'center', alignItems: 'center', marginRight: 8, overflow: 'hidden' }}>
               {(match.teamA?.logo || match.teamA?.logoUrl) ? (
-                <Image source={{ uri: getImageUrl(match.teamA?.logo || match.teamA?.logoUrl) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                <AppImage source={{ uri: getImageUrl(match.teamA?.logo || match.teamA?.logoUrl) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               ) : (
                 <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textSecondary, fontSize: 16 }}>{match.teamA?.name?.charAt(0) || 'A'}</Text>
               )}
@@ -4613,7 +4613,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
             </View>
             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.borderLight, justifyContent: 'center', alignItems: 'center', marginLeft: 8, overflow: 'hidden' }}>
               {(match.teamB?.logo || match.teamB?.logoUrl) ? (
-                <Image source={{ uri: getImageUrl(match.teamB?.logo || match.teamB?.logoUrl) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                <AppImage source={{ uri: getImageUrl(match.teamB?.logo || match.teamB?.logoUrl) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               ) : (
                 <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textSecondary, fontSize: 16 }}>{match.teamB?.name?.charAt(0) || 'B'}</Text>
               )}
@@ -4638,7 +4638,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                   <TouchableOpacity style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} onPress={() => navigation.navigate('PlayerDetail', { id: row.playerA._id })}>
                     <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.borderLight, justifyContent: 'center', alignItems: 'center', marginRight: 10, overflow: 'hidden' }}>
                       {(row.playerA.photo || row.playerA.userId?.photo) ? (
-                        <Image source={{ uri: getImageUrl(row.playerA.photo || row.playerA.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                        <AppImage source={{ uri: getImageUrl(row.playerA.photo || row.playerA.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       ) : (
                         <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textSecondary, fontSize: 16 }}>{row.playerA.name?.charAt(0).toUpperCase()}</Text>
                       )}
@@ -4695,7 +4695,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     </View>
                     <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.borderLight, justifyContent: 'center', alignItems: 'center', marginLeft: 10, overflow: 'hidden' }}>
                       {(row.playerB.photo || row.playerB.userId?.photo) ? (
-                        <Image source={{ uri: getImageUrl(row.playerB.photo || row.playerB.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                        <AppImage source={{ uri: getImageUrl(row.playerB.photo || row.playerB.userId?.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       ) : (
                         <Text style={{ fontFamily: Typography.fontFamily.bold, color: colors.textSecondary, fontSize: 16 }}>{row.playerB.name?.charAt(0).toUpperCase()}</Text>
                       )}
@@ -5651,7 +5651,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                         justifyContent: 'center', alignItems: 'center'
                       }}>
                         {bowler.photo ? (
-                          <Image source={{ uri: getImageUrl(bowler.photo) }} style={{ width: 32, height: 32, borderRadius: 16 }} />
+                          <AppImage source={{ uri: getImageUrl(bowler.photo) }} style={{ width: 32, height: 32, borderRadius: 16 }} />
                         ) : (
                           <Text style={{ color: isBest ? (isDark ? '#FFD400' : colors.primaryDark) : colors.textSecondary, fontSize: 13, fontFamily: Typography.fontFamily.bold }}>
                             {bowler.name?.charAt(0).toUpperCase()}
@@ -5871,7 +5871,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                           borderWidth: 1, borderColor: colors.primary
                         }}>
                           {activeBatter.photo ? (
-                            <Image source={{ uri: getImageUrl(activeBatter.photo) }} style={{ width: 36, height: 36, borderRadius: 18 }} />
+                            <AppImage source={{ uri: getImageUrl(activeBatter.photo) }} style={{ width: 36, height: 36, borderRadius: 18 }} />
                           ) : (
                             <Text style={{ color: isDark ? '#FFD400' : colors.primaryDark, fontSize: 14, fontFamily: Typography.fontFamily.bold }}>
                               {activeBatter.name?.charAt(0).toUpperCase()}
@@ -6110,7 +6110,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
     const PlayerAvatar = ({ player }) => (
       <View style={styles.lbAvatar}>
         {player.photo ? (
-          <Image source={{ uri: getImageUrl(player.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          <AppImage source={{ uri: getImageUrl(player.photo) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         ) : (
           <Text style={styles.lbAvatarText}>{player.name.charAt(0).toUpperCase()}</Text>
         )}
@@ -6617,7 +6617,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                                 }}
                               >
                                 {t.logo ? (
-                                  <Image source={{ uri: getImageUrl(t.logo) }} style={{ width: '100%', height: '100%' }} />
+                                  <AppImage source={{ uri: getImageUrl(t.logo) }} style={{ width: '100%', height: '100%' }} />
                                 ) : (
                                   <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 12 }}>
                                     {(t.name || 'T').slice(0, 2).toUpperCase()}
@@ -6695,7 +6695,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                         <View style={[styles.section, { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
                           <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.primary, overflow: 'hidden', backgroundColor: colors.primaryAlpha20, alignItems: 'center', justifyContent: 'center' }}>
                             {favPhoto ? (
-                              <Image source={{ uri: getImageUrl(favPhoto) }} style={{ width: '100%', height: '100%' }} />
+                              <AppImage source={{ uri: getImageUrl(favPhoto) }} style={{ width: '100%', height: '100%' }} />
                             ) : (
                               <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 14 }}>
                                 {favName.slice(0, 2).toUpperCase()}
@@ -6788,7 +6788,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                                   }}
                                 >
                                   {pPhoto ? (
-                                    <Image source={{ uri: getImageUrl(pPhoto) }} style={{ width: '100%', height: '100%' }} />
+                                    <AppImage source={{ uri: getImageUrl(pPhoto) }} style={{ width: '100%', height: '100%' }} />
                                   ) : (
                                     <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontFamily.bold, fontSize: 11 }}>
                                       {pName.slice(0, 2).toUpperCase()}
@@ -7468,7 +7468,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                 {/* Player Profile Banner */}
                 <View style={styles.ppmProfileBanner}>
                   {(selectedPlayerPreview.photo || playerPreviewStats?.photo || selectedPlayerPreview.userId?.photo) ? (
-                    <Image
+                    <AppImage
                       source={{ uri: getImageUrl(selectedPlayerPreview.photo || playerPreviewStats?.photo || selectedPlayerPreview.userId?.photo) }}
                       style={styles.ppmAvatar}
                       resizeMode="cover"

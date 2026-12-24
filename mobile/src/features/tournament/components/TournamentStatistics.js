@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, ImageBackground, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Background, } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import Svg, { Line } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
@@ -249,7 +250,7 @@ const TournamentStatistics = ({ tournament }) => {
               <Text style={styles.recordValue}>{highestTeamScore.score}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
                 {highestTeamScore.team?.logo && (
-                  <Image source={{ uri: getImageUrl(highestTeamScore.team.logo) }} style={styles.teamMiniLogo} />
+                  <AppImage source={{ uri: getImageUrl(highestTeamScore.team.logo) }} style={styles.teamMiniLogo} />
                 )}
                 <Text style={styles.recordTeam}>{highestTeamScore.team?.name || 'Team'}</Text>
               </View>
@@ -275,7 +276,7 @@ const TournamentStatistics = ({ tournament }) => {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
                 {highestChase.team?.logo && (
-                  <Image source={{ uri: getImageUrl(highestChase.team.logo) }} style={styles.teamMiniLogo} />
+                  <AppImage source={{ uri: getImageUrl(highestChase.team.logo) }} style={styles.teamMiniLogo} />
                 )}
                 <Text style={styles.recordTeam}>
                   {highestChase.team?.name || 'Team'}{highestChase.overs ? ` (in ${highestChase.overs} Ov)` : ''}
@@ -296,7 +297,7 @@ const TournamentStatistics = ({ tournament }) => {
               <Text style={styles.recordValue}>{lowestDefended.score}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
                 {lowestDefended.team?.logo && (
-                  <Image source={{ uri: getImageUrl(lowestDefended.team.logo) }} style={styles.teamMiniLogo} />
+                  <AppImage source={{ uri: getImageUrl(lowestDefended.team.logo) }} style={styles.teamMiniLogo} />
                 )}
                 <Text style={styles.recordTeam}>{lowestDefended.team?.name || 'Team'}</Text>
               </View>
@@ -317,7 +318,7 @@ const TournamentStatistics = ({ tournament }) => {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
                 {batterPhoto ? (
-                  <Image source={{ uri: getImageUrl(batterPhoto) }} style={styles.teamMiniLogo} />
+                  <AppImage source={{ uri: getImageUrl(batterPhoto) }} style={styles.teamMiniLogo} />
                 ) : (
                   <View style={styles.playerAvatarFallback}>
                     <Text style={styles.playerAvatarInitial}>
@@ -349,7 +350,7 @@ const TournamentStatistics = ({ tournament }) => {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
                 {bowlerPhoto ? (
-                  <Image source={{ uri: getImageUrl(bowlerPhoto) }} style={styles.teamMiniLogo} />
+                  <AppImage source={{ uri: getImageUrl(bowlerPhoto) }} style={styles.teamMiniLogo} />
                 ) : (
                   <View style={styles.playerAvatarFallback}>
                     <Text style={styles.playerAvatarInitial}>

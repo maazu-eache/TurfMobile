@@ -7,13 +7,13 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image,
   Modal,
   TextInput,
   ScrollView,
   Dimensions,
   StatusBar
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useSelector, useDispatch } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -274,7 +274,7 @@ const OwnerBookingsScreen = ({ navigation, route }) => {
           <View style={styles.cardHeader}>
             <View style={styles.userInfo}>
               {item.user?.photo ? (
-                <Image source={{ uri: getImageUrl(item.user.photo) }} style={styles.userAvatar} />
+                <AppImage source={{ uri: getImageUrl(item.user.photo) }} style={styles.userAvatar} />
               ) : (
                 <View style={[styles.userAvatarPlaceholder, { backgroundColor: isDark ? colors.background : colors.surfaceVariant }]}>
                   <Text style={[styles.avatarInitial, { color: colors.primary }]}>
@@ -587,7 +587,7 @@ const OwnerBookingsScreen = ({ navigation, route }) => {
 
             <ScrollView style={{ maxHeight: 350 }}>
               {verifyingBooking?.payment?.screenshotUrl ? (
-                <Image 
+                <AppImage 
                   source={{ uri: getImageUrl(verifyingBooking.payment.screenshotUrl) }} 
                   style={styles.screenshotImage}
                   resizeMode="contain"

@@ -9,10 +9,10 @@ import { View,
   ScrollView,
   TextInput,
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Platform
 } from 'react-native';
+import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import Icon from 'react-native-vector-icons/Feather';
 import MCIcon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -260,7 +260,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
       <View style={styles.teamCard}>
         <View style={{ position: 'relative' }}>
           {item.logo ? (
-            <Image source={{ uri: getImageUrl(item.logo) }} style={styles.teamLogo} />
+            <AppImage source={{ uri: getImageUrl(item.logo) }} style={styles.teamLogo} />
           ) : (
             <View style={[styles.teamLogo, { backgroundColor: isDark ? 'rgba(255,204,0,0.15)' : 'rgba(230,184,0,0.12)', justifyContent: 'center', alignItems: 'center', borderColor: isDark ? 'rgba(255,204,0,0.3)' : 'rgba(230,184,0,0.4)' }]}>
               <Text style={{ color: isDark ? colors.primary : '#8B6E00', fontFamily: Typography.fontFamily.bold, fontSize: 16 }}>
@@ -409,7 +409,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
 
                   {playerProfile && (
                     <View style={[styles.teamCard, { marginTop: 0 }]}>
-                      <Image source={{ uri: playerProfile.photo ? getImageUrl(playerProfile.photo) : 'https://via.placeholder.com/50' }} style={styles.teamLogo} />
+                      <AppImage source={{ uri: playerProfile.photo ? getImageUrl(playerProfile.photo) : 'https://via.placeholder.com/50' }} style={styles.teamLogo} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.teamNameText}>{playerProfile.name || 'Unknown'}</Text>
                         <Text style={styles.teamSub}>Captain Profile</Text>
@@ -448,7 +448,7 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
                     }}
                   >
                     {ghostForm.logo && ghostForm.logo.uri ? (
-                      <Image source={{ uri: ghostForm.logo.uri }} style={{ width: 60, height: 60, borderRadius: 30 }} />
+                      <AppImage source={{ uri: ghostForm.logo.uri }} style={{ width: 60, height: 60, borderRadius: 30 }} />
                     ) : (
                       <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium }}>Tap to select team logo (Max 3 MB)</Text>
                     )}
