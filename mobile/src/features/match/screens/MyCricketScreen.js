@@ -769,6 +769,7 @@ const MyCricketScreen = ({ route }) => {
           q: queryText.trim() || undefined,
           includeCounts: 'true',
           radius: 30,
+          ...(user?.country ? { country: user.country } : {}),
         },
       });
       setLocResults(Array.isArray(res.data) ? res.data : (res.data?.data || []));

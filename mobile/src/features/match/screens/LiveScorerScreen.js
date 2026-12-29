@@ -133,19 +133,38 @@ const LiveScorerScreen = ({ navigation, route }) => {
   const [isScorerSearching, setIsScorerSearching] = useState(false);
 
   const handleSearchScorer = async (mobArg) => {
-    const searchMob = typeof mobArg === 'string' && mobArg.length === 10 ? mobArg : newScorerMobile;
-    if (!searchMob || searchMob.length < 10) return;
+    const raw = typeof mobArg === 'string' ? mobArg : newScorerMobile;
+    const searchMob = String(raw || '').replace(/\D/g, '');
+    if (!searchMob || searchMob.length < 7) {
+      setScorerSearchResult(null);
+      return;
+    }
     setIsScorerSearching(true);
     setScorerSearchResult(null);
     try {
-      const res = await api.get(`/users/lookup/${searchMob}`);
-      setScorerSearchResult(res.data.data);
+      const res = await api.get(`/users/lookup/${searchMob}`, {
+        params: {
+          country: currentUser?.country || 'IN',
+          countryCode: currentUser?.countryCode || '+91',
+        },
+      });
+      setScorerSearchResult(res.data?.data || { exists: false });
     } catch (e) {
-      showCustomAlert('Error', 'Failed to search player');
+      setScorerSearchResult({ exists: false });
     } finally {
       setIsScorerSearching(false);
     }
   };
+
+  useEffect(() => {
+    const digits = String(newScorerMobile || '').replace(/\D/g, '');
+    if (digits.length < 7) {
+      setScorerSearchResult(null);
+      return;
+    }
+    const timer = setTimeout(() => handleSearchScorer(digits), 350);
+    return () => clearTimeout(timer);
+  }, [newScorerMobile]);
 
   const [scorerTab, setScorerTab] = useState('teamA'); // 'teamA' | 'teamB' | 'search'
   const [scorerAddingId, setScorerAddingId] = useState(null); // tracks loading per player
@@ -2528,16 +2547,19 @@ const LiveScorerScreen = ({ navigation, route }) => {
                 {[
                   { key: 'teamA', label: match?.teamA?.name || 'Team A' },
                   { key: 'teamB', label: match?.teamB?.name || 'Team B' },
-                  { key: 'search', label: '🔍 Search' },
+                  { key: 'search', label: 'Search', icon: 'magnify' },
                 ].map(tab => (
                   <TouchableOpacity
                     key={tab.key}
                     onPress={() => setScorerTab(tab.key)}
                     style={[
-                      { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+                      { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 },
                       scorerTab === tab.key && { backgroundColor: colors.primary },
                     ]}
                   >
+                    {tab.icon ? (
+                      <Icon name={tab.icon} size={13} color={scorerTab === tab.key ? '#000' : colors.textSecondary} />
+                    ) : null}
                     <Text
                       numberOfLines={1}
                       style={{
@@ -2560,7 +2582,7 @@ const LiveScorerScreen = ({ navigation, route }) => {
                     <Icon name="phone-outline" size={20} color={colors.textTertiary} />
                     <TextInput
                       style={{ flex: 1, color: colors.textPrimary, fontSize: 15, paddingVertical: 12, marginLeft: 8 }}
-                      placeholder="10-digit mobile number"
+                      placeholder="Mobile number (or +code)"
                       placeholderTextColor={colors.textTertiary}
                       keyboardType="phone-pad"
                       value={newScorerMobile}
@@ -2568,11 +2590,11 @@ const LiveScorerScreen = ({ navigation, route }) => {
                         if (val === newScorerMobile) return;
                         setNewScorerMobile(val);
                         setScorerSearchResult(null);
-                        if (val.length === 10) {
+                        if (val.replace(/\D/g, '').length >= 8) {
                           handleSearchScorer(val);
                         }
                       }}
-                      maxLength={10}
+                      maxLength={15}
                     />
                     {isScorerSearching && <AppLoader color={colors.primary} size="small" />}
                   </View>

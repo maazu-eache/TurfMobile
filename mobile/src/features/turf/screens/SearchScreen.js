@@ -349,7 +349,8 @@ const SortChip = ({ label, icon, active, onPress }) => (
     if (!text || text.length < 2) { setLocResults([]); return; }
     setLocLoading(true);
     try {
-      const locationRes = await api.get(`/location/search?q=${encodeURIComponent(text)}`);
+      const countryParam = user?.country ? `&country=${encodeURIComponent(user.country)}` : '';
+      const locationRes = await api.get(`/location/search?q=${encodeURIComponent(text)}${countryParam}`);
       const locationData = locationRes.data;
       
       if (locationData && locationData.length > 0) {

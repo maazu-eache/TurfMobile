@@ -86,25 +86,29 @@ const BroadcasterScreen = ({ navigation, route }) => {
   const winnerShownRef = useRef(false);
   const matchCompletedPromptedRef = useRef(false);
   const inningsBreakDataRef = useRef(null);
+  const inningsBreakShownRef = useRef(false);
+  const inningsBreakTimerRef = useRef(null);
   const [matchCompleted, setMatchCompleted] = useState(false);
   const [inningsBreakCard, setInningsBreakCard] = useState(null);
   const activePopupRef = useRef(null); // { type, title, sub, color }
   const popupClearTimerRef = useRef(null);
 
   // Safely intercept hardware Back button so pressing Back never crashes or accidentally exits live stream!
-  const handleExitCleanly = useCallback((shouldEnd = false) => {
+  const handleExitCleanly = useCallback(async (shouldEnd = false) => {
     try {
       ScoreVerseRtmp?.stopStream?.();
     } catch {}
+    setStreamStatus('ended');
     if (shouldEnd) {
-      api.post(`/broadcast/matches/${matchId}/end`).catch(() => {});
+      try {
+        await api.post(`/broadcast/matches/${matchId}/end`);
+      } catch {}
     } else {
       api.post(`/broadcast/matches/${matchId}/heartbeat`, {
         deviceId: deviceIdRef.current,
         state: 'reconnecting',
       }).catch(() => {});
     }
-    setStreamStatus('ended');
     // Small delay lets Camera2 + OpenGL tear down safely before orientation changes back to Portrait
     setTimeout(() => {
       try { ScoreVerseRtmp?.setLandscapeMode?.(false); } catch {}
@@ -112,21 +116,34 @@ const BroadcasterScreen = ({ navigation, route }) => {
     }, 180);
   }, [matchId, navigation]);
 
+  const confirmPermanentEnd = useCallback(() => {
+    setTimeout(() => {
+      showCustomAlert(
+        'End Live Permanently?',
+        'Once ended, you will NOT be able to go live again for this match. Only the replay will be available. Are you sure?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Yes, End Live', style: 'destructive', onPress: () => handleExitCleanly(true) },
+        ]
+      );
+    }, 150);
+  }, [handleExitCleanly]);
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       showCustomAlert(
         'Live Broadcast Active',
-        'Do you want to pause (resume later on same YouTube link) or end the live broadcast?',
+        'Do you want to pause (resume later on same YouTube link), keep streaming, or stop & end the live broadcast?',
         [
           { text: 'Keep Live', style: 'cancel' },
           { text: 'Pause & Exit', onPress: () => handleExitCleanly(false) },
-          { text: 'End Live', style: 'destructive', onPress: () => handleExitCleanly(true) },
+          { text: 'Stop & End Live', style: 'destructive', onPress: confirmPermanentEnd },
         ]
       );
       return true;
     });
     return () => sub.remove();
-  }, [handleExitCleanly]);
+  }, [handleExitCleanly, confirmPermanentEnd]);
 
   // Lock screen to Landscape while on BroadcasterScreen, restore Portrait on exit
   useEffect(() => {
@@ -172,7 +189,7 @@ const BroadcasterScreen = ({ navigation, route }) => {
       const batName = batTeamObj?.shortName || batTeamObj?.name || 'TEAM';
       const bowlName = bowlTeamObj?.shortName || bowlTeamObj?.name || 'OPP';
       const ballObjs = Array.isArray(liveState?.currentOverBalls) ? liveState.currentOverBalls : [];
-      const ballLabels = ballObjs.slice(-6).map((b) =>
+      const ballLabels = ballObjs.map((b) =>
         typeof b === 'object' ? String(b.display ?? b.runs ?? 0) : String(b)
       );
 
@@ -251,6 +268,7 @@ const BroadcasterScreen = ({ navigation, route }) => {
               popupSub: '',
               popupColor: '',
               cards: [],
+              inningsBreak: null,
             }));
           }
         }, durationMs);
@@ -441,21 +459,35 @@ const BroadcasterScreen = ({ navigation, route }) => {
         );
       }
 
-      // Auto-fetch & show full Innings Break scorecard during INNINGS_BREAK
+      // Auto-fetch & show 1st Innings Break scorecard ONCE for 8 seconds
+      // (never while a FOUR/SIX/WICKET highlight is active or once a 2nd-innings ball is bowled!)
       const scoringStateVal = String(match?.scoringState || liveState?.scoringState || '').toUpperCase();
-      const isInningsBreak =
+      const activePopup = activePopupRef.current;
+      const hasHighlightPopup = Boolean(
+        activePopup?.type && ['FOUR', 'SIX', 'WICKET', 'WINNER', 'MILESTONE'].includes(String(activePopup.type).toUpperCase())
+      );
+      const isSecondInningsBallBowled =
+        innNum >= 2 && (legalBalls > 0 || curRuns > 0 || Number(score?.wickets || 0) > 0);
+      const isBreakMoment =
         scoringStateVal === 'INNINGS_BREAK' ||
         match?.status === 'innings_break' ||
-        liveState?.status === 'innings_break';
+        liveState?.status === 'innings_break' ||
+        (innNum === 2 && !isSecondInningsBallBowled);
 
-      if (isInningsBreak && !inningsBreakDataRef.current && matchId) {
+      const shouldShowInningsBreak =
+        isBreakMoment && !isSecondInningsBallBowled && !hasHighlightPopup && !inningsBreakShownRef.current;
+
+      if (shouldShowInningsBreak && !inningsBreakDataRef.current && matchId) {
         inningsBreakDataRef.current = 'loading';
         api
           .get(`/matches/${matchId}/scorecard`)
           .then((res) => {
             const scList = res?.data?.data?.scorecards || res?.data?.data || [];
             const inn1 = Array.isArray(scList) ? scList[0] : null;
-            if (!inn1) return;
+            if (!inn1) {
+              inningsBreakDataRef.current = null;
+              return;
+            }
             const maxOv = Number(match?.overs || 0);
             const tBalls = maxOv * 6;
             const rawBatting = Array.isArray(inn1?.batting) ? inn1.batting : [];
@@ -540,16 +572,26 @@ const BroadcasterScreen = ({ navigation, route }) => {
             };
             inningsBreakDataRef.current = cardPayload;
             setInningsBreakCard(cardPayload);
+            if (inningsBreakTimerRef.current) clearTimeout(inningsBreakTimerRef.current);
+            inningsBreakTimerRef.current = setTimeout(() => {
+              inningsBreakShownRef.current = true;
+              inningsBreakDataRef.current = null;
+              setInningsBreakCard(null);
+            }, 8000);
           })
           .catch(() => {
             inningsBreakDataRef.current = null;
           });
-      } else if (!isInningsBreak && inningsBreakDataRef.current) {
+      } else if ((!shouldShowInningsBreak) && inningsBreakDataRef.current && inningsBreakDataRef.current !== 'loading') {
+        if (inningsBreakTimerRef.current) {
+          clearTimeout(inningsBreakTimerRef.current);
+          inningsBreakTimerRef.current = null;
+        }
+        if (isSecondInningsBallBowled) inningsBreakShownRef.current = true;
         inningsBreakDataRef.current = null;
         setInningsBreakCard(null);
       }
 
-      const activePopup = activePopupRef.current;
       ScoreVerseRtmp.updateOverlay(JSON.stringify({
         ...basePayload,
         popupType: activePopup?.type || '',
@@ -557,7 +599,7 @@ const BroadcasterScreen = ({ navigation, route }) => {
         popupSub: activePopup?.sub || '',
         popupColor: activePopup?.color || '',
         cards: activePopup?.cards || [],
-        inningsBreak: isInningsBreak ? (inningsBreakCard || null) : null,
+        inningsBreak: shouldShowInningsBreak ? (inningsBreakCard || null) : null,
       }));
     } catch {
       // ignore bitmap sync errors
@@ -576,11 +618,15 @@ const BroadcasterScreen = ({ navigation, route }) => {
       } else if (evt.type === 'bitrate') {
         const bps = Number(evt.bitrate ?? evt.message ?? 0);
         if (bps > 0) {
-          setLiveBitrateMbps((bps / 1_000_000).toFixed(1));
-          setSignalStrength(bps >= 1_500_000 ? 'good' : bps >= 700_000 ? 'fair' : 'poor');
+          setLiveBitrateMbps(
+            bps >= 1_000_000 ? `${(bps / 1_000_000).toFixed(1)} Mbps` : `${Math.round(bps / 1000)} kbps`
+          );
+          setSignalStrength(bps >= 1_200_000 ? 'good' : bps >= 500_000 ? 'fair' : 'poor');
         }
-      } else if (evt.type === 'reconnecting' || evt.type === 'connecting') {
-        setSignalStrength('fair');
+      } else if (evt.type === 'reconnecting' || evt.type === 'disconnected' || evt.type === 'connecting') {
+        setStreamStatus('reconnecting');
+        setLiveBitrateMbps(null);
+        setSignalStrength('poor');
       } else if (evt.type === 'auth_error' || evt.type === 'error') {
         setSignalStrength('poor');
       }
@@ -801,20 +847,15 @@ const BroadcasterScreen = ({ navigation, route }) => {
 
   const handleEndConfirm = useCallback(() => {
     showCustomAlert(
-      'End Live Broadcast?',
-      'This will finish the YouTube Live stream and save the replay + highlights automatically.',
+      'Live Broadcast Active',
+      'Do you want to pause (resume later on the same YouTube link), keep streaming, or stop & end the live broadcast?',
       [
-        { text: 'Keep Streaming', style: 'cancel' },
-        {
-          text: 'End Now',
-          style: 'destructive',
-          onPress: async () => {
-            handleExitCleanly(true);
-          },
-        },
+        { text: 'Keep Live', style: 'cancel' },
+        { text: 'Pause & Exit', onPress: () => handleExitCleanly(false) },
+        { text: 'Stop & End Live', style: 'destructive', onPress: confirmPermanentEnd },
       ]
     );
-  }, [matchId, navigation]);
+  }, [handleExitCleanly, confirmPermanentEnd]);
 
   const signalColor =
     signalStrength === 'good' ? '#2ED573' : signalStrength === 'fair' ? '#FF8F00' : '#F44336';
@@ -859,7 +900,11 @@ const BroadcasterScreen = ({ navigation, route }) => {
           <View style={styles.signalBadge}>
             <Icon name="wifi" size={14} color={signalColor} />
             <Text style={[styles.signalText, { color: signalColor }]}>
-              {liveBitrateMbps ? `720p • ${liveBitrateMbps} Mbps` : '720p'}
+              {streamStatus === 'reconnecting'
+                ? 'Reconnecting...'
+                : liveBitrateMbps
+                  ? `720p • ${liveBitrateMbps}`
+                  : '720p'}
             </Text>
           </View>
         </View>

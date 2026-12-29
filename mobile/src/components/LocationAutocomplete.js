@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import {
   View,
   Text,
@@ -162,12 +163,15 @@ const LocationAutocomplete = ({
   onChangeText,
   onSelectLocation,
   placeholder = 'Search city or area...',
+  country = '',
   style,
   variant = 'standard',
   error,
   icon = 'location-outline',
 }) => {
   const { colors, shadows, isDark } = useTheme();
+  const userCountry = useSelector((s) => s.auth?.user?.country);
+  const effectiveCountry = country || userCountry || '';
   const styles = useMemo(() => createStyles(colors, shadows, isDark), [colors, shadows, isDark]);
 
   const [query, setQuery] = useState(value ?? '');
@@ -204,7 +208,8 @@ const LocationAutocomplete = ({
     }
     setIsLoading(true);
     try {
-      const res = await api.get(`/location/search?q=${encodeURIComponent(searchQuery)}`);
+      const countryParam = effectiveCountry ? `&country=${encodeURIComponent(effectiveCountry)}` : '';
+      const res = await api.get(`/location/search?q=${encodeURIComponent(searchQuery)}${countryParam}`);
       const data = res.data;
       setResults(data);
       setSearched(true);
@@ -287,7 +292,8 @@ const LocationAutocomplete = ({
     // One more attempt to resolve via API
     setIsLoading(true);
     try {
-      const res = await api.get(`/location/search?q=${encodeURIComponent(searchQuery)}`);
+      const countryParam = effectiveCountry ? `&country=${encodeURIComponent(effectiveCountry)}` : '';
+      const res = await api.get(`/location/search?q=${encodeURIComponent(searchQuery)}${countryParam}`);
       const data = res.data;
       if (data && data.length > 0) {
         handleSelect(data[0]);

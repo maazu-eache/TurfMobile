@@ -41,12 +41,14 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
     private const val WIDTH = 1280
     private const val HEIGHT = 720
     private const val FPS = 30
-    // Adaptive 720p30 bitrate: starts at 1.8 Mbps, drops as low as 250 kbps on weak turf 3G/4G, ramps to 2.5 Mbps on Wi-Fi
-    private const val VIDEO_BITRATE = 1800 * 1024
-    private const val MIN_VIDEO_BITRATE = 250 * 1024
+    // Ultra-resilient adaptive 720p30 bitrate for BOTH Match & Auction broadcasts:
+    // Starts at 1.2 Mbps, drops smoothly down to 120 kbps on weak mobile signal (never stalls to "No data"),
+    // and ramps up to 2.5 Mbps when on fast 4G/Wi-Fi.
+    private const val VIDEO_BITRATE = 1200 * 1024
+    private const val MIN_VIDEO_BITRATE = 120 * 1024
     private const val MAX_VIDEO_BITRATE = 2500 * 1024
-    private const val RECONNECT_SAFE_BITRATE = 1000 * 1024
-    private const val AUDIO_BITRATE = 96 * 1024
+    private const val RECONNECT_SAFE_BITRATE = 500 * 1024
+    private const val AUDIO_BITRATE = 64 * 1024
     private const val AUDIO_SAMPLE_RATE = 44100
 
     @Volatile
@@ -58,16 +60,90 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
   private val logoExecutor = Executors.newFixedThreadPool(2)
   private var scoreVerseLogoBmp: Bitmap? = null
   private var rtmpCamera: RtmpCamera2? = null
+  private var boundPreviewView: OpenGlView? = null
   private var overlayFilter: ImageObjectFilterRender? = null
   private var lastOverlayJson: String? = null
   private var activeUrl: String? = null
   private var isMuted: Boolean = false
+  private var isFrontCamera: Boolean = false
   private var isManuallyStopped: Boolean = false
   private var surfaceReady: Boolean = false
   private var currentTargetBitrate: Int = VIDEO_BITRATE
   private var lastBitrateAdjustMs: Long = 0L
+  private var lastNonZeroBitrateMs: Long = 0L
+  private var lastAnyBitrateEventMs: Long = 0L
   private var reconnectAttempts: Int = 0
   private var isReconnectingScheduled: Boolean = false
+  private var isRebuilding: Boolean = false
+  private var watchdogRunning: Boolean = false
+  @Volatile
+  private var connectionGeneration: Long = 0L
+
+  // Per-camera generation proxy: ensures a late onDisconnect() / onConnectionFailed() from a
+  // torn-down oldCam can NEVER kill or loop the newly rebuilt freshCam!
+  private inner class BoundConnectChecker(private val gen: Long) : ConnectChecker {
+    private fun isCurrent(): Boolean = gen == connectionGeneration && !isManuallyStopped
+    override fun onConnectionStarted(url: String) {
+      if (isCurrent()) this@ScoreVerseRtmpModule.onConnectionStarted(url)
+    }
+    override fun onConnectionSuccess() {
+      if (isCurrent()) this@ScoreVerseRtmpModule.onConnectionSuccess()
+    }
+    override fun onConnectionFailed(reason: String) {
+      if (isCurrent()) this@ScoreVerseRtmpModule.onConnectionFailed(reason)
+    }
+    override fun onNewBitrate(bitrate: Long) {
+      if (isCurrent()) this@ScoreVerseRtmpModule.onNewBitrate(bitrate)
+    }
+    override fun onDisconnect() {
+      if (isCurrent()) this@ScoreVerseRtmpModule.onDisconnect()
+    }
+    override fun onAuthError() {
+      if (isCurrent()) this@ScoreVerseRtmpModule.onAuthError()
+    }
+    override fun onAuthSuccess() {
+      if (isCurrent()) this@ScoreVerseRtmpModule.onAuthSuccess()
+    }
+  }
+
+  // Independent 2s stall watchdog: catches FROZEN TCP sockets where RootEncoder stops calling
+  // onNewBitrate() altogether (the UI would otherwise stay stuck at the last "0.9 Mbps" forever).
+  private val stallWatchdogRunnable = object : Runnable {
+    override fun run() {
+      if (isManuallyStopped) {
+        watchdogRunning = false
+        return
+      }
+      val now = System.currentTimeMillis()
+      val cam = rtmpCamera
+      if (cam != null && cam.isStreaming && !isReconnectingScheduled && !isRebuilding) {
+        val sinceAny = if (lastAnyBitrateEventMs > 0L) now - lastAnyBitrateEventMs else 0L
+        val sinceNonZero = if (lastNonZeroBitrateMs > 0L) now - lastNonZeroBitrateMs else 0L
+        if (sinceAny > 12000L || sinceNonZero > 12000L) {
+          lastAnyBitrateEventMs = now
+          lastNonZeroBitrateMs = now
+          currentTargetBitrate = maxOf(MIN_VIDEO_BITRATE, currentTargetBitrate / 2)
+          scheduleAdaptiveReconnect(1000L, forceReset = true)
+        }
+      }
+      mainHandler.postDelayed(this, 2000L)
+    }
+  }
+
+  private fun startStallWatchdog() {
+    val now = System.currentTimeMillis()
+    lastAnyBitrateEventMs = now
+    lastNonZeroBitrateMs = now
+    if (!watchdogRunning) {
+      watchdogRunning = true
+      mainHandler.postDelayed(stallWatchdogRunnable, 2000L)
+    }
+  }
+
+  private fun stopStallWatchdog() {
+    watchdogRunning = false
+    mainHandler.removeCallbacks(stallWatchdogRunnable)
+  }
 
   override fun getName(): String = NAME
 
@@ -123,8 +199,19 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
 
   private fun ensureCamera(): RtmpCamera2? {
     val glView = previewView ?: return null
+    // If React Native mounted a brand-new OpenGlView (e.g. switching between Match and Auction broadcaster
+    // or re-entering after back), detach the old camera cleanly and bind to the live SurfaceView!
+    if (rtmpCamera != null && boundPreviewView !== glView) {
+      try { rtmpCamera?.stopStream() } catch (_: Throwable) {}
+      try { rtmpCamera?.stopPreview() } catch (_: Throwable) {}
+      rtmpCamera = null
+      overlayFilter = null
+      surfaceReady = false
+    }
     if (rtmpCamera == null) {
-      rtmpCamera = RtmpCamera2(glView, this)
+      boundPreviewView = glView
+      val gen = ++connectionGeneration
+      rtmpCamera = RtmpCamera2(glView, BoundConnectChecker(gen))
       glView.holder.addCallback(object : SurfaceHolder.Callback {
         override fun surfaceCreated(holder: SurfaceHolder) {
           surfaceReady = true
@@ -140,6 +227,7 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
         }
         override fun surfaceDestroyed(holder: SurfaceHolder) {
           surfaceReady = false
+          overlayFilter = null
         }
       })
     }
@@ -173,8 +261,22 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
 
   @ReactMethod
   fun startStream(rtmpUrl: String, streamKey: String, promise: Promise) {
+    startStreamInternal(rtmpUrl, streamKey, promise, 0)
+  }
+
+  private fun startStreamInternal(rtmpUrl: String, streamKey: String, promise: Promise, attempt: Int) {
     mainHandler.post {
       try {
+        val glView = previewView
+        if (glView == null || glView.holder?.surface?.isValid != true) {
+          if (attempt < 8) {
+            mainHandler.postDelayed({ startStreamInternal(rtmpUrl, streamKey, promise, attempt + 1) }, 350L)
+            return@post
+          }
+          promise.reject("NO_PREVIEW", "Camera preview Surface is not ready yet. Please retry.")
+          return@post
+        }
+
         val camera = ensureCamera()
         if (camera == null) {
           promise.reject("NO_PREVIEW", "Camera preview is not attached yet. Please retry.")
@@ -205,11 +307,17 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
         attachOverlayIfNeeded(camera)
         if (isMuted) camera.disableAudio() else camera.enableAudio()
         setKeepScreenOn(true)
+        startStallWatchdog()
         camera.startStream(fullUrl)
         promise.resolve(true)
       } catch (e: Exception) {
-        emitEvent("error", e.message ?: "Failed to start RTMP stream")
-        promise.reject("STREAM_ERROR", e.message, e)
+        val msg = e.message ?: "Failed to start RTMP stream"
+        if (attempt < 5 && msg.contains("Surface", ignoreCase = true)) {
+          mainHandler.postDelayed({ startStreamInternal(rtmpUrl, streamKey, promise, attempt + 1) }, 400L)
+          return@post
+        }
+        emitEvent("error", msg)
+        promise.reject("STREAM_ERROR", msg, e)
       }
     }
   }
@@ -217,12 +325,18 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
   @ReactMethod
   fun stopStream() {
     isManuallyStopped = true
+    isReconnectingScheduled = false
+    isRebuilding = false
+    connectionGeneration++
+    stopStallWatchdog()
     mainHandler.post {
       val cam = rtmpCamera
       rtmpCamera = null
+      boundPreviewView = null
       overlayFilter = null
       lastOverlayJson = null
       activeUrl = null
+      isFrontCamera = false
       if (cam != null) {
         try {
           if (cam.isStreaming) cam.stopStream()
@@ -245,6 +359,7 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
     mainHandler.post {
       try {
         rtmpCamera?.switchCamera()
+        isFrontCamera = !isFrontCamera
       } catch (e: Exception) {
         emitEvent("error", "Camera flip failed: ${e.message}")
       }
@@ -654,7 +769,516 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
     paint.style = Paint.Style.FILL
   }
 
+  private fun drawSocialPromoPill(canvas: Canvas, paint: Paint, left: Float, top: Float, right: Float) {
+    val bottom = top + 28f
+    val rect = RectF(left, top, right, bottom)
+    paint.color = Color.argb(215, 7, 25, 59)
+    canvas.drawRoundRect(rect, 14f, 14f, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.2f
+    paint.color = Color.argb(120, 255, 204, 0)
+    canvas.drawRoundRect(rect, 14f, 14f, paint)
+    paint.style = Paint.Style.FILL
+
+    val cy = (top + bottom) / 2f
+    // Tiny YouTube red badge + white play triangle
+    val ytRect = RectF(left + 10f, cy - 6.5f, left + 28f, cy + 6.5f)
+    paint.color = Color.parseColor("#FF0000")
+    canvas.drawRoundRect(ytRect, 3.5f, 3.5f, paint)
+    val playPath = android.graphics.Path().apply {
+      moveTo(left + 16.5f, cy - 3.6f)
+      lineTo(left + 23f, cy)
+      lineTo(left + 16.5f, cy + 3.6f)
+      close()
+    }
+    paint.color = Color.WHITE
+    canvas.drawPath(playPath, paint)
+
+    paint.textSize = 11.5f
+    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    paint.textAlign = Paint.Align.LEFT
+    canvas.drawText("Subscribe", left + 33f, cy + 4f, paint)
+
+    // Separator dot
+    paint.color = Color.parseColor("#FFCC00")
+    canvas.drawCircle(left + 99f, cy, 2f, paint)
+
+    // Tiny Instagram icon (magenta rounded square + white ring)
+    val igRect = RectF(left + 108f, cy - 6.5f, left + 121f, cy + 6.5f)
+    paint.color = Color.parseColor("#E1306C")
+    canvas.drawRoundRect(igRect, 3.5f, 3.5f, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.3f
+    paint.color = Color.WHITE
+    canvas.drawCircle(left + 114.5f, cy, 3.2f, paint)
+    paint.style = Paint.Style.FILL
+    canvas.drawCircle(left + 118.2f, cy - 3.3f, 0.9f, paint)
+
+    paint.color = Color.WHITE
+    paint.textSize = 11.5f
+    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    canvas.drawText("@scoreverse.in", left + 126f, cy + 4f, paint)
+  }
+
+  private fun renderAuctionOverlayBitmap(data: JSONObject): Bitmap {
+    val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    val navy = Color.parseColor("#07193B")
+    val navyLight = Color.parseColor("#0F2957")
+    val white = Color.WHITE
+    val gold = Color.parseColor("#FFCC00")
+    val crimson = Color.parseColor("#D91E36")
+    val emerald = Color.parseColor("#16A34A")
+    val amber = Color.parseColor("#D97706")
+    val slate = Color.parseColor("#94A3B8")
+    val darkText = Color.parseColor("#0F172A")
+
+    val tournamentName = data.optString("tournamentName", "LIVE AUCTION").uppercase().take(28)
+    val setName = data.optString("setName", "").uppercase().take(22)
+    val totalSold = data.optInt("totalSold", 0)
+    val totalUnsold = data.optInt("totalUnsold", 0)
+    val totalSkipped = data.optInt("totalSkipped", 0)
+    val totalUpcoming = data.optInt("totalUpcoming", 0)
+    val prevBidText = data.optString("prevBidText", "").take(28)
+    val watermark = data.optString("watermark", "Powered by ScoreVerse")
+
+    val playerObj = data.optJSONObject("player")
+    val playerName = playerObj?.optString("name", "")?.take(26) ?: ""
+    val playerRole = playerObj?.optString("role", "")?.uppercase()?.take(18) ?: ""
+    val playerStyle = playerObj?.optString("style", "")?.take(28) ?: ""
+    val playerPhoto = playerObj?.optString("photo", "") ?: ""
+    val basePrice = playerObj?.optInt("basePrice", 0) ?: 0
+    val highestBid = data.optInt("highestBid", 0)
+    val leadingTeam = data.optString("leadingTeam", "").uppercase().take(18)
+    val leadingTeamShort = data.optString("leadingTeamShort", "").uppercase().take(5)
+    val leadingTeamLogo = data.optString("leadingTeamLogo", "")
+    val statsLine = playerObj?.optString("statsLine", "")?.take(46) ?: ""
+
+    val teamsArray = data.optJSONArray("teams")
+    val bidTrail = data.optString("bidTrail", "").take(64)
+    val eventType = data.optString("eventType", "").uppercase() // SOLD | UNSOLD | SKIPPED | COMPLETED
+    val eventTitle = data.optString("eventTitle", "").take(34)
+    val eventSub = data.optString("eventSub", "").take(44)
+
+    // Pre-fetch logos asynchronously without blocking frame render
+    if (playerPhoto.isNotEmpty()) fetchLogoIfNeeded(playerPhoto)
+    if (leadingTeamLogo.isNotEmpty()) fetchLogoIfNeeded(leadingTeamLogo)
+
+    // 1. Top-right ScoreVerse watermark pill (compact)
+    if (watermark.isNotEmpty()) {
+      val pillRect = RectF(1010f, 16f, 1260f, 52f)
+      paint.color = Color.argb(215, 7, 25, 59)
+      canvas.drawRoundRect(pillRect, 18f, 18f, paint)
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = 1.2f
+      paint.color = Color.argb(140, 255, 204, 0)
+      canvas.drawRoundRect(pillRect, 18f, 18f, paint)
+      paint.style = Paint.Style.FILL
+
+      val appIcon = scoreVerseLogoBmp ?: try {
+        val drawable = ContextCompat.getDrawable(reactContext, R.mipmap.ic_launcher_round)
+          ?: ContextCompat.getDrawable(reactContext, R.mipmap.ic_launcher)
+        if (drawable != null) {
+          val bmpOut = Bitmap.createBitmap(26, 26, Bitmap.Config.ARGB_8888)
+          val cOut = Canvas(bmpOut)
+          drawable.setBounds(0, 0, 26, 26)
+          drawable.draw(cOut)
+          scoreVerseLogoBmp = bmpOut
+          bmpOut
+        } else null
+      } catch (_: Throwable) { null }
+      if (appIcon != null) {
+        val iconDest = RectF(1019f, 21f, 1045f, 47f)
+        canvas.drawBitmap(appIcon, null, iconDest, paint)
+      }
+      paint.color = white
+      paint.textSize = 14f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      paint.textAlign = Paint.Align.LEFT
+      canvas.drawText(watermark, 1052f, 39f, paint)
+      drawSocialPromoPill(canvas, paint, 1010f, 58f, 1260f)
+    }
+
+    // 2. Top-left Compact Auction Header + SOLD / UNSOLD / SKIPPED / UPCOMING pills
+    val hdrRect = RectF(20f, 16f, 650f, 58f)
+    paint.color = Color.argb(228, 7, 25, 59)
+    canvas.drawRoundRect(hdrRect, 10f, 10f, paint)
+    paint.color = gold
+    canvas.drawRoundRect(RectF(20f, 16f, 26f, 58f), 3f, 3f, paint)
+
+    paint.color = crimson
+    canvas.drawCircle(42f, 37f, 5f, paint)
+    paint.color = white
+    paint.textSize = 15f
+    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    paint.textAlign = Paint.Align.LEFT
+    canvas.drawText(tournamentName.take(20), 54f, 34f, paint)
+    paint.color = slate
+    paint.textSize = 10f
+    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+    canvas.drawText(if (setName.isNotEmpty()) setName else "LIVE AUCTION", 54f, 48f, paint)
+
+    fun drawCountPill(x: Float, label: String, count: Int, bg: Int) {
+      val r = RectF(x, 22f, x + 70f, 52f)
+      paint.color = bg
+      canvas.drawRoundRect(r, 7f, 7f, paint)
+      paint.color = white
+      paint.textSize = 13f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      paint.textAlign = Paint.Align.CENTER
+      canvas.drawText(count.toString(), r.centerX(), 37f, paint)
+      paint.textSize = 7.5f
+      canvas.drawText(label, r.centerX(), 47f, paint)
+      paint.textAlign = Paint.Align.LEFT
+    }
+    drawCountPill(338f, "SOLD", totalSold, emerald)
+    drawCountPill(414f, "UNSOLD", totalUnsold, crimson)
+    drawCountPill(490f, "SKIPPED", totalSkipped, amber)
+    drawCountPill(566f, "UPCOMING", totalUpcoming, Color.parseColor("#2563EB"))
+
+    // 3. MINIMAL LEFT-SIDE PLAYER CARD (Compact 236x326 so video breathes!)
+    if (playerName.isNotEmpty()) {
+      val cardLeft = 20f
+      val cardTop = 68f
+      val cardRight = 256f
+      val cardBottom = 398f
+      val cardW = cardRight - cardLeft
+      val cardCenterX = (cardLeft + cardRight) / 2f
+
+      val pCardRect = RectF(cardLeft, cardTop, cardRight, cardBottom)
+      paint.color = Color.argb(228, 7, 25, 59)
+      canvas.drawRoundRect(pCardRect, 14f, 14f, paint)
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = 1.6f
+      paint.color = Color.argb(190, 255, 204, 0)
+      canvas.drawRoundRect(pCardRect, 14f, 14f, paint)
+      paint.style = Paint.Style.FILL
+
+      // Compact Gold header strip
+      val topStrip = RectF(cardLeft, cardTop, cardRight, cardTop + 26f)
+      paint.color = gold
+      canvas.drawRoundRect(topStrip, 14f, 14f, paint)
+      canvas.drawRect(RectF(cardLeft, cardTop + 14f, cardRight, cardTop + 26f), paint)
+      paint.color = navy
+      paint.textSize = 11f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      paint.textAlign = Paint.Align.CENTER
+      canvas.drawText(if (playerRole.isNotEmpty()) playerRole else "ON THE BLOCK", cardCenterX, cardTop + 17f, paint)
+
+      // Compact Portrait Photo (92x92)
+      val photoSize = 92f
+      val photoLeft = cardCenterX - photoSize / 2f
+      val photoTop = cardTop + 36f
+      val photoRect = RectF(photoLeft, photoTop, photoLeft + photoSize, photoTop + photoSize)
+      val photoBmp = if (playerPhoto.isNotEmpty()) logoCache[playerPhoto] else null
+      if (photoBmp != null) {
+        val clipPath = android.graphics.Path().apply {
+          addRoundRect(photoRect, 12f, 12f, android.graphics.Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clipPath)
+        val scale = maxOf(photoSize / photoBmp.width.toFloat(), photoSize / photoBmp.height.toFloat())
+        val dw = photoBmp.width * scale
+        val dh = photoBmp.height * scale
+        val dst = RectF(
+          cardCenterX - dw / 2f,
+          photoTop + photoSize / 2f - dh / 2f,
+          cardCenterX + dw / 2f,
+          photoTop + photoSize / 2f + dh / 2f
+        )
+        canvas.drawBitmap(photoBmp, null, dst, paint)
+        canvas.restore()
+      } else {
+        paint.color = navyLight
+        canvas.drawRoundRect(photoRect, 12f, 12f, paint)
+        paint.color = gold
+        paint.textSize = 32f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        canvas.drawText(playerName.take(2).uppercase(), cardCenterX, photoTop + 56f, paint)
+      }
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = 2f
+      paint.color = gold
+      canvas.drawRoundRect(photoRect, 12f, 12f, paint)
+      paint.style = Paint.Style.FILL
+
+      // Player Name & Style
+      paint.color = white
+      paint.textSize = 18f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText(playerName.take(18), cardCenterX, photoTop + photoSize + 22f, paint)
+
+      if (playerStyle.isNotEmpty()) {
+        paint.color = Color.parseColor("#CBD5E1")
+        paint.textSize = 9.5f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        canvas.drawText(playerStyle.take(30), cardCenterX, photoTop + photoSize + 36f, paint)
+      }
+
+      // Compact 2x3 Career Stats Grid
+      val statsObj = playerObj?.optJSONObject("stats")
+      val matVal = statsObj?.optString("matches", "0") ?: "0"
+      val runVal = statsObj?.optString("runs", "0") ?: "0"
+      val srVal = statsObj?.optString("sr", "-") ?: "-"
+      val avgVal = statsObj?.optString("avg", "-") ?: "-"
+      val wktVal = statsObj?.optString("wickets", "0") ?: "0"
+      val ecoVal = statsObj?.optString("economy", "-") ?: "-"
+
+      val statLabels = arrayOf("MAT", "RUNS", "SR", "AVG", "WKTS", "ECON")
+      val statValues = arrayOf(matVal, runVal, srVal, avgVal, wktVal, ecoVal)
+      val gridTop = photoTop + photoSize + 48f
+      val cellGap = 5f
+      val gridPad = 10f
+      val cellW = (cardW - gridPad * 2 - cellGap * 2) / 3f
+      val cellH = 38f
+
+      for (idx in 0 until 6) {
+        val r = idx / 3
+        val c = idx % 3
+        val cxLeft = cardLeft + gridPad + c * (cellW + cellGap)
+        val cyTop = gridTop + r * (cellH + cellGap)
+        val cellRect = RectF(cxLeft, cyTop, cxLeft + cellW, cyTop + cellH)
+        paint.color = Color.argb(185, 15, 41, 87)
+        canvas.drawRoundRect(cellRect, 6f, 6f, paint)
+        paint.color = slate
+        paint.textSize = 8.5f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        canvas.drawText(statLabels[idx], cellRect.centerX(), cyTop + 13f, paint)
+        paint.color = white
+        paint.textSize = 14f
+        canvas.drawText(statValues[idx], cellRect.centerX(), cyTop + 30f, paint)
+      }
+
+      // Base Price Footer Pill
+      val footerRect = RectF(cardLeft + 10f, cardBottom - 34f, cardRight - 10f, cardBottom - 10f)
+      paint.color = Color.argb(42, 255, 204, 0)
+      canvas.drawRoundRect(footerRect, 7f, 7f, paint)
+      paint.color = gold
+      paint.textSize = 12f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText("BASE: $basePrice PTS", cardCenterX, footerRect.centerY() + 4f, paint)
+      paint.textAlign = Paint.Align.LEFT
+    }
+
+    // 4. Compact Team Purse Strip (y = 576..618)
+    if (teamsArray != null && teamsArray.length() > 0) {
+      val maxTeams = minOf(teamsArray.length(), 8)
+      val stripTop = 576f
+      val stripBottom = 618f
+      val gap = 7f
+      val totalW = WIDTH - 40f
+      val cardW = (totalW - gap * (maxTeams - 1)) / maxTeams
+
+      for (i in 0 until maxTeams) {
+        val t = teamsArray.optJSONObject(i) ?: continue
+        val shortName = t.optString("shortName", "TM").uppercase().take(6)
+        val remaining = t.optInt("remaining", 0)
+        val squad = t.optInt("squad", 0)
+        val maxSquad = t.optInt("maxSquad", 15)
+        val isLeading = t.optBoolean("isLeading", false)
+
+        val left = 20f + i * (cardW + gap)
+        val rect = RectF(left, stripTop, left + cardW, stripBottom)
+        val teamLogoUrl = t.optString("logo", "")
+        if (teamLogoUrl.isNotEmpty()) fetchLogoIfNeeded(teamLogoUrl)
+
+        paint.color = if (isLeading) gold else Color.argb(225, 7, 25, 59)
+        canvas.drawRoundRect(rect, 8f, 8f, paint)
+        if (!isLeading) {
+          paint.style = Paint.Style.STROKE
+          paint.strokeWidth = 1f
+          paint.color = Color.argb(85, 255, 255, 255)
+          canvas.drawRoundRect(rect, 8f, 8f, paint)
+          paint.style = Paint.Style.FILL
+        }
+
+        val showLogo = cardW >= 150f
+        if (showLogo) {
+          drawCircularBadge(
+            canvas,
+            left + 22f,
+            (stripTop + stripBottom) / 2f,
+            14f,
+            teamLogoUrl,
+            shortName.take(2),
+            if (isLeading) "#07193B" else "#FFCC00",
+            if (isLeading) "#FFFFFF" else "#07193B"
+          )
+        }
+        val textCenterX = if (showLogo) left + 40f + (cardW - 44f) / 2f else rect.centerX()
+
+        paint.textAlign = Paint.Align.CENTER
+        paint.color = if (isLeading) navy else white
+        paint.textSize = 11.5f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        canvas.drawText(shortName, textCenterX, stripTop + 15f, paint)
+
+        paint.color = if (isLeading) darkText else gold
+        paint.textSize = 12.5f
+        canvas.drawText("${remaining} PTS", textCenterX, stripTop + 29f, paint)
+
+        paint.color = if (isLeading) navyLight else slate
+        paint.textSize = 8.5f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        canvas.drawText("SQ $squad/$maxSquad", textCenterX, stripTop + 39f, paint)
+      }
+      paint.textAlign = Paint.Align.LEFT
+    }
+
+    // 5. Sleek Minimal Bottom Bidding Ribbon (y = 626..704, height 78px)
+    val barRect = RectF(20f, 626f, 1260f, 704f)
+    paint.color = white
+    canvas.drawRoundRect(barRect, 12f, 12f, paint)
+
+    val leftRect = RectF(20f, 626f, 610f, 704f)
+    paint.color = navy
+    canvas.drawRoundRect(leftRect, 12f, 12f, paint)
+    canvas.drawRect(RectF(590f, 626f, 610f, 704f), paint)
+
+    if (playerName.isNotEmpty()) {
+      paint.color = gold
+      paint.textSize = 10.5f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText("LIVE BIDDING TRAIL", 40f, 648f, paint)
+
+      paint.color = white
+      paint.textSize = 19f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText(if (bidTrail.isNotEmpty()) bidTrail else "OPENING AT $basePrice PTS", 40f, 675f, paint)
+
+      paint.color = Color.parseColor("#CBD5E1")
+      paint.textSize = 10.5f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+      val subLine = if (setName.isNotEmpty()) "$setName • $playerName" else playerName
+      canvas.drawText(subLine.take(44), 40f, 694f, paint)
+    } else {
+      paint.color = gold
+      paint.textSize = 20f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText("WAITING FOR NEXT PLAYER...", 40f, 672f, paint)
+    }
+
+    // Center-right: Current Highest Bid + Previous Bid
+    val bidBg = RectF(624f, 634f, 996f, 696f)
+    paint.color = if (highestBid > 0) Color.parseColor("#EFF6FF") else Color.parseColor("#F1F5F9")
+    canvas.drawRoundRect(bidBg, 9f, 9f, paint)
+    paint.color = if (highestBid > 0) crimson else slate
+    paint.textSize = 9.5f
+    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    canvas.drawText(if (highestBid > 0) "CURRENT HIGHEST BID" else "OPENING BID", 640f, 650f, paint)
+
+    paint.color = navy
+    paint.textSize = 30f
+    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    canvas.drawText(if (highestBid > 0) "$highestBid PTS" else "$basePrice PTS", 640f, 680f, paint)
+
+    if (prevBidText.isNotEmpty()) {
+      paint.color = Color.parseColor("#475569")
+      paint.textSize = 10.5f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText("PREV: $prevBidText", 640f, 692f, paint)
+    }
+
+    // Far-right: Leading Team Badge (with circular logo + fallback!)
+    val teamRect = RectF(1008f, 634f, 1248f, 696f)
+    paint.color = if (leadingTeam.isNotEmpty()) gold else Color.parseColor("#E2E8F0")
+    canvas.drawRoundRect(teamRect, 9f, 9f, paint)
+
+    if (leadingTeam.isNotEmpty()) {
+      drawCircularBadge(
+        canvas,
+        1044f,
+        665f,
+        22f,
+        leadingTeamLogo,
+        leadingTeamShort.ifEmpty { leadingTeam.take(2) },
+        "#07193B",
+        "#FFFFFF"
+      )
+      paint.color = navy
+      paint.textSize = 9.5f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText("LEADING TEAM", 1076f, 653f, paint)
+      paint.textSize = 17f
+      canvas.drawText(leadingTeam.take(12), 1076f, 674f, paint)
+      if (leadingTeamShort.isNotEmpty()) {
+        paint.color = navyLight
+        paint.textSize = 10f
+        canvas.drawText(leadingTeamShort, 1076f, 689f, paint)
+      }
+    } else {
+      paint.color = Color.parseColor("#64748B")
+      paint.textSize = 14f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      paint.textAlign = Paint.Align.CENTER
+      canvas.drawText("NO BIDS YET", teamRect.centerX(), 670f, paint)
+      paint.textAlign = Paint.Align.LEFT
+    }
+
+    // Crisp outer border
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 2f
+    paint.color = navy
+    canvas.drawRoundRect(barRect, 14f, 14f, paint)
+    paint.style = Paint.Style.FILL
+
+    // 5. Event Flash Banner (SOLD! / UNSOLD / SKIPPED / COMPLETED)
+    if (eventType.isNotEmpty() && eventTitle.isNotEmpty()) {
+      val bannerColor = when (eventType) {
+        "SOLD" -> emerald
+        "UNSOLD" -> crimson
+        "SKIPPED" -> amber
+        "COMPLETED" -> navy
+        else -> gold
+      }
+      val banRect = RectF(260f, 340f, 1020f, 474f)
+      paint.color = bannerColor
+      canvas.drawRoundRect(banRect, 18f, 18f, paint)
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = 4f
+      paint.color = gold
+      canvas.drawRoundRect(banRect, 18f, 18f, paint)
+      paint.style = Paint.Style.FILL
+
+      paint.textAlign = Paint.Align.CENTER
+      paint.color = gold
+      paint.textSize = 20f
+      paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      canvas.drawText(
+        when (eventType) {
+          "SOLD" -> "★  SOLD!  ★"
+          "UNSOLD" -> "UNSOLD"
+          "SKIPPED" -> "SKIPPED"
+          "COMPLETED" -> "★  AUCTION COMPLETE  ★"
+          else -> eventType
+        },
+        banRect.centerX(),
+        376f,
+        paint
+      )
+
+      paint.color = white
+      paint.textSize = 36f
+      canvas.drawText(eventTitle, banRect.centerX(), 422f, paint)
+
+      if (eventSub.isNotEmpty()) {
+        paint.color = Color.parseColor("#F1F5F9")
+        paint.textSize = 20f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        canvas.drawText(eventSub, banRect.centerX(), 456f, paint)
+      }
+      paint.textAlign = Paint.Align.LEFT
+    }
+
+    return bmp
+  }
+
   private fun renderScoreOverlayBitmap(data: JSONObject): Bitmap {
+    if (data.optString("overlayMode") == "auction") {
+      return renderAuctionOverlayBitmap(data)
+    }
     val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
 
@@ -729,6 +1353,7 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
       paint.textSize = 18f
       paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       canvas.drawText(watermark, pillLeft + 46f, 50f, paint)
+      drawSocialPromoPill(canvas, paint, 1004f, 70f, 1254f)
     }
 
     // Sky Sports style Championship Winner Banner: "CONGRATULATIONS {WINNER TEAM NAME}" (6s)
@@ -977,10 +1602,14 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
       canvas.drawText(bowler.take(32), 872f, 669f, paint)
     }
     if (ballsCsv.isNotBlank()) {
-      val parts = ballsCsv.split(",").takeLast(6)
+      val parts = ballsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+      val maxWidth = 366f // 872..1238
+      val count = parts.size
+      val stride = if (count > 0) minOf(34f, maxWidth / count) else 34f
+      val bubbleSize = maxOf(18f, minOf(28f, stride - 4f))
+      val ballTextSize = if (bubbleSize >= 24f) 11.5f else 9.5f
       var bx = 872f
-      for (label in parts) {
-        val trimmed = label.trim()
+      for (trimmed in parts) {
         val bg = when {
           trimmed.equals("W", true) -> crimson
           trimmed == "6" -> navy
@@ -994,14 +1623,15 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
           trimmed.equals("W", true) || trimmed == "4" || trimmed.contains("wd", true) || trimmed.contains("nb", true) -> Color.WHITE
           else -> navy
         }
+        val byTop = 680f + (28f - bubbleSize) / 2f
         paint.color = bg
-        canvas.drawRoundRect(RectF(bx, 680f, bx + 28f, 708f), 14f, 14f, paint)
+        canvas.drawRoundRect(RectF(bx, byTop, bx + bubbleSize, byTop + bubbleSize), bubbleSize / 2f, bubbleSize / 2f, paint)
         paint.color = fg
-        paint.textSize = 13f
+        paint.textSize = ballTextSize
         paint.textAlign = Paint.Align.CENTER
-        canvas.drawText(trimmed.take(3), bx + 14f, 699f, paint)
+        canvas.drawText(trimmed.take(3), bx + bubbleSize / 2f, byTop + bubbleSize / 2f + ballTextSize * 0.36f, paint)
         paint.textAlign = Paint.Align.LEFT
-        bx += 34f
+        bx += stride
       }
     }
 
@@ -1023,55 +1653,118 @@ class ScoreVerseRtmpModule(private val reactContext: ReactApplicationContext) :
   override fun onConnectionSuccess() {
     reconnectAttempts = 0
     isReconnectingScheduled = false
+    startStallWatchdog()
     emitEvent("connected", "Live on YouTube!")
   }
 
-  private fun scheduleAdaptiveReconnect(delayOverrideMs: Long? = null) {
-    if (isManuallyStopped || isReconnectingScheduled) return
+  private fun scheduleAdaptiveReconnect(delayOverrideMs: Long? = null, forceReset: Boolean = false) {
+    if (isManuallyStopped || isReconnectingScheduled || isRebuilding) return
     val url = activeUrl ?: return
     isReconnectingScheduled = true
     reconnectAttempts = minOf(reconnectAttempts + 1, 6)
-    val delayMs = delayOverrideMs ?: minOf(1500L * reconnectAttempts, 6000L)
+    val delayMs = delayOverrideMs ?: minOf(1500L * reconnectAttempts, 5000L)
     // Start reconnect at a safer lower bitrate so a weak network immediately locks back on!
     currentTargetBitrate = maxOf(MIN_VIDEO_BITRATE, minOf(currentTargetBitrate, RECONNECT_SAFE_BITRATE))
+    emitEvent("reconnecting", "Auto-reconnecting (${currentTargetBitrate / 1024} kbps)...")
     mainHandler.postDelayed({
       isReconnectingScheduled = false
       if (isManuallyStopped) return@postDelayed
       try {
-        rtmpCamera?.let { cam ->
-          if (!cam.isStreaming) {
-            cam.prepareAudio(AUDIO_BITRATE, AUDIO_SAMPLE_RATE, true, false, false)
-            cam.prepareVideo(WIDTH, HEIGHT, FPS, currentTargetBitrate, 2, 0)
-            attachOverlayIfNeeded(cam)
-            if (isMuted) cam.disableAudio() else cam.enableAudio()
-            cam.startStream(url)
-          }
+        val glView = previewView
+        if (glView == null || glView.holder?.surface?.isValid != true) {
+          scheduleAdaptiveReconnect(1500L)
+          return@postDelayed
         }
+
+        // Bump generation FIRST so any late onDisconnect() from oldCam is completely ignored!
+        isRebuilding = true
+        connectionGeneration++
+        val oldCam = rtmpCamera
+        rtmpCamera = null
+        boundPreviewView = null
+        overlayFilter = null
+        if (oldCam != null) {
+          try { if (oldCam.isStreaming) oldCam.stopStream() } catch (_: Throwable) {}
+          try { if (oldCam.isOnPreview) oldCam.stopPreview() } catch (_: Throwable) {}
+        }
+
+        // Brief 450ms pause so Android MediaCodec + Camera2 release cleanly before fresh rebuild
+        mainHandler.postDelayed({
+          isRebuilding = false
+          if (isManuallyStopped) return@postDelayed
+          try {
+            val liveView = previewView
+            if (liveView == null || liveView.holder?.surface?.isValid != true) {
+              scheduleAdaptiveReconnect(1500L)
+              return@postDelayed
+            }
+            val freshCam = ensureCamera()
+            if (freshCam == null) {
+              scheduleAdaptiveReconnect(1500L)
+              return@postDelayed
+            }
+            val audioOk = freshCam.prepareAudio(AUDIO_BITRATE, AUDIO_SAMPLE_RATE, true, false, false)
+            val videoOk = freshCam.prepareVideo(WIDTH, HEIGHT, FPS, currentTargetBitrate, 2, 0)
+            if (!audioOk || !videoOk) {
+              scheduleAdaptiveReconnect(2500L)
+              return@postDelayed
+            }
+            if (!freshCam.isOnPreview) freshCam.startPreview(WIDTH, HEIGHT)
+            // Preserve user's camera facing (front vs rear) across auto-reconnects!
+            if (isFrontCamera) {
+              try { freshCam.switchCamera() } catch (_: Throwable) {}
+            }
+            freshCam.glInterface.setForceRender(false)
+            attachOverlayIfNeeded(freshCam)
+            if (isMuted) freshCam.disableAudio() else freshCam.enableAudio()
+            val now = System.currentTimeMillis()
+            lastAnyBitrateEventMs = now
+            lastNonZeroBitrateMs = now
+            freshCam.startStream(url)
+          } catch (_: Throwable) {
+            scheduleAdaptiveReconnect(2500L)
+          }
+        }, 450L)
       } catch (_: Throwable) {
-        scheduleAdaptiveReconnect(4000L)
+        isRebuilding = false
+        scheduleAdaptiveReconnect(3000L)
       }
     }, delayMs)
   }
 
   override fun onConnectionFailed(reason: String) {
     emitEvent("reconnecting", reason)
-    scheduleAdaptiveReconnect(2500L)
+    scheduleAdaptiveReconnect(2000L)
   }
 
   override fun onNewBitrate(bitrate: Long) {
     emitEvent("bitrate", bitrate.toString())
-    // TCP-friendly AIMD adaptive bitrate: fast step-down on slow networks, gentle ramp-up when healthy
     val now = System.currentTimeMillis()
-    if (now - lastBitrateAdjustMs < 2000L) return
+    lastAnyBitrateEventMs = now
     val cam = rtmpCamera ?: return
     if (!cam.isStreaming) return
+
+    // Dead/stalled socket watchdog: if 0 kbps flows for 12+ seconds while supposedly streaming,
+    // force a clean stop + lower-bitrate auto-reconnect automatically (zero user action needed!)
+    if (bitrate > 0) {
+      lastNonZeroBitrateMs = now
+    } else if (lastNonZeroBitrateMs > 0L && now - lastNonZeroBitrateMs > 12000L) {
+      lastNonZeroBitrateMs = now
+      currentTargetBitrate = maxOf(MIN_VIDEO_BITRATE, (currentTargetBitrate * 0.5).toInt())
+      scheduleAdaptiveReconnect(1000L, forceReset = true)
+      return
+    }
+
+    // Fast-reacting AIMD adaptive bitrate: drops aggressively within 1.2s on weak kbps links
+    // so TCP send buffers never stall YouTube Studio into "No data"; ramps up gently when healthy.
+    if (now - lastBitrateAdjustMs < 1200L) return
     try {
-      if (bitrate > 0 && bitrate < (currentTargetBitrate * 0.78).toLong() && currentTargetBitrate > MIN_VIDEO_BITRATE) {
-        currentTargetBitrate = maxOf(MIN_VIDEO_BITRATE, (currentTargetBitrate * 0.70).toInt())
+      if (bitrate > 0 && bitrate < (currentTargetBitrate * 0.80).toLong() && currentTargetBitrate > MIN_VIDEO_BITRATE) {
+        currentTargetBitrate = maxOf(MIN_VIDEO_BITRATE, minOf((bitrate * 0.85).toInt(), (currentTargetBitrate * 0.60).toInt()))
         cam.setVideoBitrateOnFly(currentTargetBitrate)
         lastBitrateAdjustMs = now
-      } else if (bitrate >= (currentTargetBitrate * 0.94).toLong() && currentTargetBitrate < MAX_VIDEO_BITRATE) {
-        currentTargetBitrate = minOf(MAX_VIDEO_BITRATE, currentTargetBitrate + 150 * 1024)
+      } else if (bitrate >= (currentTargetBitrate * 0.92).toLong() && currentTargetBitrate < MAX_VIDEO_BITRATE) {
+        currentTargetBitrate = minOf(MAX_VIDEO_BITRATE, currentTargetBitrate + 120 * 1024)
         cam.setVideoBitrateOnFly(currentTargetBitrate)
         lastBitrateAdjustMs = now
       }

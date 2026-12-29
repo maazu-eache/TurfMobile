@@ -122,6 +122,11 @@ class AuctionService {
     return res.data;
   }
 
+  async closeRegistration(auctionId) {
+    const res = await api.post(`/auctions/${auctionId}/close-registration`);
+    return res.data;
+  }
+
   async closeAuction(auctionId) {
     const res = await api.post(`/auctions/${auctionId}/close`);
     return res.data;

@@ -6,6 +6,8 @@ import FinanceView from './FinanceView';
 import SupportAdminView from './SupportAdminView';
 import UgcReportsAdminView from './UgcReportsAdminView';
 import AdminYouTubeCard from '../components/AdminYouTubeCard';
+import AdminInternationalPaymentsCard from '../components/AdminInternationalPaymentsCard';
+import AdminMatchesTournamentsCard from '../components/AdminMatchesTournamentsCard';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SIDEBAR_WIDTH = 220;
@@ -2407,12 +2409,16 @@ const AdminDashboardScreen = ({ navigation }) => {
 
       {/* Settings Modal */}
       <Modal visible={showSettings} animationType="slide" transparent={true}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
           <View style={[styles.modalContent, { maxHeight: '85%' }]}>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.lg }}>
               <Text style={styles.modalTitle}>Platform Settings</Text>
               <TouchableOpacity onPress={() => setShowSettings(false)}><Icon name="close" size={24} color={Colors.textPrimary}/></TouchableOpacity>
+            </View>
+
+            <View style={{ marginHorizontal: -16, marginBottom: Spacing.md }}>
+              <AdminInternationalPaymentsCard />
             </View>
 
             <Text style={[styles.inputLabel, { marginTop: Spacing.md }]}>Booking Platform Fee %</Text>
@@ -2575,6 +2581,10 @@ const AdminDashboardScreen = ({ navigation }) => {
           renderMaintenanceSlotsView()
         ) : activeTab === 'fan_unlocks' ? (
           renderFanUnlocksView()
+        ) : activeTab === 'matches_tournaments' ? (
+          <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+            <AdminMatchesTournamentsCard />
+          </ScrollView>
         ) : activeTab === 'users' ? (
           <FlatList
             data={filteredUsers}
@@ -2741,6 +2751,7 @@ const AdminDashboardScreen = ({ navigation }) => {
           <SidebarItem tab="maintenance_slots" icon="tools" label="Maintenance Slots" badge={0} />
           <SidebarItem tab="owners" icon="briefcase-account" label="Owners" badge={0} />
           <SidebarItem tab="users" icon="account-group" label="Users" badge={0} />
+          <SidebarItem tab="matches_tournaments" icon="trophy-outline" label="Matches & Tourneys" badge={0} />
           <SidebarItem tab="waitlist" icon="clipboard-list-outline" label="Waitlist" badge={0} />
 
           {/* ── BOOKINGS ── */}

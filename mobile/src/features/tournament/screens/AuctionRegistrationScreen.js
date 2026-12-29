@@ -23,6 +23,7 @@ import RazorpayCheckout from 'react-native-razorpay';
 import { showCustomAlert } from '../../../components/CustomAlert';
 import api from '../../../api/axios';
 import ImageCropperModal from '../../../components/ImageCropperModal';
+import { formatAmount, getCurrencyForCountry, refreshCurrencyRates } from '../../../utils/currency';
 
 const ROLES = [
   { label: 'All Rounder', icon: 'cricket' },
@@ -55,6 +56,27 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
   const [myRegistration, setMyRegistration] = useState(null);
   const [platformFeePercent, setPlatformFeePercent] = useState(10);
   const { user } = useSelector(state => state.auth);
+  const userCurrency = user?.currency || 'INR';
+  const userCountry = user?.country || 'IN';
+  const isInternationalUser = String(userCountry).toUpperCase() !== 'IN' || userCurrency !== 'INR';
+  const [intlEnabled, setIntlEnabled] = useState(false);
+  const [, setRateTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (isInternationalUser) {
+      refreshCurrencyRates().then(() => { if (active) setRateTick((t) => t + 1); });
+      api
+        .get('/location/payment-config')
+        .then((res) => {
+          if (active) setIntlEnabled(Boolean(res?.data?.data?.internationalPaymentsEnabled));
+        })
+        .catch(() => {});
+    }
+    return () => { active = false; };
+  }, [isInternationalUser]);
+
+  const isPaidPaymentLocked = isInternationalUser && Number(auction?.registrationFee || 0) > 0 && !intlEnabled;
   const { myProfile } = useSelector(state => state.player);
 
   const mapBattingStyle = (style) => {
@@ -73,9 +95,13 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
   const [cropModalVisible, setCropModalVisible] = useState(false);
   const [tempImageUri, setTempImageUri] = useState('');
 
-  const isRegistrationClosed = auction?.registrationEndDate
-    ? moment().isAfter(moment.utc(auction.registrationEndDate).endOf('day'))
-    : false;
+  const isRegistrationClosed =
+    auction?.registrationOpen === false ||
+    auction?.status === 'in_progress' ||
+    auction?.status === 'completed' ||
+    (auction?.registrationEndDate
+      ? moment().isAfter(moment.utc(auction.registrationEndDate).endOf('day'))
+      : false);
 
   const formatEndDate = (dateStr) => {
     if (!dateStr) return 'No deadline';
@@ -271,6 +297,10 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
   }
 
   const entryFee = auction?.registrationFee || 0;
+  const auctionCurrency =
+    auction?.tournament?.currency ||
+    getCurrencyForCountry(auction?.tournament?.country) ||
+    userCurrency;
   const platformFee = Math.round(entryFee * (platformFeePercent / 100));
   const baseFee = entryFee - platformFee;
 
@@ -310,10 +340,10 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
             </Text>
             <View style={styles.infoStrip}>
               <View style={styles.infoStripItem}>
-                <Icon name="currency-inr" size={14} color={colors.textTertiary} />
+                <Icon name="cash-multiple" size={14} color={colors.textTertiary} />
                 <View>
                   <Text style={styles.infoStripLabel}>Entry Fee</Text>
-                  <Text style={styles.infoStripValue}>₹{entryFee}</Text>
+                  <Text style={styles.infoStripValue}>{formatAmount(entryFee, auctionCurrency)}</Text>
                 </View>
               </View>
               <View style={styles.infoStripDivider} />
@@ -527,11 +557,34 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               </View>
 
+              {/* Coming Soon Notice for non-India paid registrations while locked */}
+              {isPaidPaymentLocked && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    backgroundColor: isDark ? 'rgba(255,204,0,0.12)' : '#FEF3C7',
+                    borderWidth: 1,
+                    borderColor: 'rgba(245,158,11,0.4)',
+                    marginBottom: 10,
+                  }}
+                >
+                  <Icon name="star-four-points" size={16} color={isDark ? '#FFCC00' : '#B45309'} />
+                  <Text style={{ flex: 1, color: isDark ? '#FDE047' : '#92400E', fontSize: 12, fontFamily: Typography.fontFamily.bold }}>
+                    Coming soon — get ready to register online!
+                  </Text>
+                </View>
+              )}
+
               {/* Pay Button */}
               <TouchableOpacity
-                style={[styles.payBtn, (!agreed || loading) && styles.payBtnDisabled]}
+                style={[styles.payBtn, (!agreed || loading || isPaidPaymentLocked) && styles.payBtnDisabled]}
                 onPress={handleProceedToPay}
-                disabled={!agreed || loading}
+                disabled={!agreed || loading || isPaidPaymentLocked}
                 activeOpacity={0.85}
               >
                 {loading ? (
@@ -539,11 +592,18 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
                     <AppLoader color="#000" />
                     <Text style={[styles.payBtnText, { marginLeft: 8 }]}>PROCESSING...</Text>
                   </View>
+                ) : isPaidPaymentLocked ? (
+                  <View style={styles.payBtnInner}>
+                    <Icon name="lock" size={18} color={colors.textTertiary} />
+                    <Text style={[styles.payBtnText, { color: colors.textTertiary }]}>
+                      {'  Coming Soon'}
+                    </Text>
+                  </View>
                 ) : (
                   <View style={styles.payBtnInner}>
                     <Icon name="lock" size={18} color={agreed ? '#000' : colors.textTertiary} />
                     <Text style={[styles.payBtnText, !agreed && { color: colors.textTertiary }]}>
-                      {`  PAY ₹${entryFee} SECURELY`}
+                      {`  PAY ${formatAmount(entryFee, auctionCurrency)} SECURELY`}
                     </Text>
                   </View>
                 )}
@@ -608,7 +668,7 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
                 <View>
                   <Text style={styles.receiptAmountLabel}>Amount Paid</Text>
                   <Text style={styles.receiptAmountValue}>
-                    ₹{myRegistration?.registrationFee ?? entryFee}
+                    {formatAmount(myRegistration?.registrationFee ?? entryFee, auctionCurrency)}
                   </Text>
                 </View>
                 <View style={styles.receiptAmountIcon}>
@@ -722,9 +782,12 @@ const AuctionRegistrationScreen = ({ route, navigation }) => {
               <View style={styles.paymentInfoRow}>
                 <Text style={styles.paymentInfoLabel}>Entry Fee</Text>
                 <Text style={styles.paymentInfoAmount}>
-                  ₹{myRegistration?.registrationFee !== undefined
-                    ? myRegistration.registrationFee
-                    : entryFee}
+                  {formatAmount(
+                    myRegistration?.registrationFee !== undefined
+                      ? myRegistration.registrationFee
+                      : entryFee,
+                    auctionCurrency
+                  )}
                 </Text>
               </View>
               <View style={styles.paymentInfoRow}>
@@ -972,7 +1035,7 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
       android: { elevation: 6 },
     }),
   },
-  payBtnDisabled: { backgroundColor: colors.surface, elevation: 0, shadowOpacity: 0 },
+  payBtnDisabled: { backgroundColor: isDark ? '#1E293B' : '#E2E8F0', elevation: 0, shadowOpacity: 0 },
   payBtnInner: { flexDirection: 'row', alignItems: 'center' },
   payBtnText: { color: '#000', fontSize: 16, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.5 },
   payNote: { textAlign: 'center', color: colors.textTertiary, fontSize: 12, marginBottom: 4 },

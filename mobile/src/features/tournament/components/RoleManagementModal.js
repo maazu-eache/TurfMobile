@@ -5,6 +5,7 @@ import AppLoader from '../../../components/AppLoader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
+import CountryPhoneInput from '../../../components/CountryPhoneInput';
 import api, { getImageUrl } from '../../../api/axios';
 import { showCustomAlert } from '../../../components/CustomAlert';
 
@@ -13,6 +14,7 @@ const RoleManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
   const styles = useMemo(() => createStyles(colors, shadows, isDark), [colors, shadows, isDark]);
   const [loading, setLoading] = useState(false);
   const [mobileToSearch, setMobileToSearch] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState({ code: 'IN', phoneCode: '+91', currency: 'INR' });
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState(null);
   const [coOrganizer, setCoOrganizer] = useState(null);
@@ -27,13 +29,14 @@ const RoleManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
   }, [visible, tournament]);
 
   const handleSearch = async () => {
-    if (!mobileToSearch || mobileToSearch.length < 10) {
-      showCustomAlert('Error', 'Please enter a valid 10-digit mobile number');
+    const digits = String(mobileToSearch || '').replace(/\D/g, '');
+    if (!digits || digits.length < 7) {
+      showCustomAlert('Error', 'Please enter a valid mobile number');
       return;
     }
     try {
       setSearching(true);
-      const res = await api.get(`/users/lookup/${mobileToSearch}`);
+      const res = await api.get(`/users/lookup/${digits}`);
       const payload = res.data?.data || res.data;
       if (payload?.exists && payload?.user) {
         setSearchResults(payload.user);
@@ -93,16 +96,18 @@ const RoleManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
           <KeyboardAwareScrollView enableOnAndroid extraScrollHeight={20} keyboardShouldPersistTaps="handled" style={{ flex: 1, marginTop: Spacing.sm }}>
             {!coOrganizer && (
               <>
-                <View style={styles.searchContainer}>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Enter 10-digit mobile number"
-                    placeholderTextColor={colors.textTertiary}
-                    value={mobileToSearch}
-                    onChangeText={setMobileToSearch}
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                  />
+                <View style={[styles.searchContainer, { gap: 8 }]}>
+                  <View style={{ flex: 1 }}>
+                    <CountryPhoneInput
+                      country={selectedCountry.code}
+                      onChangeCountry={(c) => {
+                        setSelectedCountry(c);
+                        setMobileToSearch('');
+                      }}
+                      value={mobileToSearch}
+                      onChangeText={setMobileToSearch}
+                    />
+                  </View>
                   <TouchableOpacity style={styles.searchBtn} onPress={handleSearch} disabled={searching}>
                     {searching ? <AppLoader size="small" color={colors.white} /> : <Icon name="search" size={20} color={colors.white} />}
                   </TouchableOpacity>

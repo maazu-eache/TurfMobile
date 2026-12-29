@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import {
   View,
   Text,
@@ -127,6 +128,10 @@ const CustomNumberDropdown = ({ label, value, options, onChangeText, styles, col
 };
 
 const EditTournamentModal = ({ visible, onClose, tournament, auctionDetails, onRefresh }) => {
+  const { user } = useSelector((state) => state.auth);
+  const userCurrency = user?.currency || 'INR';
+  const currLabel = userCurrency === 'INR' ? '₹' : userCurrency;
+  const currSym = userCurrency === 'INR' ? '₹' : `${userCurrency} `;
   const { colors, shadows, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const safeBottom = Math.max(insets?.bottom || 0, Platform.OS === 'ios' ? 24 : 16);
@@ -674,15 +679,36 @@ const EditTournamentModal = ({ visible, onClose, tournament, auctionDetails, onR
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Entry Fee (₹)</Text>
-              <TextInput
-                style={styles.input}
-                value={form.entryFee}
-                onChangeText={t => handleChange('entryFee', t.replace(/[^0-9]/g, ''))}
-                keyboardType="number-pad"
-                placeholder="0"
-                placeholderTextColor={colors.textTertiary}
-              />
+              {(() => {
+                const feeNum = Number(form.entryFee || 0);
+                const pctNum = Number(platformFeePercent || 0);
+                const feeDeduction = pctNum > 0 && feeNum > 0 ? Math.round((feeNum * pctNum) / 100 * 100) / 100 : 0;
+                const netReceive = Math.max(0, Math.round((feeNum - feeDeduction) * 100) / 100);
+                return (
+                  <>
+                    <Text style={styles.label}>
+                      {isAuction ? `Player Registration Fee (${currLabel})` : `Entry Fee (${currLabel})`}
+                    </Text>
+                    <TextInput
+                      style={styles.input}
+                      value={form.entryFee}
+                      onChangeText={t => handleChange('entryFee', t.replace(/[^0-9]/g, ''))}
+                      keyboardType="number-pad"
+                      placeholder={`${currSym}0`}
+                      placeholderTextColor={colors.textTertiary}
+                    />
+                    {isAuction && (
+                      <Text style={{ color: colors.primary, fontSize: 12, marginTop: 6, fontFamily: Typography.fontFamily.medium }}>
+                        {pctNum === 0
+                          ? 'Note: A 0% platform fee applies (no fee will be deducted) for registrations made through the platform.'
+                          : feeNum === 0
+                            ? `Note: Free registration (${currSym}0) — no platform fee will be deducted. (${pctNum}% applies to paid registrations.)`
+                            : `Note: A ${pctNum}% platform fee (${currSym}${feeDeduction}) will be deducted per registration — you receive ${currSym}${netReceive}.`}
+                      </Text>
+                    )}
+                  </>
+                );
+              })()}
             </View>
 
             {/* Rules Section */}

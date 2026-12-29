@@ -191,13 +191,14 @@ const TournamentCreateScreen = ({ navigation }) => {
   };
 
   const handleMultiLookup = async () => {
-    if (multiLookupMobile.length < 10) {
-      showCustomAlert('Error', 'Enter a valid 10-digit mobile number');
+    const digits = String(multiLookupMobile || '').replace(/\D/g, '');
+    if (digits.length < 7) {
+      showCustomAlert('Error', 'Enter a valid mobile number');
       return;
     }
     setLoading(true);
     try {
-      const res = await api.get(`/users/lookup/${multiLookupMobile}`);
+      const res = await api.get(`/users/lookup/${digits}`);
       if (res.data?.data?.exists && res.data?.data?.user) {
         const u = res.data.data.user;
         if (multiLookupType === 'coOrganizers') {
@@ -495,7 +496,24 @@ const TournamentCreateScreen = ({ navigation }) => {
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Organizer</Text>
                 <View style={styles.organizerProfile}>
-                  <AppImage source={{ uri: user?.photo ? getImageUrl(user.photo) : 'https://via.placeholder.com/40' }} style={styles.organizerAvatar} />
+                  {user?.photo ? (
+                    <AppImage source={{ uri: getImageUrl(user.photo) }} style={styles.organizerAvatar} />
+                  ) : (
+                    <View
+                      style={[
+                        styles.organizerAvatar,
+                        {
+                          backgroundColor: colors.primary,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                        },
+                      ]}
+                    >
+                      <Text style={{ color: '#000000', fontSize: 16, fontWeight: '900' }}>
+                        {(user?.name || 'U').trim().charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
                   <Text style={styles.organizerNameText}>{user?.name || 'You'}</Text>
                   <Icon name="check-circle" size={16} color={colors.primary} style={{ marginLeft: 'auto' }} />
                 </View>
@@ -577,17 +595,40 @@ const TournamentCreateScreen = ({ navigation }) => {
 
 
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>{form.tournamentType === 'Auction' ? 'Player Registration Fee (₹)' : 'Team Registration Fee (₹)'}</Text>
-                <TextInput style={styles.input} keyboardType="numeric" placeholderTextColor={offWhite} value={form.entryFee} onChangeText={(t) => setForm({ ...form, entryFee: t.replace(/[^0-9]/g, '') })} placeholder="₹ 0" />
-                {form.tournamentType === 'Auction' && (
-                  <Text style={{ color: colors.primary, fontSize: 12, marginTop: 6, fontFamily: Typography.fontFamily.medium }}>
-                    {Number(platformFeePercent) === 0
-                      ? 'Note: A 0% platform fee applies (no fee will be deducted) for registrations made through the platform.'
-                      : (!form.entryFee || Number(form.entryFee) === 0)
-                        ? `Note: Free registration (₹0) — no platform fee will be deducted. (${platformFeePercent}% applies to paid registrations.)`
-                        : `Note: A ${platformFeePercent}% platform fee will be deducted for each registration made through the platform.`}
-                  </Text>
-                )}
+                {(() => {
+                  const userCurrency = user?.currency || 'INR';
+                  const currSym = userCurrency === 'INR' ? '₹' : `${userCurrency} `;
+                  const feeNum = Number(form.entryFee || 0);
+                  const pctNum = Number(platformFeePercent || 0);
+                  const feeDeduction = pctNum > 0 && feeNum > 0 ? Math.round((feeNum * pctNum) / 100 * 100) / 100 : 0;
+                  const netReceive = Math.max(0, Math.round((feeNum - feeDeduction) * 100) / 100);
+                  return (
+                    <>
+                      <Text style={styles.label}>
+                        {form.tournamentType === 'Auction'
+                          ? `Player Registration Fee (${userCurrency === 'INR' ? '₹' : userCurrency})`
+                          : `Team Registration Fee (${userCurrency === 'INR' ? '₹' : userCurrency})`}
+                      </Text>
+                      <TextInput
+                        style={styles.input}
+                        keyboardType="numeric"
+                        placeholderTextColor={offWhite}
+                        value={form.entryFee}
+                        onChangeText={(t) => setForm({ ...form, entryFee: t.replace(/[^0-9]/g, '') })}
+                        placeholder={`${currSym}0`}
+                      />
+                      {form.tournamentType === 'Auction' && (
+                        <Text style={{ color: colors.primary, fontSize: 12, marginTop: 6, fontFamily: Typography.fontFamily.medium }}>
+                          {pctNum === 0
+                            ? 'Note: A 0% platform fee applies (no fee will be deducted) for registrations made through the platform.'
+                            : feeNum === 0
+                              ? `Note: Free registration (${currSym}0) — no platform fee will be deducted. (${pctNum}% applies to paid registrations.)`
+                              : `Note: A ${pctNum}% platform fee (${currSym}${feeDeduction}) will be deducted per registration — you receive ${currSym}${netReceive}.`}
+                        </Text>
+                      )}
+                    </>
+                  );
+                })()}
               </View>
 
               {form.tournamentType === 'Auction' && (

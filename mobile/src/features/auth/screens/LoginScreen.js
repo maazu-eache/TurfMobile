@@ -27,6 +27,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
 import { showCustomAlert } from '../../../components/CustomAlert';
 import LocationAutocomplete from '../../../components/LocationAutocomplete';
+import CountryPhoneInput from '../../../components/CountryPhoneInput';
+import { validateCountryPhone } from '../../../utils/phone';
 import NotificationService from '../../../services/NotificationService';
 import { reset } from '../../../navigation/navigationRef';
 import { validateUserName, validateManualGmail } from '../../../utils/validators';
@@ -108,6 +110,7 @@ const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState({ code: 'IN', phoneCode: '+91', currency: 'INR' });
   const [city, setCity] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -311,8 +314,9 @@ const LoginScreen = ({ navigation }) => {
   };
 
   const handleGoogleSignupSubmit = async () => {
-    if (!googleMobile.trim() || googleMobile.trim().length !== 10 || !/^\d+$/.test(googleMobile.trim())) {
-      return showCustomAlert('Error', 'Please enter a valid 10-digit phone number');
+    const phoneCheck = validateCountryPhone(googleMobile, selectedCountry.code);
+    if (!phoneCheck.valid) {
+      return showCustomAlert('Error', phoneCheck.message);
     }
     if (!googleLocationObj || !googleCity) {
       return showCustomAlert('Error', 'Please select your location');
@@ -323,7 +327,10 @@ const LoginScreen = ({ navigation }) => {
 
     const result = await dispatch(loginWithGoogle({
       idToken: googleIdToken,
-      mobile: googleMobile.trim(),
+      mobile: phoneCheck.digits,
+      country: selectedCountry.code,
+      countryCode: selectedCountry.phoneCode,
+      currency: selectedCountry.currency,
       city: googleCity,
       locationObj: googleLocationObj,
       state: googleLocationObj?.state || '',
@@ -446,8 +453,9 @@ const LoginScreen = ({ navigation }) => {
   };
 
   const handleAppleSignupSubmit = async () => {
-    if (!appleMobile.trim() || appleMobile.trim().length !== 10 || !/^\d+$/.test(appleMobile.trim())) {
-      return showCustomAlert('Error', 'Please enter a valid 10-digit phone number');
+    const phoneCheck = validateCountryPhone(appleMobile, selectedCountry.code);
+    if (!phoneCheck.valid) {
+      return showCustomAlert('Error', phoneCheck.message);
     }
     if (!appleLocationObj || !appleCity) {
       return showCustomAlert('Error', 'Please select your location');
@@ -461,7 +469,10 @@ const LoginScreen = ({ navigation }) => {
       rawNonce: appleRawNonce,
       fullName: appleFullName,
       email: appleEmail,
-      mobile: appleMobile.trim(),
+      mobile: phoneCheck.digits,
+      country: selectedCountry.code,
+      countryCode: selectedCountry.phoneCode,
+      currency: selectedCountry.currency,
       city: appleCity,
       locationObj: appleLocationObj,
       state: appleLocationObj?.state || '',
@@ -527,8 +538,9 @@ const LoginScreen = ({ navigation }) => {
       if (!nameCheck.valid) return showCustomAlert('Validation Error', nameCheck.message);
       const emailCheck = validateManualGmail(email);
       if (!emailCheck.valid) return showCustomAlert('Validation Error', emailCheck.message);
-      if (!mobile.trim() || mobile.trim().length !== 10 || !/^\d+$/.test(mobile.trim())) {
-        return showCustomAlert('Error', 'Please enter a valid 10-digit phone number');
+      const phoneCheck = validateCountryPhone(mobile, selectedCountry.code);
+      if (!phoneCheck.valid) {
+        return showCustomAlert('Error', phoneCheck.message);
       }
       if (!locationObj || !city) return showCustomAlert('Error', 'Please select your location');
       if (!password.trim()) return showCustomAlert('Error', 'Please enter a password');
@@ -537,7 +549,10 @@ const LoginScreen = ({ navigation }) => {
       const result = await dispatch(registerWithPassword({
         email: emailCheck.value,
         name: nameCheck.value,
-        mobile: mobile.trim(),
+        mobile: phoneCheck.digits,
+        country: selectedCountry.code,
+        countryCode: selectedCountry.phoneCode,
+        currency: selectedCountry.currency,
         password: password.trim(),
         role: registerRole,
         city,
@@ -767,13 +782,22 @@ const LoginScreen = ({ navigation }) => {
                   </Text>
                 )}
                 <View style={{ height: 8 }} />
-                {renderInput('phone', 'phone-outline', 'Phone Number', mobile, setMobile, { keyboardType: 'phone-pad', maxLength: 10 })}
+                <CountryPhoneInput
+                  country={selectedCountry.code}
+                  onChangeCountry={(c) => {
+                    setSelectedCountry(c);
+                    setMobile('');
+                  }}
+                  value={mobile}
+                  onChangeText={setMobile}
+                />
                 <View style={{ height: 8 }} />
                 
                 <View style={[styles.inputContainer, { zIndex: 1000 }]}>
                   {/* <Icon name="map-marker-outline" size={22} color="rgba(255,255,255,0.4)" style={styles.inputIcon} /> */}
                   <LocationAutocomplete
                     value={city}
+                    country={selectedCountry.code}
                     onChangeText={setCity}
                     onSelectLocation={(loc) => {
                       setCity(loc ? loc.name : '');
@@ -1161,19 +1185,15 @@ const LoginScreen = ({ navigation }) => {
               <View style={{ height: 16 }} />
 
               <Text style={styles.googleInputLabel}>Mobile Number</Text>
-              <View style={styles.inputContainer}>
-                <Icon name="phone-outline" size={22} color={colors.textTertiary} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="10-digit mobile number..."
-                  placeholderTextColor={colors.textTertiary}
-                  value={googleMobile}
-                  onChangeText={(val) => setGoogleMobile(val.replace(/\D/g, ''))}
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                  selectionColor="#FFD400"
-                />
-              </View>
+              <CountryPhoneInput
+                country={selectedCountry.code}
+                onChangeCountry={(c) => {
+                  setSelectedCountry(c);
+                  setGoogleMobile('');
+                }}
+                value={googleMobile}
+                onChangeText={setGoogleMobile}
+              />
               
               <View style={{ height: 16 }} />
 
@@ -1181,6 +1201,7 @@ const LoginScreen = ({ navigation }) => {
               <View style={[styles.inputContainer, { zIndex: 1000 }]}>
                 <LocationAutocomplete
                   value={googleCity}
+                  country={selectedCountry.code}
                   onChangeText={setGoogleCity}
                   onSelectLocation={(loc) => {
                     setGoogleCity(loc ? loc.name : '');
@@ -1291,19 +1312,15 @@ const LoginScreen = ({ navigation }) => {
               <View style={{ height: 16 }} />
 
               <Text style={styles.googleInputLabel}>Mobile Number</Text>
-              <View style={styles.inputContainer}>
-                <Icon name="phone-outline" size={22} color={colors.textTertiary} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="10-digit mobile number..."
-                  placeholderTextColor={colors.textTertiary}
-                  value={appleMobile}
-                  onChangeText={(val) => setAppleMobile(val.replace(/\D/g, ''))}
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                  selectionColor="#FFD400"
-                />
-              </View>
+              <CountryPhoneInput
+                country={selectedCountry.code}
+                onChangeCountry={(c) => {
+                  setSelectedCountry(c);
+                  setAppleMobile('');
+                }}
+                value={appleMobile}
+                onChangeText={setAppleMobile}
+              />
               
               <View style={{ height: 16 }} />
 
@@ -1311,6 +1328,7 @@ const LoginScreen = ({ navigation }) => {
               <View style={[styles.inputContainer, { zIndex: 1000 }]}>
                 <LocationAutocomplete
                   value={appleCity}
+                  country={selectedCountry.code}
                   onChangeText={setAppleCity}
                   onSelectLocation={(loc) => {
                     setAppleCity(loc ? loc.name : '');

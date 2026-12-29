@@ -2084,10 +2084,10 @@ const SlotManagerScreen = ({ navigation, route }) => {
                       <Text style={styles.modalSubtitle}>Customer Details &amp; Price</Text>
                       <TextInput
                         style={styles.modalInput}
-                        placeholder="Customer Mobile Number (10 digits) *"
+                        placeholder="Customer Mobile Number *"
                         placeholderTextColor={colors.textTertiary}
                         keyboardType="phone-pad"
-                        maxLength={10}
+                        maxLength={15}
                         value={bulkData.actionData.customerMobile}
                         onChangeText={handleBulkMobileChange}
                       />

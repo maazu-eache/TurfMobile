@@ -1618,14 +1618,20 @@ const MatchSummaryScreen = ({ navigation, route }) => {
   }, [isAwardCalculationPending, fetchLocalLiveState, fetchScorecards]);
 
   const handleSearchScorer = async (mob) => {
-    if (!mob || mob.length < 10) {
+    const digits = String(mob || '').replace(/\D/g, '');
+    if (!digits || digits.length < 7) {
       setScorerSearchResult(null);
       return;
     }
     setIsScorerSearching(true);
     setScorerSearchResult(null);
     try {
-      const res = await api.get(`/users/lookup/${mob}`);
+      const res = await api.get(`/users/lookup/${digits}`, {
+        params: {
+          country: currentUser?.country || 'IN',
+          countryCode: currentUser?.countryCode || '+91',
+        },
+      });
       setScorerSearchResult(res.data?.data || null);
     } catch (e) {
       setScorerSearchResult({ exists: false });
@@ -1635,11 +1641,15 @@ const MatchSummaryScreen = ({ navigation, route }) => {
   };
 
   useEffect(() => {
-    if (newScorerMobile.length === 10) {
-      handleSearchScorer(newScorerMobile);
-    } else {
+    const digits = String(newScorerMobile || '').replace(/\D/g, '');
+    if (digits.length < 7) {
       setScorerSearchResult(null);
+      return;
     }
+    const timer = setTimeout(() => {
+      handleSearchScorer(digits);
+    }, 350);
+    return () => clearTimeout(timer);
   }, [newScorerMobile]);
 
   const isCurrentMatchLoaded = liveState && String(liveState.match?._id || liveState.matchId || '').trim() === String(cleanMatchId).trim();
@@ -7249,15 +7259,15 @@ const MatchSummaryScreen = ({ navigation, route }) => {
               <Icon name="phone" size={18} color={colors.textTertiary} style={{ marginRight: 10 }} />
               <TextInput
                 style={{ flex: 1, padding: 12, color: colors.textPrimary, fontSize: 16, fontFamily: Typography.fontFamily.medium }}
-                placeholder="10-digit mobile number"
+                placeholder="Mobile number (or +code)"
                 placeholderTextColor={colors.textTertiary}
-                keyboardType="numeric"
-                maxLength={10}
+                keyboardType="phone-pad"
+                maxLength={15}
                 value={newScorerMobile}
                 onChangeText={setNewScorerMobile}
               />
               {isScorerSearching && <AppLoader color={colors.primary} size="small" style={{ marginLeft: 10 }} />}
-              {newScorerMobile.length === 10 && !isScorerSearching && scorerSearchResult?.exists && (
+              {newScorerMobile.length >= 8 && !isScorerSearching && scorerSearchResult?.exists && (
                 <Icon name="check-circle" size={18} color="#4CAF50" style={{ marginLeft: 10 }} />
               )}
             </View>

@@ -121,11 +121,12 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
   useEffect(() => {
     let isMounted = true;
     const checkMobile = async () => {
-      if (phoneInput && phoneInput.length === 10) {
+      const digits = (phoneInput || '').replace(/\D/g, '');
+      if (digits.length >= 7) {
         setLookingUp(true);
         setLookupMessage('');
         try {
-          const res = await api.get(`/users/lookup/${phoneInput}`);
+          const res = await api.get(`/users/lookup/${digits}`);
           if (res.data?.data?.user && isMounted) {
             const u = res.data.data.user;
             const photoUrl = u.avatar ? getImageUrl(u.avatar) : (u.photo ? getImageUrl(u.photo) : null);
@@ -192,10 +193,10 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
       return;
     }
 
-    const submitMobile = phoneInput;
+    const submitMobile = (phoneInput || '').replace(/\D/g, '');
 
-    if (!submitMobile || submitMobile.length < 10) {
-      showCustomAlert('Error', 'Please enter a valid 10-digit mobile number');
+    if (!submitMobile || submitMobile.length < 7) {
+      showCustomAlert('Error', 'Please enter a valid mobile number');
       return;
     }
     if (!playerForm.photo) {
@@ -1183,15 +1184,15 @@ const AuctionCreateSetsScreen = ({ route, navigation }) => {
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TextInput
                     style={[styles.input, { flex: 1 }]}
-                    placeholder="Enter 10-digit mobile"
+                    placeholder="Mobile number (or +code)"
                     placeholderTextColor={colors.textTertiary}
                     keyboardType="phone-pad"
                     value={phoneInput}
                     onChangeText={setPhoneInput}
-                    maxLength={10}
+                    maxLength={15}
                   />
                   <View style={styles.lookupBtn}>
-                    {lookingUp ? <AppLoader color="#000" size="small" /> : <Icon name="check-circle" color={phoneInput.length === 10 ? '#000' : 'rgba(0,0,0,0.3)'} size={20} />}
+                    {lookingUp ? <AppLoader color="#000" size="small" /> : <Icon name="check-circle" color={phoneInput.length >= 8 ? '#000' : 'rgba(0,0,0,0.3)'} size={20} />}
                   </View>
                 </View>
                 {lookupMessage ? <Text style={{ color: colors.primary, fontSize: 12, marginTop: 8, fontFamily: Typography.fontFamily.medium }}>{lookupMessage}</Text> : null}

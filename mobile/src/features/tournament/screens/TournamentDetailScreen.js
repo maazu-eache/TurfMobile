@@ -27,6 +27,8 @@ import TournamentLeaderboard from '../components/TournamentLeaderboard';
 import TournamentStatistics from '../components/TournamentStatistics';
 import TournamentIntelligenceView from '../components/TournamentIntelligenceView';
 import SharePreviewModal from '../components/SharePreviewModal';
+import AuctionBroadcastSetupModal from '../components/AuctionBroadcastSetupModal';
+import YouTubeEmbedPlayer from '../../match/components/YouTubeEmbedPlayer';
 import { isTeamVerified } from '../../../utils/teamUtils';
 import { TournamentSummaryPoster, FixturePoster, PointsTablePoster, LeaderboardPoster, FullSchedulePoster, RegistrationPoster, TeamInvitePoster } from '../components/PosterTemplates';
 
@@ -77,6 +79,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab || 'Overview');
   const [matchSubTab, setMatchSubTab] = useState('Live'); // Live, Upcoming, Past
+  const [expandedPointsTeam, setExpandedPointsTeam] = useState(null);
   const { user } = useSelector(state => state.auth);
 
   useEffect(() => {
@@ -127,6 +130,8 @@ const TournamentDetailScreen = ({ route, navigation }) => {
   const [showPointsTableShareModal, setShowPointsTableShareModal] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(Boolean(openRegisterModal || route.params?.action === 'join-team'));
   const [auctionDetails, setAuctionDetails] = useState(null);
+  const [auctionBroadcastInfo, setAuctionBroadcastInfo] = useState(null);
+  const [showAuctionBroadcastModal, setShowAuctionBroadcastModal] = useState(false);
 
   const [isAuctionRegistered, setIsAuctionRegistered] = useState(false);
 
@@ -456,6 +461,15 @@ const TournamentDetailScreen = ({ route, navigation }) => {
     };
   }, []);
 
+  const fetchAuctionBroadcast = useCallback(async (aId) => {
+    const id = aId || auctionDetails?._id;
+    if (!id) return;
+    try {
+      const res = await api.get(`/broadcast/auctions/${id}`);
+      if (res?.data?.data) setAuctionBroadcastInfo(res.data.data);
+    } catch {}
+  }, [auctionDetails?._id]);
+
   const fetchAuctionData = useCallback(async () => {
     if (tournamentId) {
       try {
@@ -463,6 +477,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
         if (res.data?.exists) {
           setAuctionDetails(res.data);
           if (res.data._id) {
+            fetchAuctionBroadcast(res.data._id);
             try {
               const regRes = await auctionService.getMyRegistration(res.data._id);
               if (regRes.data) {
@@ -926,7 +941,8 @@ const TournamentDetailScreen = ({ route, navigation }) => {
 
           {(() => {
             const regEndDate = auctionDetails?.registrationEndDate || tournament?.registrationEndDate;
-            const isRegistrationClosed = auctionDetails?.status === 'in_progress' ||
+            const isRegistrationClosed = auctionDetails?.registrationOpen === false ||
+              auctionDetails?.status === 'in_progress' ||
               auctionDetails?.status === 'completed' ||
               tournament?.auctionStatus === 'completed' ||
               tournament?.status === 'registration_closed' ||
@@ -1772,6 +1788,213 @@ const TournamentDetailScreen = ({ route, navigation }) => {
       }));
     };
 
+    const getTeamMatchesWithNrr = (teamIdStr) => {
+      if (!teamIdStr) return [];
+      const allMatches = Array.isArray(tournament.matches) ? tournament.matches : [];
+      return allMatches
+        .filter((m) => {
+          if (!m) return false;
+          const aId = String(m.teamA?._id || m.teamA || '');
+          const bId = String(m.teamB?._id || m.teamB || '');
+          return aId === teamIdStr || bId === teamIdStr;
+        })
+        .map((m) => {
+          const aId = String(m.teamA?._id || m.teamA || '');
+          const isTeamA = aId === teamIdStr;
+          const opp = isTeamA ? m.teamB : m.teamA;
+          const oppName = (typeof opp === 'object' && opp?.name) ? opp.name : 'Opponent';
+          const status = String(m.status || '').toLowerCase();
+          const winnerId = String(m.result?.winner?._id || m.result?.winner || '');
+
+          let resultLabel = status === 'in_progress' ? 'LIVE' : status === 'completed' ? 'DONE' : status === 'abandoned' || status === 'no_result' ? 'NR' : 'UPCOMING';
+          let resultColor = status === 'in_progress' ? '#EF4444' : status === 'abandoned' || status === 'no_result' ? '#94A3B8' : colors.textSecondary;
+          if (status === 'completed') {
+            if (m.result?.isTie) {
+              resultLabel = 'TIE';
+              resultColor = '#F59E0B';
+            } else if (winnerId) {
+              if (winnerId === teamIdStr) {
+                resultLabel = 'WIN';
+                resultColor = '#22C55E';
+              } else {
+                resultLabel = 'LOSS';
+                resultColor = '#EF4444';
+              }
+            }
+          }
+
+          let nrrImpact = null;
+          const inns = Array.isArray(m.innings) ? m.innings : [];
+          if (status === 'completed' && inns.length >= 2) {
+            const teamInn = inns.find((i) => i && String(i.battingTeam?._id || i.battingTeam || '') === teamIdStr);
+            const oppInn = inns.find((i) => i && String(i.battingTeam?._id || i.battingTeam || '') !== teamIdStr);
+            const parseOv = (inn) => {
+              if (!inn) return 0;
+              if (inn.totalBalls != null && inn.totalBalls > 0) return Number(inn.totalBalls) / 6;
+              const s = String(inn.overs || '0.0').split('.');
+              return (parseInt(s[0], 10) || 0) + (parseInt(s[1], 10) || 0) / 6;
+            };
+            const maxOv = Number(m.overs || tournament.overs || 0);
+            const tOvRaw = parseOv(teamInn);
+            const oOvRaw = parseOv(oppInn);
+            const tOv = teamInn?.isAllOut && maxOv > 0 ? maxOv : tOvRaw;
+            const oOv = oppInn?.isAllOut && maxOv > 0 ? maxOv : oOvRaw;
+            const tRuns = Number(teamInn?.totalRuns ?? teamInn?.runs ?? 0);
+            const oRuns = Number(oppInn?.totalRuns ?? oppInn?.runs ?? 0);
+            if (tOv > 0 && oOv > 0) {
+              nrrImpact = (tRuns / tOv) - (oRuns / oOv);
+            }
+          }
+
+          return {
+            _id: m._id,
+            oppName,
+            resultLabel,
+            resultColor,
+            nrrImpact,
+            summary: m.result?.summary || '',
+          };
+        });
+    };
+
+    const renderTeamPointsRow = (row, idx) => {
+      const teamIdStr = String(row.team?._id || row.team || idx);
+      const isExpanded = expandedPointsTeam === teamIdStr;
+      const scenario = tournament.qualificationScenarios?.[row.team?._id];
+      const teamMatches = isExpanded ? getTeamMatchesWithNrr(teamIdStr) : [];
+
+      return (
+        <View key={teamIdStr}>
+          <TouchableOpacity
+            style={[styles.cleanTableRow, isExpanded && { backgroundColor: isDark ? 'rgba(255,204,0,0.06)' : 'rgba(255,204,0,0.10)' }]}
+            onPress={() => setExpandedPointsTeam((prev) => (prev === teamIdStr ? null : teamIdStr))}
+            activeOpacity={0.75}
+          >
+            <View style={[styles.tableCellFlex2, { flexDirection: 'row', alignItems: 'center', paddingLeft: 8 }]}>
+              <MCIcon
+                name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                color={colors.textTertiary}
+                style={{ marginRight: 3 }}
+              />
+              <Text style={[styles.tableCell, { flex: 1, textAlign: 'left' }]} numberOfLines={1}>
+                {row.team?.name || 'Team'}
+                {row.qualified || scenario?.statusCode === 'Q' ? ' ✓' : ''}
+                {row.eliminated || scenario?.statusCode === 'E' ? ' ✗' : ''}
+              </Text>
+              {scenario && scenario.statusCode !== 'Q' && scenario.statusCode !== 'E' && (
+                <View style={{ backgroundColor: scenario.color, paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, marginLeft: 4 }}>
+                  <Text style={{ color: '#fff', fontSize: 8, fontFamily: Typography.fontFamily.bold }}>{scenario.statusCode}</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.tableCell}>{row.played}</Text>
+            <Text style={styles.tableCell}>{row.won}</Text>
+            <Text style={styles.tableCell}>{row.lost}</Text>
+            <Text style={styles.tableCell}>{row.tie || 0}</Text>
+            <Text style={styles.tableCell}>{row.noResult || 0}</Text>
+            <Text style={[styles.tableCell, { color: colors.primary, fontFamily: Typography.fontFamily.bold }]}>{row.points}</Text>
+            <Text style={[styles.tableCell, { flex: 1.2, color: row.netRunRate >= 0 ? colors.success : colors.error }]}>
+              {row.netRunRate?.toFixed(2)}
+            </Text>
+          </TouchableOpacity>
+
+          {isExpanded && (
+            <View
+              style={{
+                backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC',
+                borderBottomWidth: 1,
+                borderBottomColor: colors.border,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                gap: 6,
+              }}
+            >
+              {teamMatches.length === 0 ? (
+                <Text style={{ color: colors.textTertiary, fontSize: 11.5, paddingVertical: 4 }}>
+                  No matches found for this team yet.
+                </Text>
+              ) : (
+                teamMatches.map((tm) => (
+                  <TouchableOpacity
+                    key={String(tm._id)}
+                    onPress={() => navigation.navigate('MatchSummary', { matchId: tm._id })}
+                    activeOpacity={0.75}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 7,
+                      paddingHorizontal: 10,
+                      borderRadius: 9,
+                      backgroundColor: colors.surface,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.textPrimary, fontSize: 12.5, fontFamily: Typography.fontFamily.bold }} numberOfLines={1}>
+                        vs {tm.oppName}
+                      </Text>
+                      {tm.summary ? (
+                        <Text style={{ color: colors.textTertiary, fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
+                          {tm.summary}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    {tm.nrrImpact !== null && (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontFamily: Typography.fontFamily.bold,
+                          color: tm.nrrImpact >= 0 ? '#22C55E' : '#EF4444',
+                        }}
+                      >
+                        {tm.nrrImpact >= 0 ? `+${tm.nrrImpact.toFixed(2)}` : tm.nrrImpact.toFixed(2)} NRR
+                      </Text>
+                    )}
+
+                    <View
+                      style={{
+                        paddingHorizontal: 7,
+                        paddingVertical: 3,
+                        borderRadius: 6,
+                        backgroundColor: `${tm.resultColor}1F`,
+                        borderWidth: 1,
+                        borderColor: `${tm.resultColor}55`,
+                      }}
+                    >
+                      <Text style={{ color: tm.resultColor, fontSize: 10, fontFamily: Typography.fontFamily.bold }}>
+                        {tm.resultLabel}
+                      </Text>
+                    </View>
+
+                    <MCIcon name="chevron-right" size={16} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                ))
+              )}
+
+              {scenario && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedScenario({ ...scenario, teamName: row.team?.name });
+                    setShowScenarioModal(true);
+                  }}
+                  style={{ alignSelf: 'flex-start', marginTop: 2, paddingVertical: 3 }}
+                >
+                  <Text style={{ color: colors.primary, fontSize: 11, fontFamily: Typography.fontFamily.bold }}>
+                    View Qualification Scenario ›
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </View>
+      );
+    };
+
     return (
       <KeyboardAwareScrollView enableOnAndroid={true} extraScrollHeight={20} keyboardShouldPersistTaps="handled" style={styles.tabContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} />}>
         {pointsTable.length > 0 && (
@@ -1867,42 +2090,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                         <Text style={styles.tableCell}>Pts</Text>
                         <Text style={[styles.tableCell, { flex: 1.2 }]}>NRR</Text>
                       </View>
-                      {rows.map((row, idx) => {
-                        const scenario = tournament.qualificationScenarios?.[row.team?._id];
-                        return (
-                          <TouchableOpacity
-                            key={idx}
-                            style={styles.cleanTableRow}
-                            onPress={() => {
-                              if (scenario) {
-                                setSelectedScenario({ ...scenario, teamName: row.team?.name });
-                                setShowScenarioModal(true);
-                              }
-                            }}
-                            activeOpacity={scenario ? 0.7 : 1}
-                          >
-                            <View style={[styles.tableCellFlex2, { flexDirection: 'row', alignItems: 'center', paddingLeft: 8 }]}>
-                              <Text style={[styles.tableCell, { flex: 1, textAlign: 'left' }]} numberOfLines={1}>
-                                {row.team?.name}
-                                {row.qualified || scenario?.statusCode === 'Q' ? ' ✓' : ''}
-                                {row.eliminated || scenario?.statusCode === 'E' ? ' ✗' : ''}
-                              </Text>
-                              {scenario && scenario.statusCode !== 'Q' && scenario.statusCode !== 'E' && (
-                                <View style={{ backgroundColor: scenario.color, paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, marginLeft: 4 }}>
-                                  <Text style={{ color: '#fff', fontSize: 8, fontFamily: Typography.fontFamily.bold }}>{scenario.statusCode}</Text>
-                                </View>
-                              )}
-                            </View>
-                            <Text style={styles.tableCell}>{row.played}</Text>
-                            <Text style={styles.tableCell}>{row.won}</Text>
-                            <Text style={styles.tableCell}>{row.lost}</Text>
-                            <Text style={styles.tableCell}>{row.tie || 0}</Text>
-                            <Text style={styles.tableCell}>{row.noResult || 0}</Text>
-                            <Text style={[styles.tableCell, { color: colors.primary, fontFamily: Typography.fontFamily.bold }]}>{row.points}</Text>
-                            <Text style={[styles.tableCell, { flex: 1.2, color: row.netRunRate >= 0 ? colors.success : colors.error }]}>{row.netRunRate?.toFixed(2)}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
+                      {rows.map((row, idx) => renderTeamPointsRow(row, idx))}
                     </View>
                   )}
                 </View>
@@ -1921,42 +2109,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
               <Text style={styles.tableCell}>Pts</Text>
               <Text style={[styles.tableCell, { flex: 1.2 }]}>NRR</Text>
             </View>
-            {pointsTable.map((row, idx) => {
-              const scenario = tournament.qualificationScenarios?.[row.team?._id];
-              return (
-                <TouchableOpacity
-                  key={idx}
-                  style={styles.cleanTableRow}
-                  onPress={() => {
-                    if (scenario) {
-                      setSelectedScenario({ ...scenario, teamName: row.team?.name });
-                      setShowScenarioModal(true);
-                    }
-                  }}
-                  activeOpacity={scenario ? 0.7 : 1}
-                >
-                  <View style={[styles.tableCellFlex2, { flexDirection: 'row', alignItems: 'center', paddingLeft: 8 }]}>
-                    <Text style={[styles.tableCell, { flex: 1, textAlign: 'left' }]} numberOfLines={1}>
-                      {row.team?.name}
-                      {row.qualified || scenario?.statusCode === 'Q' ? ' ✓' : ''}
-                      {row.eliminated || scenario?.statusCode === 'E' ? ' ✗' : ''}
-                    </Text>
-                    {scenario && scenario.statusCode !== 'Q' && scenario.statusCode !== 'E' && (
-                      <View style={{ backgroundColor: scenario.color, paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, marginLeft: 4 }}>
-                        <Text style={{ color: '#fff', fontSize: 8, fontFamily: Typography.fontFamily.bold }}>{scenario.statusCode}</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text style={styles.tableCell}>{row.played}</Text>
-                  <Text style={styles.tableCell}>{row.won}</Text>
-                  <Text style={styles.tableCell}>{row.lost}</Text>
-                  <Text style={styles.tableCell}>{row.tie || 0}</Text>
-                  <Text style={styles.tableCell}>{row.noResult || 0}</Text>
-                  <Text style={[styles.tableCell, { color: colors.primary, fontFamily: Typography.fontFamily.bold }]}>{row.points}</Text>
-                  <Text style={[styles.tableCell, { flex: 1.2, color: row.netRunRate >= 0 ? colors.success : colors.error }]}>{row.netRunRate?.toFixed(2)}</Text>
-                </TouchableOpacity>
-              );
-            })}
+            {pointsTable.map((row, idx) => renderTeamPointsRow(row, idx))}
           </View>
         )}
       </KeyboardAwareScrollView>
@@ -1979,7 +2132,11 @@ const TournamentDetailScreen = ({ route, navigation }) => {
 
     const regEndDate = auctionDetails?.registrationEndDate;
     const auctionDate = auctionDetails?.auctionDate;
-    const regEndPassed = regEndDate ? moment().isAfter(moment.utc(regEndDate).endOf('day')) : false;
+    const regEndPassed =
+      auctionDetails?.registrationOpen === false ||
+      auctionDetails?.status === 'in_progress' ||
+      auctionDetails?.status === 'completed' ||
+      (regEndDate ? moment().isAfter(moment.utc(regEndDate).endOf('day')) : false);
     const isSameRegAndAuctionDate = regEndDate && auctionDate && moment.utc(regEndDate).isSame(moment.utc(auctionDate), 'day');
     const isTodayOrAfterAuctionDate = auctionDate && (moment().isSame(moment.utc(auctionDate), 'day') || moment().isAfter(moment.utc(auctionDate), 'day'));
     const canCreateSets = regEndPassed || (isSameRegAndAuctionDate && isTodayOrAfterAuctionDate);
@@ -2018,6 +2175,87 @@ const TournamentDetailScreen = ({ route, navigation }) => {
           />
         }
       >
+        {/* Top-Level Compact YouTube Live & Broadcast Control Card */}
+        {(() => {
+          const isAuctionClosed = auctionDetails?.status === 'completed' || tournament?.auctionStatus === 'completed';
+          const hasMatchStarted = Array.isArray(tournament?.matches) && tournament.matches.some((m) =>
+            ['live', 'in_progress', 'innings_break', 'completed'].includes(String(m?.status || '').toLowerCase())
+          );
+          const canShowBroadcastControl = !isAuctionClosed && !hasMatchStarted && (isOrganizer || auctionBroadcastInfo?.canBroadcast);
+          const isReplay = isAuctionClosed || hasMatchStarted || auctionBroadcastInfo?.status === 'ended';
+          const hasVideo = Boolean(auctionBroadcastInfo?.youtubeVideoId);
+
+          if (!hasVideo && !canShowBroadcastControl) return null;
+
+          return (
+            <View style={[auctionStyles.sectionCard, { padding: 10 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: hasVideo ? 8 : 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                  <MCIcon
+                    name="youtube"
+                    size={19}
+                    color={!isReplay && ['live', 'reconnecting'].includes(auctionBroadcastInfo?.status) ? '#EF4444' : colors.primary}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[auctionStyles.sectionTitle, { marginBottom: 0 }]} numberOfLines={1}>
+                      {hasVideo
+                        ? (isReplay ? 'Auction Replay' : 'Watch Auction Live')
+                        : 'Auction Live Broadcast'}
+                    </Text>
+                    {!hasVideo && canShowBroadcastControl && (
+                      <Text style={{ fontSize: 11, color: colors.textTertiary }} numberOfLines={1}>
+                        {auctionBroadcastInfo?.broadcaster?.name
+                          ? `Broadcaster: ${auctionBroadcastInfo.broadcaster.name}`
+                          : 'Assign a broadcaster to go live'}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+
+                {canShowBroadcastControl && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      fetchAuctionBroadcast(auctionDetails?._id);
+                      setShowAuctionBroadcastModal(true);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: ['live', 'reconnecting'].includes(auctionBroadcastInfo?.status) ? '#EF4444' : colors.primary,
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <MCIcon
+                      name="broadcast"
+                      size={14}
+                      color={['live', 'reconnecting'].includes(auctionBroadcastInfo?.status) ? '#FFFFFF' : '#111111'}
+                    />
+                    <Text
+                      style={{
+                        color: ['live', 'reconnecting'].includes(auctionBroadcastInfo?.status) ? '#FFFFFF' : '#111111',
+                        fontSize: 11,
+                        fontFamily: Typography.fontFamily.bold,
+                      }}
+                    >
+                      {['live', 'reconnecting'].includes(auctionBroadcastInfo?.status) ? 'Manage Live' : 'Go Live'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {hasVideo && (
+                <YouTubeEmbedPlayer
+                  videoId={auctionBroadcastInfo.youtubeVideoId}
+                  status={isReplay ? 'ended' : auctionBroadcastInfo.status}
+                />
+              )}
+            </View>
+          );
+        })()}
+
         {/* Hero Header & Schedule */}
         <View style={auctionStyles.heroCard}>
           <View style={auctionStyles.heroIconRow}>
@@ -2199,75 +2437,121 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             <View style={auctionStyles.divider} />
 
             <TouchableOpacity
-              style={[
-                auctionStyles.actionRow,
-                !canCreateSets && { opacity: 0.55 }
-              ]}
+              style={auctionStyles.actionRow}
               onPress={() => {
                 const totalTeamsCount = (tournament?.registeredTeams?.length || 0) + (tournament?.teams?.length || 0);
-                if (!canCreateSets) {
-                  showCustomAlert('Not Available', 'Registration is still open. Create Sets will be available once the registration date has passed.');
-                } else if (totalTeamsCount === 0) {
+                if (totalTeamsCount === 0) {
                   showCustomAlert('Teams Required', 'Teams must be added to the tournament before creating auction sets and purse.');
+                  return;
+                }
+                if (!canCreateSets) {
+                  showCustomAlert(
+                    'Close Registration Early?',
+                    'Registration is still open. To create auction sets and start the auction before the scheduled date, registration will be closed immediately and no new players can register.',
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Close & Continue',
+                        onPress: async () => {
+                          try {
+                            await auctionService.closeRegistration(auctionDetails._id);
+                            await fetchAuctionData();
+                            navigation.navigate('AuctionCreateSets', { tournamentId: tournament._id, mode: 'sets' });
+                          } catch (err) {
+                            showCustomAlert('Error', err?.response?.data?.message || 'Failed to close registration');
+                          }
+                        },
+                      },
+                    ]
+                  );
                 } else {
                   navigation.navigate('AuctionCreateSets', { tournamentId: tournament._id, mode: 'sets' });
                 }
               }}
             >
-              <View style={[auctionStyles.actionIcon, { backgroundColor: canCreateSets ? 'rgba(74,222,128,0.12)' : 'rgba(255,255,255,0.05)' }]}>
-                <MCIcon name="cards-outline" size={20} color={canCreateSets ? '#4ADE80' : colors.textTertiary} />
+              <View style={[auctionStyles.actionIcon, { backgroundColor: canCreateSets ? 'rgba(74,222,128,0.12)' : 'rgba(245,158,11,0.14)' }]}>
+                <MCIcon name="cards-outline" size={20} color={canCreateSets ? '#4ADE80' : '#F59E0B'} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={auctionStyles.actionTitle}>Create & Manage Sets</Text>
                 <Text style={auctionStyles.actionSub}>
-                  {canCreateSets ? 'Split players into auction sets' : 'Available after registration closes'}
+                  {canCreateSets ? 'Split players into auction sets' : 'Tap to close registration early & create sets'}
                 </Text>
               </View>
-              {canCreateSets
-                ? <MCIcon name="chevron-right" size={22} color={colors.textTertiary} />
-                : <MCIcon name="lock-outline" size={18} color={colors.textTertiary} />}
+              <MCIcon name="chevron-right" size={22} color={colors.textTertiary} />
             </TouchableOpacity>
 
-            {auctionDateReached && (
-              <>
-                <View style={auctionStyles.divider} />
-                <TouchableOpacity
-                  style={[auctionStyles.actionRow, !auctionDetails?.hasSets && { opacity: 0.55 }]}
-                  onPress={() => {
-                    if (!auctionDetails?.hasSets) {
-                      showCustomAlert('Cannot Launch', 'Please create auction sets first before launching the live auction.');
-                    } else {
-                      const existing = auctionDetails?.bidIncrements && auctionDetails.bidIncrements.length > 0
-                        ? auctionDetails.bidIncrements
-                        : [50, 100, 200, 500];
-                      setLaunchPoints(existing);
-                      setDefaultActivePoint(existing[0] || 100);
-                      setCustomPointInput('');
-                      setShowLaunchPointsModal(true);
-                    }
-                  }}
-                >
-                  <View style={[auctionStyles.actionIcon, { backgroundColor: auctionDetails?.hasSets ? 'rgba(234,179,8,0.15)' : 'rgba(255,255,255,0.05)' }]}>
-                    <MCIcon name="broadcast" size={20} color={auctionDetails?.hasSets ? colors.warning : colors.textTertiary} />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={[auctionStyles.actionTitle, { color: auctionDetails?.hasSets ? colors.warning : colors.textPrimary }]}>
-                      {auctionDetails?.status === 'in_progress' ? 'Resume / Close Live Auction' : 'Launch Live Auction'}
-                    </Text>
-                    <Text style={auctionStyles.actionSub}>
-                      {auctionDetails?.hasSets
-                        ? (auctionDetails?.status === 'in_progress' ? 'Enter dashboard to resume or close auction' : 'Start bidding session now')
-                        : 'Create sets first'}
-                    </Text>
-                  </View>
-                  {auctionDetails?.hasSets ? (
-                    <MCIcon name="chevron-right" size={22} color={colors.warning} />
-                  ) : (
-                    <MCIcon name="lock-outline" size={18} color={colors.textTertiary} />
-                  )}
-                </TouchableOpacity>
-              </>
-            )}
+            <View style={auctionStyles.divider} />
+            <TouchableOpacity
+              style={[auctionStyles.actionRow, !auctionDetails?.hasSets && { opacity: 0.7 }]}
+              onPress={() => {
+                const openLaunchModal = () => {
+                  const existing = auctionDetails?.bidIncrements && auctionDetails.bidIncrements.length > 0
+                    ? auctionDetails.bidIncrements
+                    : [50, 100, 200, 500];
+                  setLaunchPoints(existing);
+                  setDefaultActivePoint(existing[0] || 100);
+                  setCustomPointInput('');
+                  setShowLaunchPointsModal(true);
+                };
+
+                if (!auctionDetails?.hasSets) {
+                  showCustomAlert('Create Sets First', 'Please create auction sets before launching the live auction. You can close registration early using "Create & Manage Sets" above.');
+                  return;
+                }
+                if (!canCreateSets || !auctionDateReached) {
+                  const msg = !canCreateSets
+                    ? 'The auction date has not arrived yet and registration is still open. Starting now will close player registration immediately.'
+                    : 'The scheduled auction date has not arrived yet. Start the live auction early now?';
+                  showCustomAlert(
+                    'Start Auction Early?',
+                    msg,
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Start Now',
+                        onPress: async () => {
+                          try {
+                            if (!canCreateSets) {
+                              await auctionService.closeRegistration(auctionDetails._id);
+                              await fetchAuctionData();
+                            }
+                            openLaunchModal();
+                          } catch (err) {
+                            showCustomAlert('Error', err?.response?.data?.message || 'Failed to close registration');
+                          }
+                        },
+                      },
+                    ]
+                  );
+                } else {
+                  openLaunchModal();
+                }
+              }}
+            >
+              <View style={[auctionStyles.actionIcon, { backgroundColor: auctionDetails?.hasSets ? 'rgba(234,179,8,0.15)' : 'rgba(255,255,255,0.05)' }]}>
+                <MCIcon name="broadcast" size={20} color={auctionDetails?.hasSets ? colors.warning : colors.textTertiary} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={[auctionStyles.actionTitle, { color: auctionDetails?.hasSets ? colors.warning : colors.textPrimary }]}>
+                  {auctionDetails?.status === 'in_progress'
+                    ? 'Resume / Close Live Auction'
+                    : (!auctionDateReached ? 'Start Auction Early' : 'Launch Live Auction')}
+                </Text>
+                <Text style={auctionStyles.actionSub}>
+                  {auctionDetails?.hasSets
+                    ? (auctionDetails?.status === 'in_progress'
+                      ? 'Enter dashboard to resume or close auction'
+                      : (!auctionDateReached ? 'Closes registration now & starts bidding' : 'Start bidding session now'))
+                    : (!auctionDateReached ? 'Create sets first (can start early)' : 'Create sets first')}
+                </Text>
+              </View>
+              {auctionDetails?.hasSets ? (
+                <MCIcon name="chevron-right" size={22} color={colors.warning} />
+              ) : (
+                <MCIcon name="lock-outline" size={18} color={colors.textTertiary} />
+              )}
+            </TouchableOpacity>
             </View>
           </>
         )}
@@ -2794,6 +3078,18 @@ const TournamentDetailScreen = ({ route, navigation }) => {
       />
 
       {/* Edit Tournament Modal */}
+      <AuctionBroadcastSetupModal
+        visible={showAuctionBroadcastModal}
+        onClose={() => setShowAuctionBroadcastModal(false)}
+        auctionId={auctionDetails?._id}
+        tournamentId={tournament?._id || tournamentId}
+        tournamentName={tournament?.name}
+        broadcastInfo={auctionBroadcastInfo}
+        isOrganizer={isOrganizer}
+        onRefresh={() => fetchAuctionBroadcast(auctionDetails?._id)}
+        navigation={navigation}
+      />
+
       <EditTournamentModal
         visible={showEditDetailsModal}
         onClose={() => setShowEditDetailsModal(false)}

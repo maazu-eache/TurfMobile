@@ -17,6 +17,8 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../../theme/theme';
 import api from '../../../api/axios';
 import { showCustomAlert } from '../../../components/CustomAlert';
+import CountryPhoneInput from '../../../components/CountryPhoneInput';
+import { validateCountryPhone } from '../../../utils/phone';
 
 const BroadcastSetupModal = ({
   visible,
@@ -62,6 +64,7 @@ const BroadcastSetupModal = ({
   // Change broadcaster lookup (exact same /users/lookup/:mobile API as Change Scorer!)
   const [showChangeBroadcaster, setShowChangeBroadcaster] = useState(initialShowChangeBroadcaster);
   const [broadcasterMobile, setBroadcasterMobile] = useState('');
+  const [broadcasterCountry, setBroadcasterCountry] = useState({ code: 'IN', phoneCode: '+91', currency: 'INR' });
   const [lookupResult, setLookupResult] = useState(null);
   const [searchingUsers, setSearchingUsers] = useState(false);
 
@@ -91,8 +94,8 @@ const BroadcastSetupModal = ({
   }, [visible]);
 
   useEffect(() => {
-    const digits = broadcasterMobile.replace(/\D/g, '');
-    if (!showChangeBroadcaster || digits.length !== 10) {
+    const check = validateCountryPhone(broadcasterMobile, broadcasterCountry.code);
+    if (!showChangeBroadcaster || !check.valid) {
       setLookupResult(null);
       return;
     }
@@ -100,7 +103,9 @@ const BroadcastSetupModal = ({
     const timer = setTimeout(async () => {
       setSearchingUsers(true);
       try {
-        const res = await api.get(`/users/lookup/${digits}`);
+        const res = await api.get(
+          `/users/lookup/${check.digits}?country=${broadcasterCountry.code}&countryCode=${encodeURIComponent(broadcasterCountry.phoneCode)}`
+        );
         if (active) setLookupResult(res?.data?.data || { exists: false });
       } catch {
         if (active) setLookupResult({ exists: false });
@@ -112,7 +117,7 @@ const BroadcastSetupModal = ({
       active = false;
       clearTimeout(timer);
     };
-  }, [broadcasterMobile, showChangeBroadcaster]);
+  }, [broadcasterMobile, broadcasterCountry, showChangeBroadcaster]);
 
   const handleConnectMyYouTube = async () => {
     try {
@@ -371,14 +376,14 @@ const BroadcastSetupModal = ({
                       <Text style={styles.assignSelfText}>Assign Myself</Text>
                     </TouchableOpacity>
                   )}
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Enter 10-digit mobile number"
-                    placeholderTextColor={colors.textTertiary}
-                    keyboardType="phone-pad"
-                    maxLength={10}
+                  <CountryPhoneInput
+                    country={broadcasterCountry.code}
+                    onChangeCountry={(c) => {
+                      setBroadcasterCountry(c);
+                      setBroadcasterMobile('');
+                    }}
                     value={broadcasterMobile}
-                    onChangeText={(val) => setBroadcasterMobile(val.replace(/\D/g, ''))}
+                    onChangeText={setBroadcasterMobile}
                   />
                   {searchingUsers && (
                     <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 6 }} />

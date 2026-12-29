@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { useSelector } from 'react-redux';
 import AppLoader from './AppLoader';
 import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import BadgeGraphic from './BadgeGraphic';
+import api from '../api/axios';
 import { useTheme, Typography } from '../theme/theme';
+import { formatPrice, refreshCurrencyRates } from '../utils/currency';
 
 const PLAN_CONFIG = {
   gold_only: {
@@ -13,7 +16,10 @@ const PLAN_CONFIG = {
     title: 'Gold Verified Badge',
     subtitle: 'Stand out on every scorecard & leaderboard',
     total: 47,
-    feeLine: '₹39 + 18% GST (₹7.02) + ₹0.98 fee',
+    baseAmount: 39,
+    gstAmount: 7.02,
+    feeAmount: 0.98,
+    saveAmount: 0,
     showBadgePreview: true,
     ctaLabel: 'Gold Badge',
     perks: [
@@ -28,7 +34,10 @@ const PLAN_CONFIG = {
     title: 'Fan Support List',
     subtitle: 'Discover everyone backing your game',
     total: 47,
-    feeLine: '₹39 + 18% GST (₹7.02) + ₹0.98 fee',
+    baseAmount: 39,
+    gstAmount: 7.02,
+    feeAmount: 0.98,
+    saveAmount: 0,
     showBadgePreview: false,
     ctaLabel: 'Fan List',
     perks: [
@@ -43,14 +52,16 @@ const PLAN_CONFIG = {
     title: 'Gold Badge + Fan List',
     subtitle: 'Complete Pro identity & supporter insights',
     total: 83,
-    feeLine: '₹70 + 18% GST (₹12.60) + ₹0.40 fee',
+    baseAmount: 70,
+    gstAmount: 12.6,
+    feeAmount: 0.4,
+    saveAmount: 11,
     showBadgePreview: true,
     ctaLabel: 'Pro Bundle',
     popular: true,
     perks: [
       'Golden Verified Badge across ScoreVerse',
       'Full Fan Support List with supporter profiles',
-      'Save ₹11 vs buying separately • Lifetime',
     ],
   },
 };
@@ -64,8 +75,39 @@ const GoldPlanCheckoutCard = ({
   onPay,
 }) => {
   const { colors, isDark } = useTheme();
+  const userCurrency = useSelector((state) => state.auth?.user?.currency) || 'INR';
+  const userCountry = useSelector((state) => state.auth?.user?.country) || 'IN';
+  const isInternationalUser = String(userCountry).toUpperCase() !== 'IN' || userCurrency !== 'INR';
+  const [intlEnabled, setIntlEnabled] = useState(false);
+  const [, setRateTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (isInternationalUser) {
+      refreshCurrencyRates().then(() => {
+        if (active) setRateTick((t) => t + 1);
+      });
+      api
+        .get('/location/payment-config')
+        .then((res) => {
+          if (active) setIntlEnabled(Boolean(res?.data?.data?.internationalPaymentsEnabled));
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [isInternationalUser]);
+
+  const isPaymentLocked = isInternationalUser && !intlEnabled;
+
   const activeId = planIds.includes(selectedPlan) ? selectedPlan : planIds[0];
   const plan = PLAN_CONFIG[activeId] || PLAN_CONFIG.gold_only;
+  const priceObj = formatPrice(plan.total, userCurrency);
+  const dynamicPerks = plan.saveAmount > 0
+    ? [...plan.perks, `Save ${formatPrice(plan.saveAmount, userCurrency).display} vs buying separately • Lifetime`]
+    : plan.perks;
+  const dynamicFeeLine = `${formatPrice(plan.baseAmount, userCurrency).display} + 18% GST (${formatPrice(plan.gstAmount, userCurrency).display}) + ${formatPrice(plan.feeAmount, userCurrency).display} fee`;
   const initial = (playerName || 'S').trim().charAt(0).toUpperCase();
 
   return (
@@ -140,7 +182,7 @@ const GoldPlanCheckoutCard = ({
                     marginTop: 2,
                   }}
                 >
-                  ₹{tab.total} • Lifetime
+                  {formatPrice(tab.total, userCurrency).display} • Lifetime
                 </Text>
               </TouchableOpacity>
             );
@@ -169,10 +211,10 @@ const GoldPlanCheckoutCard = ({
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ color: isDark ? '#FFCC00' : '#B45309', fontFamily: Typography.fontFamily.bold, fontSize: 21 }}>
-              ₹{plan.total}
+              {priceObj.display}
             </Text>
             <Text style={{ color: colors.textTertiary, fontFamily: Typography.fontFamily.medium, fontSize: 10 }}>
-              Incl. GST
+              {priceObj.inrNote || 'Incl. GST'}
             </Text>
           </View>
         </View>
@@ -246,7 +288,7 @@ const GoldPlanCheckoutCard = ({
         />
 
         <View style={{ gap: 7 }}>
-          {plan.perks.map((perk) => (
+          {dynamicPerks.map((perk) => (
             <View key={perk} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name="checkmark-circle" size={15} color="#F59E0B" />
               <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 12, flex: 1 }}>
@@ -271,19 +313,41 @@ const GoldPlanCheckoutCard = ({
             Breakup
           </Text>
           <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.medium, fontSize: 10.5 }}>
-            {plan.feeLine}
+            {dynamicFeeLine}
           </Text>
         </View>
       </View>
 
+      {isPaymentLocked && (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 11,
+            backgroundColor: isDark ? 'rgba(255,204,0,0.12)' : '#FEF3C7',
+            borderWidth: 1,
+            borderColor: 'rgba(245,158,11,0.4)',
+            marginBottom: 10,
+          }}
+        >
+          <Ionicons name="sparkles" size={16} color={isDark ? '#FFCC00' : '#B45309'} />
+          <Text style={{ flex: 1, color: isDark ? '#FDE047' : '#92400E', fontSize: 12, fontFamily: Typography.fontFamily.bold }}>
+            Coming soon — get ready to unlock your Pro badge!
+          </Text>
+        </View>
+      )}
+
       <TouchableOpacity
         activeOpacity={0.86}
-        disabled={loading}
+        disabled={loading || isPaymentLocked}
         onPress={() => onPay(activeId)}
-        style={{ borderRadius: 15, overflow: 'hidden', backgroundColor: '#F59E0B' }}
+        style={{ borderRadius: 15, overflow: 'hidden', backgroundColor: isPaymentLocked ? colors.border : '#F59E0B', opacity: isPaymentLocked ? 0.72 : 1 }}
       >
         <LinearGradient
-          colors={['#FDE047', '#F59E0B']}
+          colors={isPaymentLocked ? ['#94A3B8', '#64748B'] : ['#FDE047', '#F59E0B']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={{
@@ -297,11 +361,18 @@ const GoldPlanCheckoutCard = ({
         >
           {loading ? (
             <AppLoader size="small" color="#111111" />
+          ) : isPaymentLocked ? (
+            <>
+              <Ionicons name="lock-closed" size={15} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontFamily: Typography.fontFamily.bold, fontSize: 14.5 }}>
+                Coming Soon
+              </Text>
+            </>
           ) : (
             <>
               <Ionicons name="sparkles" size={16} color="#111111" />
               <Text style={{ color: '#111111', fontFamily: Typography.fontFamily.bold, fontSize: 14.5 }}>
-                Unlock {plan.ctaLabel} • ₹{plan.total}
+                Unlock {plan.ctaLabel} • {priceObj.display}
               </Text>
             </>
           )}

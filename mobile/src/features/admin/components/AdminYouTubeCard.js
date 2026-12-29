@@ -39,7 +39,7 @@ const AdminYouTubeCard = () => {
       await Linking.openURL(authUrl);
       showCustomAlert(
         'Finish in Browser',
-        'Sign in with @scoreversedotin and click Allow. Once you see "YouTube Connected!", return here and tap Refresh.'
+        'Sign in with the YouTube channel account (e.g. @scoreversedotin or @scoreverse-vt) and click Allow. Once you see "YouTube Connected!", return here and tap Refresh.'
       );
     } catch (err) {
       showCustomAlert(
@@ -73,7 +73,9 @@ const AdminYouTubeCard = () => {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            YouTube Live (@scoreversedotin)
+            {connected
+              ? `YouTube Live (${poolStatus.channelsCount} ${poolStatus.channelsCount === 1 ? 'channel' : 'channels'})`
+              : 'YouTube Live Pool'}
           </Text>
           <Text style={[styles.sub, { color: connected ? '#2ED573' : colors.textSecondary }]}>
             {connected

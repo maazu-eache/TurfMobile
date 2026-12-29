@@ -100,7 +100,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
   useEffect(() => {
     let isMounted = true;
     const cleanPhone = (newPlayerForm.mobileNumber || '').replace(/\D/g, '');
-    if (cleanPhone.length === 10) {
+    if (cleanPhone.length >= 7) {
       setLookingUpNewPlayer(true);
       setLookupNewPlayerMessage('');
       const doLookup = async () => {
@@ -436,8 +436,8 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
 
   const handleSaveNewPlayer = async () => {
     const cleanPhone = (newPlayerForm.mobileNumber || '').replace(/\D/g, '');
-    if (!cleanPhone || cleanPhone.length < 10) {
-      showCustomAlert('Validation', 'Please enter a valid 10-digit mobile number.');
+    if (!cleanPhone || cleanPhone.length < 7) {
+      showCustomAlert('Validation', 'Please enter a valid mobile number.');
       return;
     }
     if (!newPlayerForm.fullName.trim()) {
@@ -1190,10 +1190,10 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
               <View style={{ position: 'relative', justifyContent: 'center', marginBottom: 2 }}>
                 <TextInput
                   style={[styles.addPlayerInput, { marginBottom: 0, paddingRight: 40 }]}
-                  placeholder="Enter 10-digit mobile number"
+                  placeholder="Mobile number (or +code)"
                   placeholderTextColor={colors.textTertiary}
                   keyboardType="phone-pad"
-                  maxLength={10}
+                  maxLength={15}
                   value={newPlayerForm.mobileNumber}
                   onChangeText={(val) => setNewPlayerForm((p) => ({ ...p, mobileNumber: val }))}
                 />
@@ -1202,7 +1202,7 @@ const AuctionLiveOrganiserScreen = ({ route, navigation }) => {
                     <AppLoader color={colors.primary} size="small" />
                   ) : lookupSuccess ? (
                     <Icon name="check-circle" color={colors.primary} size={22} />
-                  ) : newPlayerForm.mobileNumber?.length === 10 ? (
+                  ) : (newPlayerForm.mobileNumber?.length || 0) >= 8 ? (
                     <Icon name="account-search-outline" color={colors.textTertiary} size={22} />
                   ) : null}
                 </View>

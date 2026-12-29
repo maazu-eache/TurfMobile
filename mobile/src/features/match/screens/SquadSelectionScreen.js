@@ -76,20 +76,24 @@ const SquadSelectionScreen = () => {
   const [pendingPlayers, setPendingPlayers] = useState([]);
   const [isBulkAdding, setIsBulkAdding] = useState(false);
 
-  // Auto-lookup player when mobile number hits 10 digits
+  // Auto-lookup player when mobile number hits 7+ digits (debounced for international phone lengths)
   React.useEffect(() => {
-    const checkPlayer = async () => {
-      if (mobileNumber.trim().length === 10) {
-        setIsLookingUp(true);
-        setLookupResult(null);
-        try {
-          const result = await dispatch(lookupPlayerByMobile(mobileNumber.trim())).unwrap();
-          if (result && result.exists && result.player && result.player.name) {
-            // Auto-add to pending list
-            setPendingPlayers(prev => {
-              const isAlreadyPending = prev.some(p => p.mobile === mobileNumber.trim());
-              if (isAlreadyPending) {
-                showCustomAlert('Notice', 'Player is already in the pending list');
+    const digits = mobileNumber.replace(/\D/g, '');
+    if (digits.length < 7) {
+      setLookupResult(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setIsLookingUp(true);
+      setLookupResult(null);
+      try {
+        const result = await dispatch(lookupPlayerByMobile(digits)).unwrap();
+        if (result && result.exists && result.player && result.player.name) {
+          // Auto-add to pending list
+          setPendingPlayers(prev => {
+            const isAlreadyPending = prev.some(p => p.mobile === digits);
+            if (isAlreadyPending) {
+              showCustomAlert('Notice', 'Player is already in the pending list');
                 return prev;
               }
               return [...prev, {
@@ -110,11 +114,8 @@ const SquadSelectionScreen = () => {
         } finally {
           setIsLookingUp(false);
         }
-      } else {
-        setLookupResult(null); // Reset if they delete digits
-      }
-    };
-    checkPlayer();
+    }, 350);
+    return () => clearTimeout(timer);
   }, [mobileNumber, dispatch]);
 
   const onRefresh = async () => {
@@ -184,11 +185,12 @@ const SquadSelectionScreen = () => {
   }, []);
 
   const handleQueuePlayer = () => {
-    if (!mobileNumber.trim()) {
+    const digits = mobileNumber.replace(/\D/g, '');
+    if (!digits) {
       return showCustomAlert('Error', 'Please enter a mobile number');
     }
-    if (mobileNumber.trim().length !== 10) {
-      return showCustomAlert('Error', 'Mobile number must be 10 digits');
+    if (digits.length < 7) {
+      return showCustomAlert('Error', 'Please enter a valid mobile number');
     }
     if (!playerName.trim()) {
       return showCustomAlert('Error', 'Please provide a player name');
@@ -426,7 +428,7 @@ const SquadSelectionScreen = () => {
                 <AppLoader size="small" color={colors.primary} />
                 <Text style={styles.lookupText}>Finding player...</Text>
               </View>
-            ) : mobileNumber.trim().length === 10 ? (
+            ) : mobileNumber.replace(/\D/g, '').length >= 7 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <TextInput
                   style={[styles.input, { flex: 1, marginBottom: 0 }]}

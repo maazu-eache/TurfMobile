@@ -76,10 +76,11 @@ const AddTeamModal = ({ visible, onClose, tournamentId, tournamentType = 'Standa
   useEffect(() => {
     let isMounted = true;
     const checkMobile = async () => {
-      if (ghostForm.captainMobile && ghostForm.captainMobile.length === 10) {
+      const digits = (ghostForm.captainMobile || '').replace(/\D/g, '');
+      if (digits.length >= 7) {
         setFetchingPlayer(true);
         try {
-          const res = await api.get(`/players/lookup/${ghostForm.captainMobile}`);
+          const res = await api.get(`/players/lookup/${digits}`);
           if (res.data?.data?.exists && isMounted) {
             setGhostForm(prev => ({ ...prev, captainName: res.data.data.player.name }));
             setPlayerProfile(res.data.data.player);

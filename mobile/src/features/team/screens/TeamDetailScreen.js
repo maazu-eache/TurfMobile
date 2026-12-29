@@ -1382,10 +1382,11 @@ const TeamDetailScreen = ({ navigation, route }) => {
   };
 
   const handleLookup = async () => {
-    if (mobile.trim().length < 10) { showCustomAlert('Error', 'Enter a valid mobile number'); return; }
+    const digits = mobile.replace(/\D/g, '');
+    if (digits.length < 7) { showCustomAlert('Error', 'Enter a valid mobile number'); return; }
     setLookupLoading(true); setLookedUpPlayer(null); setLookupDone(false);
     try {
-      const res = await api.get(`/players/lookup/${mobile.trim()}`);
+      const res = await api.get(`/players/lookup/${digits}`);
       if (res.data?.data?.exists && res.data?.data?.player) {
         setLookedUpPlayer(res.data.data.player);
       } else {
@@ -1396,13 +1397,14 @@ const TeamDetailScreen = ({ navigation, route }) => {
   };
 
   useEffect(() => {
-    const trimmed = mobile.trim();
-    if (trimmed.length === 10) {
-      handleLookup();
-    } else {
+    const digits = mobile.replace(/\D/g, '');
+    if (digits.length < 7) {
       setLookedUpPlayer(null);
       setLookupDone(false);
+      return;
     }
+    const timer = setTimeout(() => handleLookup(), 350);
+    return () => clearTimeout(timer);
   }, [mobile]);
 
   const handleAddPlayer = async () => {
@@ -2966,12 +2968,12 @@ const TeamDetailScreen = ({ navigation, route }) => {
                   <Icon name="phone-outline" size={18} color={colors.textTertiary} />
                   <TextInput
                     style={styles.modalInputText}
-                    placeholder="10-digit mobile number"
+                    placeholder="Mobile number (or +code)"
                     placeholderTextColor={colors.textTertiary}
                     value={mobile}
                     onChangeText={setMobile}
                     keyboardType="phone-pad"
-                    maxLength={10}
+                    maxLength={15}
                   />
                   {mobile.length > 0 && (
                     <TouchableOpacity onPress={() => { setMobile(''); setLookedUpPlayer(null); setLookupDone(false); }} style={{ padding: 4 }}>

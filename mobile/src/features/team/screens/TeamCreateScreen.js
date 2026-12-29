@@ -19,7 +19,7 @@ import {
 import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createTeam, addPlayerToTeam } from '../teamSlice';
 import { useTheme, Typography, BorderRadius } from '../../../theme/theme';
@@ -547,6 +547,7 @@ const createStyles = (colors, shadows, isDark) => StyleSheet.create({
 const TeamCreateScreen = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
+  const currentUser = useSelector((state) => state.auth?.user);
   const { colors, shadows, isDark } = useTheme();
 
   const styles = useMemo(() => createStyles(colors, shadows, isDark), [colors, shadows, isDark]);
@@ -619,10 +620,11 @@ const TeamCreateScreen = ({ navigation, route }) => {
     setPlayerMobile(text);
     setPlayerLookedUp(null);
     setPlayerLookupDone(false);
-    if (text.length === 10) {
+    const digits = text.replace(/\D/g, '');
+    if (digits.length >= 7) {
       setPlayerLookupLoading(true);
       try {
-        const res = await api.get(`/players/lookup/${text.trim()}`);
+        const res = await api.get(`/players/lookup/${digits}`);
         if (res.data.data?.exists) {
           setPlayerLookedUp(res.data.data.player);
           setPlayerName(res.data.data.player.name || '');
@@ -640,10 +642,39 @@ const TeamCreateScreen = ({ navigation, route }) => {
     }
   };
 
+  const myMobileDigits = String(currentUser?.mobile || '').replace(/\D/g, '');
+  const adminMobileDigits = String(adminMobile || '').replace(/\D/g, '');
+  const playerMobileDigits = String(playerMobile || '').replace(/\D/g, '');
+
+  const isSameAsCaptain = Boolean(
+    addMyself && (
+      (myMobileDigits && playerMobileDigits && myMobileDigits === playerMobileDigits) ||
+      (currentUser?._id && playerLookedUp?._id && String(currentUser._id) === String(playerLookedUp._id))
+    )
+  );
+  const isSameAsManager = Boolean(
+    !addMyself && (
+      (adminMobileDigits && playerMobileDigits && adminMobileDigits === playerMobileDigits) ||
+      (lookedUpPlayer?._id && playerLookedUp?._id && String(lookedUpPlayer._id) === String(playerLookedUp._id))
+    )
+  );
+  const isAlreadyStaged = stagedPlayers.some(
+    (p) => String(p.mobile || '').replace(/\D/g, '') === playerMobileDigits
+  );
+
   const handleStagePlayer = () => {
     const mobileNum = playerMobile.trim();
-    if (!mobileNum || mobileNum.length < 10) {
-      showCustomAlert('Error', 'Please enter a valid 10-digit mobile number');
+    const digits = mobileNum.replace(/\D/g, '');
+    if (!digits || digits.length < 8) {
+      showCustomAlert('Error', 'Please enter a valid mobile number');
+      return;
+    }
+    if (isSameAsCaptain) {
+      showCustomAlert('Already Captain', 'You are already joining this team as Captain.');
+      return;
+    }
+    if (isSameAsManager) {
+      showCustomAlert('Already Manager', 'This mobile number is already assigned as the team Admin / Manager.');
       return;
     }
     const finalName = playerName.trim() || playerLookedUp?.name || '';
@@ -651,7 +682,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
       showCustomAlert('Error', "Please enter player's name");
       return;
     }
-    if (stagedPlayers.some(p => p.mobile === mobileNum)) {
+    if (stagedPlayers.some(p => String(p.mobile || '').replace(/\D/g, '') === digits)) {
       showCustomAlert('Error', `Player with mobile ${mobileNum} is already in the list`);
       return;
     }
@@ -669,8 +700,8 @@ const TeamCreateScreen = ({ navigation, route }) => {
   };
 
   const handleLookup = async () => {
-    if (!adminMobile.trim() || adminMobile.length < 10) {
-      setErrors(prev => ({ ...prev, adminMobile: 'Enter a valid 10-digit mobile number' }));
+    if (!adminMobile.trim() || adminMobile.replace(/\D/g, '').length < 7) {
+      setErrors(prev => ({ ...prev, adminMobile: 'Enter a valid mobile number' }));
       return;
     }
     setErrors(prev => ({ ...prev, adminMobile: null }));
@@ -868,7 +899,7 @@ const TeamCreateScreen = ({ navigation, route }) => {
               <View style={styles.lookupRow}>
                 <TextInput
                   style={[styles.lookupInput, errors.adminMobile && styles.inputError]}
-                  placeholder="10-digit mobile number"
+                  placeholder="Mobile number"
                   placeholderTextColor={colors.textTertiary}
                   value={adminMobile}
                   onChangeText={(t) => {
@@ -878,12 +909,12 @@ const TeamCreateScreen = ({ navigation, route }) => {
                     setErrors(prev => ({ ...prev, adminMobile: null }));
                   }}
                   keyboardType="phone-pad"
-                  maxLength={10}
+                  maxLength={15}
                 />
                 <TouchableOpacity
-                  style={[styles.lookupBtn, (adminMobile.length < 10 || lookupLoading) && styles.lookupBtnDisabled]}
+                  style={[styles.lookupBtn, (adminMobile.length < 8 || lookupLoading) && styles.lookupBtnDisabled]}
                   onPress={handleLookup}
-                  disabled={adminMobile.length < 10 || lookupLoading}
+                  disabled={adminMobile.length < 8 || lookupLoading}
                 >
                   {lookupLoading
                     ? <AppLoader size="small" color={colors.textOnPrimary} />
@@ -977,17 +1008,17 @@ const TeamCreateScreen = ({ navigation, route }) => {
             <Icon name="call-outline" size={17} color={colors.textTertiary} style={{ marginLeft: 12 }} />
             <TextInput
               style={styles.mobileSearchInput}
-              placeholder="Enter 10-digit mobile…"
+              placeholder="Mobile number (or +code)…"
               placeholderTextColor={colors.textTertiary}
               value={playerMobile}
               onChangeText={handlePlayerMobileChange}
               keyboardType="phone-pad"
-              maxLength={10}
+              maxLength={15}
             />
             {playerLookupLoading && (
               <AppLoader size="small" color={colors.primary} style={{ marginRight: 12 }} />
             )}
-            {!playerLookupLoading && playerMobile.length === 10 && (
+            {!playerLookupLoading && playerMobileDigits.length >= 8 && (
               <Icon name="checkmark-circle" size={18} color={colors.success} style={{ marginRight: 12 }} />
             )}
           </View>
@@ -1021,10 +1052,18 @@ const TeamCreateScreen = ({ navigation, route }) => {
                 <Text style={styles.foundName}>{playerLookedUp.name}</Text>
                 <Text style={styles.foundMeta}>{playerLookedUp.playingRole || 'Cricket Player'}</Text>
               </View>
-              <TouchableOpacity style={styles.addPlayerBtn} onPress={handleStagePlayer} activeOpacity={0.8}>
-                <Icon name="add" size={16} color={colors.white} />
-                <Text style={styles.addPlayerBtnText}>Add</Text>
-              </TouchableOpacity>
+              {isSameAsCaptain || isSameAsManager || isAlreadyStaged ? (
+                <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,204,0,0.16)', borderWidth: 1, borderColor: 'rgba(255,204,0,0.45)' }}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>
+                    {isSameAsCaptain ? 'Already Captain' : isSameAsManager ? 'Already Manager' : 'Added'}
+                  </Text>
+                </View>
+              ) : (
+                <TouchableOpacity style={styles.addPlayerBtn} onPress={handleStagePlayer} activeOpacity={0.8}>
+                  <Icon name="add" size={16} color={colors.white} />
+                  <Text style={styles.addPlayerBtnText}>Add</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
 

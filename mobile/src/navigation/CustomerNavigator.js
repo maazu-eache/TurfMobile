@@ -30,6 +30,7 @@ import FavouritesScreen from '../features/user/screens/FavouritesScreen';
 import MyCricketScreen from '../features/match/screens/MyCricketScreen';
 import SpectatorScreen from '../features/match/screens/SpectatorScreen';
 import BroadcasterScreen from '../features/match/screens/BroadcasterScreen';
+import AuctionBroadcasterScreen from '../features/tournament/screens/AuctionBroadcasterScreen';
 import EditProfileScreen from '../features/user/screens/EditProfileScreen';
 import HelpSupportScreen from '../features/user/screens/HelpSupportScreen';
 import PrivacyPolicyScreen from '../features/user/screens/PrivacyPolicyScreen';
@@ -299,6 +300,7 @@ const HomeStack = () => (
     <Stack.Screen name="Scorecard" component={ScorecardScreen} />
     <Stack.Screen name="Spectator" component={SpectatorScreen} />
     <Stack.Screen name="Broadcaster" component={BroadcasterScreen} options={{ gestureEnabled: false }} />
+    <Stack.Screen name="AuctionBroadcaster" component={AuctionBroadcasterScreen} options={{ gestureEnabled: false }} />
   </Stack.Navigator>
 );
 
@@ -319,6 +321,7 @@ const SearchStack = () => (
     <Stack.Screen name="MatchSummary" component={MatchSummaryScreen} options={{ gestureEnabled: false }} />
     <Stack.Screen name="Spectator" component={SpectatorScreen} />
     <Stack.Screen name="Broadcaster" component={BroadcasterScreen} options={{ gestureEnabled: false }} />
+    <Stack.Screen name="AuctionBroadcaster" component={AuctionBroadcasterScreen} options={{ gestureEnabled: false }} />
   </Stack.Navigator>
 );
 
@@ -346,6 +349,7 @@ const MatchStack = () => (
     <Stack.Screen name="MatchPlayerSelection" component={MatchPlayerSelectionScreen} />
     <Stack.Screen name="Spectator" component={SpectatorScreen} />
     <Stack.Screen name="Broadcaster" component={BroadcasterScreen} options={{ gestureEnabled: false }} />
+    <Stack.Screen name="AuctionBroadcaster" component={AuctionBroadcasterScreen} options={{ gestureEnabled: false }} />
     <Stack.Screen name="Scorecard" component={ScorecardScreen} />
     <Stack.Screen name="MatchSummary" component={MatchSummaryScreen} options={{ gestureEnabled: false }} />
     <Stack.Screen name="SuperOver" component={SuperOverScreen} />
@@ -414,6 +418,7 @@ const ProfileStack = () => (
     <Stack.Screen name="Scorecard" component={ScorecardScreen} />
     <Stack.Screen name="Spectator" component={SpectatorScreen} />
     <Stack.Screen name="Broadcaster" component={BroadcasterScreen} options={{ gestureEnabled: false }} />
+    <Stack.Screen name="AuctionBroadcaster" component={AuctionBroadcasterScreen} options={{ gestureEnabled: false }} />
   </Stack.Navigator>
 );
 

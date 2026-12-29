@@ -5,6 +5,8 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme, Typography, Spacing, BorderRadius } from '../../../theme/theme';
+import CountryPhoneInput from '../../../components/CountryPhoneInput';
+import { validateCountryPhone } from '../../../utils/phone';
 import api from '../../../api/axios';
 import { showCustomAlert } from '../../../components/CustomAlert';
 import VerifiedBadge from '../../../components/VerifiedBadge';
@@ -17,6 +19,7 @@ const AddPlayerScreen = ({ route, navigation }) => {
   const { teamId, onPlayerAdded, onClose, roster = [], oppositionRoster = [], squad = [] } = route.params || {};
 
   const [mobile, setMobile] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState({ code: 'IN', phoneCode: '+91', currency: 'INR' });
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   
@@ -48,9 +51,10 @@ const AddPlayerScreen = ({ route, navigation }) => {
   const nonSquadPlayers = roster.filter(p => !squad.some(s => s._id === p._id));
 
   const handleSearchPlayer = async (mobArg) => {
-    const searchMob = typeof mobArg === 'string' && mobArg.length === 10 ? mobArg : mobile;
-    if (!searchMob || searchMob.length < 10) {
-      return showCustomAlert('Error', 'Please enter a valid 10-digit mobile number');
+    const raw = typeof mobArg === 'string' ? mobArg : mobile;
+    const searchMob = String(raw || '').replace(/\D/g, '');
+    if (!searchMob || searchMob.length < 7) {
+      return showCustomAlert('Error', 'Please enter a valid mobile number');
     }
     setIsSearching(true);
     setSearchResult(null);
@@ -68,8 +72,9 @@ const AddPlayerScreen = ({ route, navigation }) => {
   };
 
   const handleAddPlayer = async () => {
-    if (!mobile || mobile.length < 10) {
-      showCustomAlert('Error', 'Please enter a valid 10-digit mobile number.');
+    const digits = String(mobile || '').replace(/\D/g, '');
+    if (!digits || digits.length < 7) {
+      showCustomAlert('Error', 'Please enter a valid mobile number.');
       return;
     }
 
@@ -142,26 +147,29 @@ const AddPlayerScreen = ({ route, navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.label}>Mobile Number</Text>
-        <View style={styles.inputContainer}>
-          <Icon name="phone-outline" size={20} color={colors.textTertiary} style={{ marginRight: Spacing.sm }} />
-          <TextInput
-            style={styles.textInputStyle}
-            placeholder="10-digit mobile number"
-            placeholderTextColor={colors.textTertiary}
-            keyboardType="phone-pad"
-            value={mobile}
-            onChangeText={(val) => {
-              if (val === mobile) return;
-              setMobile(val);
-              setSearchResult(null);
-              if (val.length === 10) {
-                handleSearchPlayer(val);
-              }
-            }}
-            maxLength={10}
-          />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <CountryPhoneInput
+              country={selectedCountry.code}
+              onChangeCountry={(c) => {
+                setSelectedCountry(c);
+                setMobile('');
+                setSearchResult(null);
+              }}
+              value={mobile}
+              onChangeText={(val) => {
+                if (val === mobile) return;
+                setMobile(val);
+                setSearchResult(null);
+                const check = validateCountryPhone(val, selectedCountry.code);
+                if (check.valid) {
+                  handleSearchPlayer(check.digits);
+                }
+              }}
+            />
+          </View>
           {isSearching && (
-            <View style={{ paddingHorizontal: Spacing.md }}>
+            <View style={{ paddingHorizontal: Spacing.sm }}>
               <AppLoader color={colors.primary} size="small" />
             </View>
           )}

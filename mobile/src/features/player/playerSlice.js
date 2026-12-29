@@ -30,7 +30,12 @@ export const fetchGlobalLeaderboard = createAsyncThunk('player/globalLeaderboard
     // Inject myPlayerId from player profile so backend can return logged-in user's rank
     const state = getState();
     const myPlayerId = state.player?.myProfile?._id;
-    const queryParams = myPlayerId ? { ...params, myPlayerId } : params;
+    const userCountry = state.auth?.user?.country;
+    const queryParams = {
+      ...(userCountry ? { country: userCountry } : {}),
+      ...(params || {}),
+      ...(myPlayerId ? { myPlayerId } : {}),
+    };
     return (await api.get('/players/leaderboard/global', { params: queryParams })).data.data;
   }
   catch (err) { return rejectWithValue(err.response?.data?.message || 'Failed to fetch leaderboard'); }
