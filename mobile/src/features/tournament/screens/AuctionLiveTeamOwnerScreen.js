@@ -40,6 +40,7 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
   const [playerSearchQuery, setPlayerSearchQuery] = useState('');
   const [fallbackPlayers, setFallbackPlayers] = useState([]);
 
+  const [liveViewers, setLiveViewers] = useState(0);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
@@ -89,8 +90,15 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
         loadOwnerData();
       });
 
+      const unsubViewers = auctionService.onViewersUpdate((payload) => {
+        if (!payload?.auctionId || String(payload.auctionId) === String(auctionId)) {
+          if (typeof payload?.liveViewers === 'number') setLiveViewers(payload.liveViewers);
+        }
+      });
+
       return () => {
         unsubscribe();
+        unsubViewers();
         auctionService.leaveAuctionRoom(auctionId);
       };
     }
@@ -256,10 +264,16 @@ const AuctionLiveTeamOwnerScreen = ({ route, navigation }) => {
             <Text style={[styles.liveBadgeText, { color: colors.textTertiary, marginLeft: 4 }]}>CLOSED</Text>
           </View>
         ) : (
-          <Animated.View style={[styles.liveBadge, { opacity: fadeAnim }]}>
-            <View style={styles.liveDot} />
-            <Text style={styles.liveBadgeText}>LIVE</Text>
-          </Animated.View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.surfaceVariant || 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: colors.border }}>
+              <Icon name="eye-outline" size={12} color={colors.textPrimary} />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textPrimary }}>{liveViewers}</Text>
+            </View>
+            <Animated.View style={[styles.liveBadge, { opacity: fadeAnim }]}>
+              <View style={styles.liveDot} />
+              <Text style={styles.liveBadgeText}>LIVE</Text>
+            </Animated.View>
+          </View>
         )}
       </View>
 

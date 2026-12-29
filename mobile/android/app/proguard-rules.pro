@@ -30,3 +30,10 @@
 # Firebase / Google Play Services
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
+
+# RootEncoder RTMP Live Streaming & ScoreVerse Broadcast Bridge
+-keep class com.scoreverse.sports.broadcast.** { *; }
+-keep class com.pedro.** { *; }
+-dontwarn com.pedro.**
+-dontwarn org.slf4j.**
+-dontwarn org.slf4j.impl.StaticLoggerBinder

@@ -2067,6 +2067,18 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             </View>
           </View>
 
+          {auctionDetails?.status === 'completed' && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 8, marginTop: 8, borderRadius: 10, backgroundColor: 'rgba(255,204,0,0.10)', borderWidth: 1, borderColor: 'rgba(255,204,0,0.3)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <MCIcon name="eye-outline" size={16} color={colors.primary} />
+                <Text style={{ color: colors.textSecondary, fontSize: 12, fontFamily: Typography.fontFamily.semiBold }}>Total Auction Views</Text>
+              </View>
+              <Text style={{ color: colors.primary, fontSize: 14, fontFamily: Typography.fontFamily.bold }}>
+                {Number(auctionDetails?.totalViews || 0).toLocaleString()}
+              </Text>
+            </View>
+          )}
+
           <View style={auctionStyles.scheduleDivider} />
 
           {/* Integrated 2-Column Schedule Strip */}
@@ -2449,6 +2461,12 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={auctionStyles.actionTitle}>Auction Concluded</Text>
                     <Text style={auctionStyles.actionSub}>All bidding rounds have finished.</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,204,0,0.12)', borderWidth: 1, borderColor: 'rgba(255,204,0,0.35)' }}>
+                    <MCIcon name="eye-outline" size={14} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontSize: 12, fontFamily: Typography.fontFamily.bold }}>
+                      {Number(auctionDetails?.totalViews || 0).toLocaleString()} views
+                    </Text>
                   </View>
                 </View>
               ) : (

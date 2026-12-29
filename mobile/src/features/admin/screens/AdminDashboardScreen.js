@@ -5,6 +5,7 @@ import AppLoader from '../../../components/AppLoader';
 import FinanceView from './FinanceView';
 import SupportAdminView from './SupportAdminView';
 import UgcReportsAdminView from './UgcReportsAdminView';
+import AdminYouTubeCard from '../components/AdminYouTubeCard';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SIDEBAR_WIDTH = 220;
@@ -1963,6 +1964,8 @@ const AdminDashboardScreen = ({ navigation }) => {
             </View>
           </TouchableOpacity>
         </View>
+
+        <AdminYouTubeCard />
 
         <AppUpdateBanner />
 

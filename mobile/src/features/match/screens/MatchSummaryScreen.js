@@ -47,6 +47,7 @@ import { MatchSummaryPoster, MotmPoster, AiReportPoster } from '../../tournament
 import AIMatchCentreView from '../components/AIMatchCentreView';
 import PartnershipsView from '../components/PartnershipsView';
 import EditMatchModal from '../components/EditMatchModal';
+import MatchBroadcastSection from '../components/MatchBroadcastSection';
 import Tts from 'react-native-tts';
 import Video from 'react-native-video';
 
@@ -683,9 +684,19 @@ const MatchSummaryScreen = ({ navigation, route }) => {
           return (bId && fId === bId) || (bName && fName && fName === bName);
         });
 
-        // Check Commentary wicket deliveries
+        // Check Commentary wicket deliveries ONLY within THIS scorecard's innings
+        // (prevents regular-innings dismissals from bleeding into Super Over not-out batters!)
+        const scInnId = (sc.innings?._id || sc.innings || inn?._id)?.toString();
+        const scInnNum = sc.inningsNumber ?? inn?.inningsNumber;
         const wicketBall = (commentary || []).find(ball => {
           if (!ball?.isWicket) return false;
+          const ballInnId = (ball.innings?._id || ball.innings)?.toString();
+          const ballInnNum = ball.inningsNumber;
+          if (scInnId && ballInnId) {
+            if (ballInnId !== scInnId) return false;
+          } else if (scInnNum != null && ballInnNum != null) {
+            if (Number(ballInnNum) !== Number(scInnNum)) return false;
+          }
           const dId = (ball.wicket?.dismissedBatsman?._id || ball.wicket?.dismissedBatsman || ball.dismissedBatsmanId)?.toString();
           const dName = (ball.wicket?.dismissedBatsman?.name || '').trim().toLowerCase();
           return (bId && dId === bId) || (bName && dName && dName === bName);
@@ -1093,6 +1104,8 @@ const MatchSummaryScreen = ({ navigation, route }) => {
   const [showAbandonModal, setShowAbandonModal] = useState(false);
   const [newScorerMobile, setNewScorerMobile] = useState('');
   const [scorerSearchResult, setScorerSearchResult] = useState(null);
+  const [broadcasterModalTrigger, setBroadcasterModalTrigger] = useState(0);
+  const [canBroadcastCurrentUser, setCanBroadcastCurrentUser] = useState(false);
   const [isScorerSearching, setIsScorerSearching] = useState(false);
   const [abandonReason, setAbandonReason] = useState('');
   const [resultType, setResultType] = useState('walkover');
@@ -3120,7 +3133,18 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={styles.crrText}>CRR: {score?.runRate || '0.00'}</Text>
                       {(liveState?.inningsNumber || 1) % 2 === 1 && (() => {
-                        const projScore = aiSummary?.projectedScore ?? (score?.runRate && match?.overs ? Math.round(parseFloat(score.runRate) * match.overs) : null);
+                        const innNum = liveState?.inningsNumber || 1;
+                        const maxOvers = innNum >= 3 ? 1 : Number(match?.overs || 0);
+                        const ovParts = String(score?.overs ?? '0.0').split('.');
+                        const legalBalls =
+                          score?.legalBalls != null
+                            ? Number(score.legalBalls)
+                            : (parseInt(ovParts[0], 10) || 0) * 6 + (parseInt(ovParts[1], 10) || 0);
+                        const curRuns = Number(score?.runs ?? 0);
+                        const projScore =
+                          legalBalls > 0 && maxOvers > 0
+                            ? Math.round((curRuns / legalBalls) * (maxOvers * 6))
+                            : null;
                         if (projScore == null) return null;
                         return (
                           <Text style={[styles.crrText, { marginTop: 2, color: colors.primary }]}>
@@ -6491,7 +6515,7 @@ const MatchSummaryScreen = ({ navigation, route }) => {
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {(isActiveScorer || isCreator || isMatchOrganizer) && (
+            {isActiveScorer && (
               <TouchableOpacity style={{ padding: 8 }} onPress={() => setShowSettingsModal(true)}>
                 <Icon name="cog" size={20} color="#111827" />
               </TouchableOpacity>
@@ -6505,6 +6529,18 @@ const MatchSummaryScreen = ({ navigation, route }) => {
           </View>
         </View>
       </LinearGradient>
+
+      {/* Live YouTube Broadcast & Match Replay (ScoreVerse Live / Custom / Paste Link) */}
+      <MatchBroadcastSection
+        matchId={matchId || match?._id}
+        matchStatus={liveState?.match?.status || match?.status}
+        currentUserId={currentUser?._id || currentUser?.id}
+        navigation={navigation}
+        openBroadcasterTrigger={broadcasterModalTrigger}
+        onBroadcastInfoChange={(info) => {
+          setCanBroadcastCurrentUser(Boolean(info?.canBroadcast));
+        }}
+      />
 
       {/* Tab Bar (Underline style on clean surface background like TournamentDetailScreen) */}
       <View style={styles.tabBarWrapper}>
@@ -7051,6 +7087,30 @@ const MatchSummaryScreen = ({ navigation, route }) => {
                     </View>
                     <Icon name="chevron-right" size={18} color={colors.textTertiary} />
                   </TouchableOpacity>
+
+                  {canBroadcastCurrentUser && !['completed', 'abandoned', 'no_result'].includes(liveState?.match?.status || match?.status) && (
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row', alignItems: 'center',
+                      backgroundColor: colors.surface, borderRadius: 14,
+                      padding: 16, borderWidth: 1, borderColor: colors.border,
+                    }}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      setShowSettingsModal(false);
+                      setBroadcasterModalTrigger((c) => c + 1);
+                    }}
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: `${colors.primary}18`, alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
+                      <Icon name="broadcast" size={20} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.textPrimary, fontSize: 16, fontFamily: Typography.fontFamily.semiBold }}>Change Broadcaster</Text>
+                      <Text style={{ color: colors.textTertiary, fontSize: 12, fontFamily: Typography.fontFamily.regular, marginTop: 2 }}>Assign someone to go live for this match</Text>
+                    </View>
+                    <Icon name="chevron-right" size={18} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                  )}
 
                   <TouchableOpacity
                     style={{

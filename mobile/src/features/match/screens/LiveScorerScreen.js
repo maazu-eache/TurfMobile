@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import VerifiedBadge from '../../../components/VerifiedBadge';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Background, FlatList, BackHandler, Share, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Dimensions, Alert, Modal, TextInput, Background, FlatList, BackHandler, Share, Platform, ImageBackground } from 'react-native';
 import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useIsFocused } from '@react-navigation/native';

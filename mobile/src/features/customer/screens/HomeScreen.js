@@ -483,13 +483,18 @@ const HomeScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* ── LIVE MATCHES — Compact horizontal cards ── */}
+        {/* ── LIVE MATCHES — Broadcast-style horizontal cards ── */}
         {isAuthenticated && liveMatches?.length > 0 && (
           <View style={styles.liveMatchSection}>
             <View style={styles.liveMatchHeader}>
-              <View style={styles.livePill}>
-                <PulseDot />
-                <Text style={styles.livePillTxt}>LIVE ({liveMatches.length})</Text>
+              <View style={styles.liveHeaderLeft}>
+                <View style={styles.livePill}>
+                  <PulseDot />
+                  <Text style={styles.livePillTxt}>LIVE NOW</Text>
+                </View>
+                <Text style={styles.liveCountTxt}>
+                  {liveMatches.length} {liveMatches.length === 1 ? 'Match' : 'Matches'}
+                </Text>
               </View>
               <TouchableOpacity
                 onPress={() => navigation.navigate('My Cricket', { screen: 'MyCricketMain', params: { tab: 'Matches' } })}
@@ -506,63 +511,121 @@ const HomeScreen = ({ navigation }) => {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.liveMatchList}
               style={{ marginHorizontal: -16 }}
-              snapToInterval={SW * 0.60 + 10}
+              snapToInterval={(liveMatches.length === 1 ? SW - 32 : SW * 0.78) + 12}
               decelerationRate="fast"
               renderItem={({ item }) => {
                 const teamA = item.teamA?.name || 'Team A';
                 const teamB = item.teamB?.name || 'Team B';
                 const teamAImg = item.teamA?.logo ? getImageUrl(item.teamA.logo) : null;
                 const teamBImg = item.teamB?.logo ? getImageUrl(item.teamB.logo) : null;
-                const headerLabel = item.tournament?.name || item.format || 'Friendly';
+                const headerLabel = item.tournament?.name || item.format || 'Friendly Match';
+                const hasVideoLive =
+                  Boolean(item.broadcast?.youtubeVideoId) &&
+                  (item.broadcast?.status === 'live' || item.broadcast?.status === 'reconnecting');
+                const metaParts = [];
+                if (item.overs) metaParts.push(`${item.overs} Ov`);
+                if (item.ground || item.city) metaParts.push(item.ground || item.city);
+                const metaText = metaParts.join(' • ') || 'Tap to view live score';
+                const viewerCount = Number(item.spectatorCount || 0);
+                const innA = item.innings?.[0];
+                const innB = item.innings?.[1];
+                const scoreAText =
+                  innA && typeof innA.totalRuns === 'number'
+                    ? `${innA.totalRuns}/${innA.totalWickets ?? 0}`
+                    : null;
+                const oversAText = innA?.oversBowled ? `(${innA.oversBowled})` : '';
+                const scoreBText =
+                  innB && typeof innB.totalRuns === 'number'
+                    ? `${innB.totalRuns}/${innB.totalWickets ?? 0}`
+                    : null;
+                const oversBText = innB?.oversBowled ? `(${innB.oversBowled})` : '';
+
                 return (
                   <TouchableOpacity
-                    style={styles.liveMatchCard}
-                    activeOpacity={0.85}
+                    style={[
+                      styles.liveMatchCard,
+                      liveMatches.length === 1 && { width: SW - 32 },
+                    ]}
+                    activeOpacity={0.88}
                     onPress={() => navigation.navigate('My Cricket', { screen: 'Spectator', params: { matchId: item._id || item.id } })}
                   >
-                    {/* Gold header strip with match type / tournament name */}
+                    {/* Crisp dark broadcast header */}
                     <View style={styles.liveCardHeader}>
-                      <Text style={styles.liveCardHeaderTxt} numberOfLines={1}>{headerLabel}</Text>
-                      <View style={styles.liveCardLiveDot} />
+                      <View style={styles.liveCardHeaderLeft}>
+                        <View style={styles.liveHeaderAccentDot} />
+                        <Text style={styles.liveCardHeaderTxt} numberOfLines={1}>{headerLabel}</Text>
+                      </View>
+                      <View style={[styles.liveStatusTag, hasVideoLive && styles.liveVideoTag]}>
+                        {hasVideoLive && <Icon name="play-circle" size={11} color="#FFFFFF" />}
+                        <Text style={styles.liveStatusTagTxt}>
+                          {hasVideoLive ? 'LIVE VIDEO' : 'LIVE'}
+                        </Text>
+                      </View>
                     </View>
 
-                    {/* Teams */}
+                    {/* Teams & Live Scores */}
                     <View style={styles.liveTeamsBlock}>
                       {/* Team A */}
                       <View style={styles.liveTeamRow}>
-                        <View style={styles.liveAvatarCircle}>
-                          {teamAImg
-                            ? <AppImage source={{ uri: teamAImg }} style={styles.liveAvatarImg} />
-                            : <Text style={styles.liveAvatarLetter}>{teamA[0]?.toUpperCase() || '?'}</Text>
-                          }
+                        <View style={styles.liveTeamLeft}>
+                          <View style={styles.liveAvatarCircle}>
+                            {teamAImg
+                              ? <AppImage source={{ uri: teamAImg }} style={styles.liveAvatarImg} />
+                              : <Text style={styles.liveAvatarLetter}>{teamA[0]?.toUpperCase() || '?'}</Text>
+                            }
+                          </View>
+                          <Text style={styles.liveTeamName} numberOfLines={1}>{teamA}</Text>
                         </View>
-                        <Text style={styles.liveTeamName} numberOfLines={1}>{teamA}</Text>
+                        {scoreAText ? (
+                          <Text style={styles.liveScoreTxt}>
+                            {scoreAText} <Text style={styles.liveOversTxt}>{oversAText}</Text>
+                          </Text>
+                        ) : (
+                          <Text style={styles.livePendingTxt}>—</Text>
+                        )}
                       </View>
 
-                      {/* vs */}
-                      <View style={styles.liveVsRow}>
-                        <View style={styles.liveVsDash} />
-                        <Text style={styles.liveVsText}>vs</Text>
-                        <View style={styles.liveVsDash} />
-                      </View>
+                      <View style={styles.liveRowDivider} />
 
                       {/* Team B */}
                       <View style={styles.liveTeamRow}>
-                        <View style={styles.liveAvatarCircle}>
-                          {teamBImg
-                            ? <AppImage source={{ uri: teamBImg }} style={styles.liveAvatarImg} />
-                            : <Text style={styles.liveAvatarLetter}>{teamB[0]?.toUpperCase() || '?'}</Text>
-                          }
+                        <View style={styles.liveTeamLeft}>
+                          <View style={styles.liveAvatarCircle}>
+                            {teamBImg
+                              ? <AppImage source={{ uri: teamBImg }} style={styles.liveAvatarImg} />
+                              : <Text style={styles.liveAvatarLetter}>{teamB[0]?.toUpperCase() || '?'}</Text>
+                            }
+                          </View>
+                          <Text style={styles.liveTeamName} numberOfLines={1}>{teamB}</Text>
                         </View>
-                        <Text style={styles.liveTeamName} numberOfLines={1}>{teamB}</Text>
+                        {scoreBText ? (
+                          <Text style={styles.liveScoreTxt}>
+                            {scoreBText} <Text style={styles.liveOversTxt}>{oversBText}</Text>
+                          </Text>
+                        ) : (
+                          <Text style={styles.livePendingTxt}>—</Text>
+                        )}
                       </View>
                     </View>
 
-                    {/* Watch chip */}
+                    {/* Clean Footer with meta & high-contrast Watch CTA */}
                     <View style={styles.liveCardFooter}>
+                      <View style={styles.liveMetaWrap}>
+                        {viewerCount > 0 ? (
+                          <View style={styles.liveViewerInline}>
+                            <Icon name="eye-outline" size={12} color={colors.textSecondary} />
+                            <Text style={styles.liveMetaTxt}>{viewerCount} watching</Text>
+                          </View>
+                        ) : (
+                          <Text style={styles.liveMetaTxt} numberOfLines={1}>{metaText}</Text>
+                        )}
+                      </View>
                       <View style={styles.liveWatchChip}>
-                        <Icon name="eye-outline" size={10} color="#000" />
-                        <Text style={styles.liveWatchChipTxt}>Watch Live</Text>
+                        <Icon name={hasVideoLive ? 'play' : 'cricket'} size={12} color="#000" />
+                        <Text style={styles.liveWatchChipTxt}>
+                          {hasVideoLive ? 'Watch Now' : 'View Live'}
+                        </Text>
+                        <Icon name="chevron-right" size={13} color="#000" />
                       </View>
                     </View>
                   </TouchableOpacity>
@@ -1254,66 +1317,114 @@ const createStyles = (colors, shadows, isDark, safeTop, safeBottom) => StyleShee
   liveBannerSub: { fontSize: 11, color: colors.textSecondary },
   liveArrow: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(255,204,0,0.09)', borderWidth: 1, borderColor: 'rgba(255,204,0,0.18)' },
 
-  /* ─── COMPACT LIVE MATCH CARDS ─── */
-  liveMatchSection: { paddingHorizontal: 16, marginBottom: 22, marginTop: 10 },
+  /* ─── BROADCAST-STYLE LIVE MATCH CARDS ─── */
+  liveMatchSection: { paddingHorizontal: 16, marginBottom: 22, marginTop: 12 },
   liveMatchHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  liveMatchSeeAll: { fontSize: 12, color: Colors.primary, fontFamily: Typography.fontFamily.semiBold },
-  liveMatchList: { paddingLeft: 16, paddingRight: 16, gap: 10 },
+  liveHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#E53935', alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
+  livePillTxt: { color: '#FFFFFF', fontSize: 10, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.7 },
+  liveCountTxt: { fontSize: 12, color: colors.textSecondary, fontFamily: Typography.fontFamily.semiBold },
+  liveMatchSeeAll: { fontSize: 12, color: isDark ? Colors.primary : '#B78A00', fontFamily: Typography.fontFamily.bold },
+  liveMatchList: { paddingLeft: 16, paddingRight: 16, gap: 12 },
 
   liveMatchCard: {
-    width: SW * 0.60,
-    borderRadius: 14,
-    backgroundColor: isDark ? colors.backgroundElevated : '#FFFFFF',
+    width: SW * 0.78,
+    borderRadius: 16,
+    backgroundColor: isDark ? '#15181F' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(255,204,0,0.18)' : 'rgba(255,204,0,0.35)',
+    borderColor: isDark ? 'rgba(255,204,0,0.28)' : '#E5E7EB',
     overflow: 'hidden',
-    ...(isDark ? {} : { shadowColor: '#FFCC00', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.18, shadowRadius: 8, elevation: 3 }),
+    ...(isDark
+      ? {}
+      : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 10,
+          elevation: 3,
+        }),
   },
 
-  /* Gold header */
+  /* Dark crisp broadcast header strip */
   liveCardHeader: {
-    backgroundColor: Colors.primary,
+    backgroundColor: isDark ? '#1E222B' : '#111419',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 2,
+    borderBottomColor: Colors.primary,
   },
+  liveCardHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8, gap: 6 },
+  liveHeaderAccentDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.primary },
   liveCardHeaderTxt: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.fontFamily.bold,
-    color: '#000',
+    color: '#FFFFFF',
     letterSpacing: 0.3,
     flex: 1,
   },
-  liveCardLiveDot: {
-    width: 7, height: 7, borderRadius: 4,
-    backgroundColor: '#EF4444',
-    marginLeft: 6,
+  liveStatusTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(229,57,53,0.92)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  liveVideoTag: { backgroundColor: '#E53935' },
+  liveStatusTagTxt: {
+    fontSize: 9,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#FFFFFF',
+    letterSpacing: 0.6,
   },
 
-  /* Teams block */
-  liveTeamsBlock: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
-  liveTeamRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  /* Teams & scores block */
+  liveTeamsBlock: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 },
+  liveTeamRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
+  liveTeamLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, marginRight: 8 },
   liveAvatarCircle: {
-    width: 28, height: 28, borderRadius: 14,
-    backgroundColor: isDark ? 'rgba(255,204,0,0.10)' : 'rgba(255,204,0,0.12)',
-    borderWidth: 1.5, borderColor: 'rgba(255,204,0,0.40)',
+    width: 30, height: 30, borderRadius: 15,
+    backgroundColor: isDark ? 'rgba(255,204,0,0.14)' : 'rgba(255,204,0,0.16)',
+    borderWidth: 1.5, borderColor: Colors.primary,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
   },
-  liveAvatarImg: { width: 28, height: 28, borderRadius: 14 },
-  liveAvatarLetter: { fontSize: 11, fontFamily: Typography.fontFamily.bold, color: Colors.primary },
-  liveTeamName: { flex: 1, fontSize: 12, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
-
-  /* vs separator */
-  liveVsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 1 },
-  liveVsDash: { flex: 1, height: 1, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)' },
-  liveVsText: { fontSize: 9, fontFamily: Typography.fontFamily.bold, color: colors.textTertiary, letterSpacing: 1 },
+  liveAvatarImg: { width: 30, height: 30, borderRadius: 15 },
+  liveAvatarLetter: { fontSize: 12, fontFamily: Typography.fontFamily.bold, color: isDark ? Colors.primary : '#111111' },
+  liveTeamName: { flex: 1, fontSize: 14, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
+  liveScoreTxt: { fontSize: 14, fontFamily: Typography.fontFamily.bold, color: colors.textPrimary },
+  liveOversTxt: { fontSize: 11, fontFamily: Typography.fontFamily.medium, color: colors.textSecondary },
+  livePendingTxt: { fontSize: 13, fontFamily: Typography.fontFamily.medium, color: colors.textTertiary },
+  liveRowDivider: { height: 1, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F0F2F5' },
 
   /* Card footer */
-  liveCardFooter: { paddingHorizontal: 12, paddingBottom: 10, paddingTop: 6, alignItems: 'flex-end' },
-  liveWatchChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  liveWatchChipTxt: { fontSize: 9, fontFamily: Typography.fontFamily.bold, color: '#000' },
+  liveCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderTopWidth: 1,
+    borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : '#F0F2F5',
+    backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : '#FAFAFA',
+    gap: 8,
+  },
+  liveMetaWrap: { flex: 1 },
+  liveViewerInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  liveMetaTxt: { fontSize: 11, fontFamily: Typography.fontFamily.medium, color: colors.textSecondary },
+  liveWatchChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: Colors.primary,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  liveWatchChipTxt: { fontSize: 11, fontFamily: Typography.fontFamily.bold, color: '#000' },
 
   /* Premium Turf Cards Stack */
   premiumCardContainer: {

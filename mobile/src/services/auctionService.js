@@ -155,6 +155,16 @@ class AuctionService {
       socket.off('auction_update', callback);
     };
   }
+
+  onViewersUpdate(callback) {
+    const socket = socketService.getSocket();
+    if (!socket) return () => {};
+
+    socket.on('auction_viewers_update', callback);
+    return () => {
+      socket.off('auction_viewers_update', callback);
+    };
+  }
 }
 
 export default new AuctionService();
