@@ -220,6 +220,9 @@ const AdminDashboardScreen = ({ navigation }) => {
   const [cancellationPlatformPercent, setCancellationPlatformPercent] = useState('10');
   const [latestAndroidVersion, setLatestAndroidVersion] = useState('1.7');
   const [forceUpdateRequired, setForceUpdateRequired] = useState(false);
+  const [notifyUpdate, setNotifyUpdate] = useState(false);
+  const [updateNotificationTitle, setUpdateNotificationTitle] = useState('');
+  const [updateNotificationMessage, setUpdateNotificationMessage] = useState('');
   
   const [verifyModalVisible, setVerifyModalVisible] = useState(false);
   const [selectedVerificationPayment, setSelectedVerificationPayment] = useState(null);
@@ -329,6 +332,14 @@ const AdminDashboardScreen = ({ navigation }) => {
       formData.append('latestAndroidVersion', latestAndroidVersion);
       formData.append('latestIOSVersion', latestAndroidVersion);
       formData.append('forceUpdateRequired', forceUpdateRequired.toString());
+      formData.append('notifyUpdate', notifyUpdate.toString());
+      if (notifyUpdate) {
+        formData.append(
+          'updateNotificationTitle',
+          updateNotificationTitle.trim() || `New ScoreVerse Update Available (v${latestAndroidVersion})!`
+        );
+        formData.append('updateNotificationMessage', updateNotificationMessage.trim());
+      }
       
       const ref = Number(cancellationRefundPercent);
       const own = Number(cancellationOwnerPercent);
@@ -342,7 +353,15 @@ const AdminDashboardScreen = ({ navigation }) => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setShowSettings(false);
-      showCustomAlert('Success', 'Platform settings updated successfully');
+      showCustomAlert(
+        'Success',
+        notifyUpdate
+          ? 'Settings saved & update push notification broadcast started!'
+          : 'Platform settings updated successfully'
+      );
+      setNotifyUpdate(false);
+      setUpdateNotificationTitle('');
+      setUpdateNotificationMessage('');
       fetchSettings();
     } catch (err) {
       showCustomAlert('Error', 'Failed to save settings');
@@ -2499,6 +2518,50 @@ const AdminDashboardScreen = ({ navigation }) => {
                 thumbColor={Colors.textPrimary}
               />
             </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.md }}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={styles.inputLabel}>Notify Installed Users?</Text>
+                <Text style={{ fontSize: 11, color: Colors.textTertiary }}>Send a push notification about this update</Text>
+              </View>
+              <Switch
+                value={notifyUpdate}
+                onValueChange={(val) => {
+                  setNotifyUpdate(val);
+                  if (val && !updateNotificationTitle.trim()) {
+                    setUpdateNotificationTitle(`New ScoreVerse Update Available (v${latestAndroidVersion})!`);
+                  }
+                }}
+                trackColor={{ false: Colors.surfaceLight, true: Colors.primary }}
+                thumbColor={Colors.textPrimary}
+              />
+            </View>
+
+            {notifyUpdate && (
+              <View style={{ marginTop: Spacing.sm, gap: 10 }}>
+                <View>
+                  <Text style={styles.inputLabel}>Update Notification Title</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={updateNotificationTitle}
+                    onChangeText={setUpdateNotificationTitle}
+                    placeholder={`New ScoreVerse Update Available (v${latestAndroidVersion})!`}
+                    placeholderTextColor={Colors.textTertiary}
+                  />
+                </View>
+                <View>
+                  <Text style={styles.inputLabel}>What's New Message</Text>
+                  <TextInput
+                    style={[styles.input, { minHeight: 74, textAlignVertical: 'top' }]}
+                    value={updateNotificationMessage}
+                    onChangeText={setUpdateNotificationMessage}
+                    placeholder="e.g. Live auction broadcasting, upgraded TV overlays & stability fixes."
+                    placeholderTextColor={Colors.textTertiary}
+                    multiline
+                  />
+                </View>
+              </View>
+            )}
             </ScrollView>
 
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
