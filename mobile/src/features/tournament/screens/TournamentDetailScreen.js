@@ -4,7 +4,7 @@ import AppImage from '../../../components/AppImage';
 import AppLoader from '../../../components/AppLoader';
 import { useFocusEffect } from '@react-navigation/native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import MCIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import moment from 'moment';
@@ -1779,7 +1779,19 @@ const TournamentDetailScreen = ({ route, navigation }) => {
       );
     }
 
-    const hasGroups = pointsTable.some(row => row.groupName);
+    const resolveRowGroupName = (row) => {
+      if (row.groupName) return row.groupName;
+      const tId = String(row.team?._id || row.team || '').trim();
+      if (tId && Array.isArray(tournament.groups) && tournament.groups.length > 0) {
+        const grp = tournament.groups.find((g) =>
+          Array.isArray(g.teams) && g.teams.some((t) => String(t?._id || t || '').trim() === tId)
+        );
+        if (grp?.name) return grp.name;
+      }
+      return null;
+    };
+
+    const hasGroups = pointsTable.some((row) => !!resolveRowGroupName(row));
 
     const toggleGroupCollapse = (groupName) => {
       setCollapsedGroups(prev => ({
@@ -1823,35 +1835,19 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             }
           }
 
-          let nrrImpact = null;
-          const inns = Array.isArray(m.innings) ? m.innings : [];
-          if (status === 'completed' && inns.length >= 2) {
-            const teamInn = inns.find((i) => i && String(i.battingTeam?._id || i.battingTeam || '') === teamIdStr);
-            const oppInn = inns.find((i) => i && String(i.battingTeam?._id || i.battingTeam || '') !== teamIdStr);
-            const parseOv = (inn) => {
-              if (!inn) return 0;
-              if (inn.totalBalls != null && inn.totalBalls > 0) return Number(inn.totalBalls) / 6;
-              const s = String(inn.overs || '0.0').split('.');
-              return (parseInt(s[0], 10) || 0) + (parseInt(s[1], 10) || 0) / 6;
-            };
-            const maxOv = Number(m.overs || tournament.overs || 0);
-            const tOvRaw = parseOv(teamInn);
-            const oOvRaw = parseOv(oppInn);
-            const tOv = teamInn?.isAllOut && maxOv > 0 ? maxOv : tOvRaw;
-            const oOv = oppInn?.isAllOut && maxOv > 0 ? maxOv : oOvRaw;
-            const tRuns = Number(teamInn?.totalRuns ?? teamInn?.runs ?? 0);
-            const oRuns = Number(oppInn?.totalRuns ?? oppInn?.runs ?? 0);
-            if (tOv > 0 && oOv > 0) {
-              nrrImpact = (tRuns / tOv) - (oRuns / oOv);
-            }
-          }
+          const stageNorm = String(m.stage || '').trim().toLowerCase();
+          const isLeagueMatch =
+            (!stageNorm || stageNorm === 'league match' || stageNorm === 'league' || stageNorm === 'group stage') &&
+            Number(m.stageNumber || 0) !== 10 &&
+            !m.isKnockout;
 
           return {
             _id: m._id,
             oppName,
             resultLabel,
             resultColor,
-            nrrImpact,
+            isLeagueMatch,
+            matchTypeLabel: isLeagueMatch ? 'League' : 'Knockout',
             summary: m.result?.summary || '',
           };
         });
@@ -1871,12 +1867,6 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             activeOpacity={0.75}
           >
             <View style={[styles.tableCellFlex2, { flexDirection: 'row', alignItems: 'center', paddingLeft: 8 }]}>
-              <MCIcon
-                name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                size={15}
-                color={colors.textTertiary}
-                style={{ marginRight: 3 }}
-              />
               <Text style={[styles.tableCell, { flex: 1, textAlign: 'left' }]} numberOfLines={1}>
                 {row.team?.name || 'Team'}
                 {row.qualified || scenario?.statusCode === 'Q' ? ' ✓' : ''}
@@ -1897,6 +1887,13 @@ const TournamentDetailScreen = ({ route, navigation }) => {
             <Text style={[styles.tableCell, { flex: 1.2, color: row.netRunRate >= 0 ? colors.success : colors.error }]}>
               {row.netRunRate?.toFixed(2)}
             </Text>
+            <View style={{ width: 18, alignItems: 'center', justifyContent: 'center' }}>
+              <MCIcon
+                name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                color={colors.textTertiary}
+              />
+            </View>
           </TouchableOpacity>
 
           {isExpanded && (
@@ -1944,17 +1941,30 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                       ) : null}
                     </View>
 
-                    {tm.nrrImpact !== null && (
+                    <View
+                      style={{
+                        paddingHorizontal: 7,
+                        paddingVertical: 3,
+                        borderRadius: 6,
+                        backgroundColor: tm.isLeagueMatch
+                          ? (isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF')
+                          : (isDark ? 'rgba(245,158,11,0.16)' : '#FFFBEB'),
+                        borderWidth: 1,
+                        borderColor: tm.isLeagueMatch
+                          ? (isDark ? 'rgba(59,130,246,0.45)' : '#BFDBFE')
+                          : (isDark ? 'rgba(245,158,11,0.45)' : '#FDE68A'),
+                      }}
+                    >
                       <Text
                         style={{
-                          fontSize: 11,
+                          fontSize: 10,
                           fontFamily: Typography.fontFamily.bold,
-                          color: tm.nrrImpact >= 0 ? '#22C55E' : '#EF4444',
+                          color: tm.isLeagueMatch ? '#3B82F6' : '#D97706',
                         }}
                       >
-                        {tm.nrrImpact >= 0 ? `+${tm.nrrImpact.toFixed(2)}` : tm.nrrImpact.toFixed(2)} NRR
+                        {tm.matchTypeLabel.toUpperCase()}
                       </Text>
-                    )}
+                    </View>
 
                     <View
                       style={{
@@ -1996,7 +2006,16 @@ const TournamentDetailScreen = ({ route, navigation }) => {
     };
 
     return (
-      <KeyboardAwareScrollView enableOnAndroid={true} extraScrollHeight={20} keyboardShouldPersistTaps="handled" style={styles.tabContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} />}>
+      <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>
+      <KeyboardAwareScrollView
+        enableOnAndroid={true}
+        extraScrollHeight={20}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={true}
+        style={styles.tabContent}
+        contentContainerStyle={{ paddingBottom: Math.max(insets?.bottom || 0, 24) + 24 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} />}
+      >
         {pointsTable.length > 0 && (
           <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16, paddingHorizontal: Spacing.md }}>
             <TouchableOpacity
@@ -2029,7 +2048,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
         {hasGroups ? (
           (() => {
             const grouped = pointsTable.reduce((acc, row) => {
-              const g = row.groupName || 'Other';
+              const g = resolveRowGroupName(row) || 'Other';
               if (!acc[g]) acc[g] = [];
               acc[g].push(row);
               return acc;
@@ -2089,6 +2108,7 @@ const TournamentDetailScreen = ({ route, navigation }) => {
                         <Text style={styles.tableCell}>NR</Text>
                         <Text style={styles.tableCell}>Pts</Text>
                         <Text style={[styles.tableCell, { flex: 1.2 }]}>NRR</Text>
+                        <View style={{ width: 18 }} />
                       </View>
                       {rows.map((row, idx) => renderTeamPointsRow(row, idx))}
                     </View>
@@ -2108,11 +2128,13 @@ const TournamentDetailScreen = ({ route, navigation }) => {
               <Text style={styles.tableCell}>NR</Text>
               <Text style={styles.tableCell}>Pts</Text>
               <Text style={[styles.tableCell, { flex: 1.2 }]}>NRR</Text>
+              <View style={{ width: 18 }} />
             </View>
             {pointsTable.map((row, idx) => renderTeamPointsRow(row, idx))}
           </View>
         )}
       </KeyboardAwareScrollView>
+      </SafeAreaView>
     );
   };
 

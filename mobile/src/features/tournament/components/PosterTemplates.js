@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, Background } from "react-native";
+import { View, Text, StyleSheet, ImageBackground } from "react-native";
 import AppImage from '../../../components/AppImage';
 import moment from "moment";
 import { Typography, Spacing } from "../../../theme/theme";

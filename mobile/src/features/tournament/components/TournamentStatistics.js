@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Background, } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ImageBackground, } from 'react-native';
 import AppImage from '../../../components/AppImage';
 import Svg, { Line } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';

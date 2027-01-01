@@ -139,6 +139,11 @@ const GroupManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
     setGroups(updated);
   };
 
+  const handleAddGroup = () => {
+    const nextChar = String.fromCharCode(65 + groups.length);
+    setGroups((prev) => [...prev, { name: `Group ${nextChar}`, teams: [], isSaved: false }]);
+  };
+
   const handleSave = async () => {
     const canSubmit = groups.length > 0 && groups.every(g => g.isSaved);
     if (!canSubmit) return;
@@ -156,7 +161,7 @@ const GroupManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
       onClose();
     } catch (e) {
       console.log('Error saving groups', e);
-      showCustomAlert('Error', 'Failed to save groups');
+      showCustomAlert('Error', e?.response?.data?.message || 'Failed to save groups');
     } finally {
       setLoading(false);
     }
@@ -165,6 +170,9 @@ const GroupManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
   if (!visible) return null;
 
   const canSubmit = groups.length > 0 && groups.every(g => g.isSaved);
+  const allAssignedIds = new Set();
+  groups.forEach(g => g.teams.forEach(t => allAssignedIds.add(String(t?._id || t))));
+  const hasUnassignedTeams = registeredTeams.some(t => !allAssignedIds.has(String(t.team?._id || t.team)));
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -283,6 +291,27 @@ const GroupManagementModal = ({ visible, onClose, tournament, onRefresh }) => {
                 </View>
               );
             })}
+
+            {canSubmit && hasUnassignedTeams && (
+              <TouchableOpacity
+                style={[
+                  styles.localSaveBtn,
+                  {
+                    backgroundColor: 'transparent',
+                    borderWidth: 1,
+                    borderColor: colors.primary,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: Spacing.md,
+                  },
+                ]}
+                onPress={handleAddGroup}
+              >
+                <Icon name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                <Text style={[styles.localSaveBtnText, { color: colors.primary }]}>Add Group</Text>
+              </TouchableOpacity>
+            )}
           </KeyboardAwareScrollView>
 
           <View style={[styles.footer, { paddingHorizontal: Spacing.lg }]}>
